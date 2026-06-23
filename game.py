@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pygame
 
 from elements.element_manager import ElementManager
@@ -23,6 +26,8 @@ from weapons import (
 
 class Game:
     """Main game controller."""
+
+    SAVE_PATH = Path("save_data.json")
 
     def __init__(self):
         self.resolutions = [
@@ -75,6 +80,8 @@ class Game:
         self.particle_system = None
         self.loot_manager = None
         self.hud = None
+        self.load_profile()
+        self.apply_resolution()
         self.reset_runtime_flags()
 
     def _build_characters(self):
@@ -179,6 +186,54 @@ class Game:
         self.notification_until = 0
         self.experience_orbs = []
         self.loot_items = []
+        self.run_duration = 600000
+        self.run_completed = False
+
+    def get_selected_run_duration(self):
+        durations = [600000, 720000, 480000]
+        if 0 <= self.selected_map < len(durations):
+            return durations[self.selected_map]
+        return durations[0]
+
+    def get_run_remaining_time(self):
+        return max(0, self.run_duration - self.game_time)
+
+    def get_run_progress(self):
+        if self.run_duration <= 0:
+            return 0
+        return max(0, min(1, self.game_time / self.run_duration))
+
+    def load_profile(self):
+        if not self.SAVE_PATH.exists():
+            return
+
+        try:
+            with self.SAVE_PATH.open("r", encoding="utf-8") as save_file:
+                data = json.load(save_file)
+        except (OSError, json.JSONDecodeError):
+            return
+
+        self.profile_gold = int(data.get("profile_gold", self.profile_gold))
+        unlocked = data.get("unlocked_characters", list(self.unlocked_characters))
+        self.unlocked_characters = {int(index) for index in unlocked}
+        self.unlocked_characters.update({0, 1, 2})
+        self.show_hints = bool(data.get("show_hints", self.show_hints))
+        resolution_index = int(
+            data.get("selected_resolution_index", self.selected_resolution_index)
+        )
+        self.selected_resolution_index = max(
+            0, min(len(self.resolutions) - 1, resolution_index)
+        )
+
+    def save_profile(self):
+        data = {
+            "profile_gold": self.profile_gold,
+            "unlocked_characters": sorted(self.unlocked_characters),
+            "selected_resolution_index": self.selected_resolution_index,
+            "show_hints": self.show_hints,
+        }
+        with self.SAVE_PATH.open("w", encoding="utf-8") as save_file:
+            json.dump(data, save_file, ensure_ascii=False, indent=2)
 
     def current_resolution_label(self):
         width, height = self.resolutions[self.selected_resolution_index]
@@ -198,18 +253,21 @@ class Game:
             self.selected_resolution_index + 1
         ) % len(self.resolutions)
         self.apply_resolution()
+        self.save_profile()
 
     def previous_resolution(self):
         self.selected_resolution_index = (
             self.selected_resolution_index - 1
         ) % len(self.resolutions)
         self.apply_resolution()
+        self.save_profile()
 
     def start_run(self):
         character = self.characters[self.selected_character]
         game_map = self.maps[self.selected_map]
         difficulty = self.difficulties[self.selected_difficulty]
         self.reset_runtime_flags()
+        self.run_duration = self.get_selected_run_duration()
         map_width, map_height = game_map["size"]
         self.world_width = max(map_width, self.screen_width)
         self.world_height = max(map_height, self.screen_height)
@@ -343,6 +401,7 @@ class Game:
                 if rect.collidepoint(event.pos):
                     if label == "hints":
                         self.show_hints = not self.show_hints
+                        self.save_profile()
                     elif label == "resolution_prev":
                         self.previous_resolution()
                     elif label == "resolution_next":
@@ -412,6 +471,7 @@ class Game:
             self.profile_gold -= cost
             self.unlocked_characters.add(index)
             self.selected_character = index
+            self.save_profile()
             self.show_notification(f"Открыт персонаж: {character['name']}")
         else:
             self.show_notification(f"Нужно золота: {cost}")
@@ -433,11 +493,15 @@ class Game:
         if self.game_paused or self.manual_paused or self.game_over:
             return
 
+        if self.game_time >= self.run_duration:
+            self.finish_run(completed=True)
+            return
+
         if self.player.active:
             self.player.update(self)
             self.collision_system.update()
         else:
-            self.finish_run()
+            self.finish_run(completed=False)
             return
 
         for enemy in self.enemy_manager.enemies[:]:
@@ -468,12 +532,15 @@ class Game:
             )
             self.last_spawn_time = current_time
 
-    def finish_run(self):
+    def finish_run(self, completed=False):
         self.game_over = True
+        self.run_completed = completed
         if not self.run_gold_awarded:
-            reward = self.player.coins + self.enemies_killed // 10
+            completion_bonus = 50 if completed else 0
+            reward = self.player.coins + self.enemies_killed // 10 + completion_bonus
             self.profile_gold += reward
             self.run_gold_awarded = True
+            self.save_profile()
             self.show_notification(f"Получено золота: {reward}", duration=3000)
 
     def update_camera(self):
@@ -926,7 +993,8 @@ class Game:
 
         minutes = self.game_time // 60000
         seconds = (self.game_time % 60000) // 1000
-        reward = self.player.coins + self.enemies_killed // 10
+        completion_bonus = 50 if self.run_completed else 0
+        reward = self.player.coins + self.enemies_killed // 10 + completion_bonus
         title = self.large_font.render("ИГРА ОКОНЧЕНА", True, (255, 90, 90))
         stats = self.font.render(
             f"Время: {minutes:02d}:{seconds:02d} | Убито: {self.enemies_killed} | Золото: +{reward}",

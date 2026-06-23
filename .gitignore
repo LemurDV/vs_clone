@@ -12,3 +12,4 @@
 __pycache__/
 *.py[cod]
 .venv
+save_data.json

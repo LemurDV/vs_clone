@@ -19,6 +19,7 @@ class BaseHud:
         self.draw_player_stats()
         self.draw_enemy_stats()
         self.draw_time()
+        self.draw_run_progress()
         self.draw_controls()
         self.draw_weapon_stats()
         self.draw_pause_indicator()
@@ -71,6 +72,32 @@ class BaseHud:
         time_text = self.font.render(f"{minutes:02d}:{seconds:02d}", True, WHITE)
         self._draw_panel(screen_width - 120, 8, 104, 36)
         self.screen.blit(time_text, (screen_width - 88, 17))
+
+    def draw_run_progress(self):
+        screen_width = self.screen.get_width()
+        x = screen_width - 220
+        y = 52
+        width = 204
+        height = 54
+        remaining = self.game.get_run_remaining_time()
+        progress = self.game.get_run_progress()
+        minutes = remaining // 60000
+        seconds = (remaining % 60000) // 1000
+
+        self._draw_panel(x, y, width, height)
+        title = self.small_font.render(
+            f"Осталось {minutes:02d}:{seconds:02d}", True, WHITE
+        )
+        self.screen.blit(title, (x + 10, y + 8))
+        self._draw_bar(
+            x + 10,
+            y + 32,
+            width - 20,
+            10,
+            progress,
+            1,
+            fill=(255, 210, 80),
+        )
 
     def draw_controls(self):
         if not getattr(self.game, "show_hints", True):
