@@ -35,12 +35,16 @@ class Entity(ABC):
 
         self.rect.x = int(self.x)
         self.rect.y = int(self.y)
+        bounds_width = getattr(self, "bounds_width", SCREEN_WIDTH)
+        bounds_height = getattr(self, "bounds_height", SCREEN_HEIGHT)
         self.rect.x = max(
-            self.radius, min(SCREEN_WIDTH - self.radius, self.rect.x)
+            self.radius, min(bounds_width - self.radius, self.rect.x)
         )
         self.rect.y = max(
-            self.radius, min(SCREEN_HEIGHT - self.radius, self.rect.y)
+            self.radius, min(bounds_height - self.radius, self.rect.y)
         )
+        self.x = self.rect.x
+        self.y = self.rect.y
 
     def distance_to(self, other_entity):
         """Расстояние до другой сущности"""

@@ -1,6 +1,6 @@
 import pygame
 
-from settings import SCREEN_HEIGHT, SCREEN_WIDTH, WHITE, YELLOW
+from settings import WHITE, YELLOW
 
 
 class BaseHud:
@@ -8,9 +8,14 @@ class BaseHud:
         self.game = game
         self.screen = game.screen
         self.font = pygame.font.Font(None, 24)
+        self.small_font = pygame.font.Font(None, 20)
+        self.heart_image = pygame.image.load(
+            "assets/stats/heart.png"
+        ).convert_alpha()
+        self.heart_image = pygame.transform.scale(self.heart_image, (20, 20))
 
     def draw_ui(self):
-        """Отрисовка интерфейса"""
+        self.screen = self.game.screen
         self.draw_player_stats()
         self.draw_enemy_stats()
         self.draw_time()
@@ -19,81 +24,113 @@ class BaseHud:
         self.draw_pause_indicator()
 
     def draw_player_stats(self):
-        """Отрисовка статистики игрока"""
-        # Здоровье
-        self.heart_image = pygame.image.load(
-            "assets/stats/heart.png"
-        ).convert_alpha()
-        self.heart_image = pygame.transform.scale(self.heart_image, (20, 20))
-        self.screen.blit(self.heart_image, (10, 10))
+        player = self.game.player
+        self._draw_panel(8, 8, 245, 92)
+
+        self.screen.blit(self.heart_image, (18, 18))
         health_text = self.font.render(
-            f"{self.game.player.health}/{self.game.player.max_health}",
-            True,
-            WHITE,
+            f"{player.health}/{player.max_health}", True, WHITE
         )
-        self.screen.blit(health_text, (35, 10))
+        self.screen.blit(health_text, (45, 17))
+        self._draw_bar(18, 43, 215, 12, player.health, player.max_health)
 
-        coins_text = self.font.render(f"{self.game.player.coins}", True, WHITE)
-        self.screen.blit(coins_text, (10, 30))
-
-        exp_needed = self.game.player.experience_needed
-        exp_text = self.font.render(
-            f"Уровень: {self.game.player.level} | Опыт: {self.game.player.experience}/{exp_needed}",
-            True,
-            WHITE,
+        exp_needed = max(1, player.experience_needed)
+        level_text = self.font.render(f"Уровень {player.level}", True, WHITE)
+        exp_text = self.small_font.render(
+            f"Опыт {player.experience}/{exp_needed}", True, WHITE
         )
-        self.screen.blit(exp_text, (10, 40))
+        self.screen.blit(level_text, (18, 62))
+        self.screen.blit(exp_text, (118, 64))
+        self._draw_bar(
+            18,
+            84,
+            215,
+            8,
+            player.experience,
+            exp_needed,
+            fill=(70, 160, 255),
+        )
 
     def draw_enemy_stats(self):
-        """Отрисовка статистики врагов"""
-        enemies_len = len(self.game.enemy_manager.enemies)
         enemies_text = self.font.render(
-            f"Врагов: {enemies_len} | Убито: {self.game.enemies_killed}",
+            f"Враги: {len(self.game.enemy_manager.enemies)} | Убито: {self.game.enemies_killed}",
             True,
             WHITE,
         )
-        self.screen.blit(enemies_text, (10, 70))
+        self.screen.blit(enemies_text, (16, 108))
+
+        coins_text = self.font.render(
+            f"Монеты: {self.game.player.coins}", True, (255, 220, 90)
+        )
+        self.screen.blit(coins_text, (16, 132))
 
     def draw_time(self):
-        """Отрисовка времени игры"""
+        screen_width = self.screen.get_width()
         minutes = self.game.game_time // 60000
         seconds = (self.game.game_time % 60000) // 1000
-        time_text = self.font.render(
-            f"Время: {minutes:02d}:{seconds:02d}", True, WHITE
-        )
-        self.screen.blit(time_text, (SCREEN_WIDTH - 150, 10))
+        time_text = self.font.render(f"{minutes:02d}:{seconds:02d}", True, WHITE)
+        self._draw_panel(screen_width - 120, 8, 104, 36)
+        self.screen.blit(time_text, (screen_width - 88, 17))
 
     def draw_controls(self):
-        """Отрисовка инструкций управления"""
-        if not self.game.game_paused:
-            controls = self.font.render(
-                "WASD - движение | ESC - выход", True, WHITE
-            )
-            self.screen.blit(
-                controls,
-                (
-                    SCREEN_WIDTH // 2 - controls.get_width() // 2,
-                    SCREEN_HEIGHT - 30,
-                ),
-            )
+        if not getattr(self.game, "show_hints", True):
+            return
+        if self.game.game_paused or self.game.manual_paused or self.game.game_over:
+            return
+
+        screen_width = self.screen.get_width()
+        screen_height = self.screen.get_height()
+        controls = self.small_font.render(
+            "WASD/стрелки - движение | L - элемент | P - пауза | ESC - выход",
+            True,
+            WHITE,
+        )
+        self.screen.blit(
+            controls,
+            (
+                screen_width // 2 - controls.get_width() // 2,
+                screen_height - 28,
+            ),
+        )
 
     def draw_weapon_stats(self):
-        """Отрисовка статистики оружия"""
-        y_pos = 100
+        y_pos = 166
         for weapon in self.game.player.weapons.values():
-            weapon_text = self.font.render(
-                f"{weapon.name} (Ур. {weapon.level})", True, WHITE
+            name = getattr(weapon, "name_ui", weapon.name)
+            weapon_text = self.small_font.render(
+                f"{name}  Ур. {weapon.level}/{weapon.max_level}", True, WHITE
             )
-            self.screen.blit(weapon_text, (10, y_pos))
-            y_pos += 25
+            self.screen.blit(weapon_text, (16, y_pos))
+            y_pos += 22
 
     def draw_pause_indicator(self):
-        """Отрисовка индикатора паузы"""
         if self.game.game_paused:
-            pause_text = self.font.render(
-                "ПАУЗА: Выбор улучшения", True, YELLOW
-            )
+            screen_width = self.screen.get_width()
+            pause_text = self.font.render("Выбор улучшения", True, YELLOW)
             self.screen.blit(
                 pause_text,
-                (SCREEN_WIDTH // 2 - pause_text.get_width() // 2, 20),
+                (screen_width // 2 - pause_text.get_width() // 2, 18),
             )
+
+    def _draw_panel(self, x, y, width, height):
+        surface = pygame.Surface((width, height), pygame.SRCALPHA)
+        surface.fill((0, 0, 0, 140))
+        self.screen.blit(surface, (x, y))
+        pygame.draw.rect(self.screen, (255, 255, 255, 70), (x, y, width, height), 1)
+
+    def _draw_bar(
+        self,
+        x,
+        y,
+        width,
+        height,
+        value,
+        max_value,
+        fill=(80, 220, 90),
+    ):
+        pygame.draw.rect(self.screen, (55, 55, 55), (x, y, width, height))
+        ratio = max(0, min(1, value / max_value))
+        pygame.draw.rect(
+            self.screen, fill, (x, y, int(width * ratio), height)
+        )
+        pygame.draw.rect(self.screen, (255, 255, 255), (x, y, width, height), 1)

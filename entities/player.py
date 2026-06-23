@@ -19,7 +19,11 @@ from systems.evolution_manager import WeaponEvolutionManager
 
 class Player(Entity):
     def __init__(
-        self, x: int, y: int, evolution_manager: WeaponEvolutionManager
+        self,
+        x: int,
+        y: int,
+        evolution_manager: WeaponEvolutionManager,
+        preset=None,
     ):
         self.radius = 19
         super().__init__(
@@ -29,28 +33,29 @@ class Player(Entity):
             self.radius * 2,
             BLUE,
         )
-        self.speed = PLAYER_SPEED
-        self.health = PLAYER_HEALTH
-        self.max_health = PLAYER_HEALTH
-        self.hp_regen = 2
-        self.vampire = 1
+        preset = preset or {}
+        self.speed = preset.get("speed", PLAYER_SPEED)
+        self.health = preset.get("health", PLAYER_HEALTH)
+        self.max_health = preset.get("health", PLAYER_HEALTH)
+        self.hp_regen = preset.get("hp_regen", 2)
+        self.vampire = preset.get("vampire", 1)
         self.last_regent_time = 0
         self.coins = 0
         self.experience = 0
         self.experience_needed = BASE_EXPERIENCE
         self.experience_multiplier = EXPERIENCE_MULTIPLIER
         self.level = 1
-        self.base_damage = 5
-        self.critical_chance = 0.05
-        self.magnet_radius = MAGNET_RADIUS
-        self.exp_boost = 1
+        self.base_damage = preset.get("base_damage", 5)
+        self.critical_chance = preset.get("critical_chance", 0.05)
+        self.magnet_radius = preset.get("magnet_radius", MAGNET_RADIUS)
+        self.exp_boost = preset.get("exp_boost", 1)
         self.damage_multiplier = 1.0
         self.weapons = {}
         self.upgrades = []
         self.elements = []
-        self.sprite = pygame.image.load(
-            "assets/characters/wizard.jpg"
-        ).convert_alpha()
+        self.character_name = preset.get("name", "Wizard")
+        sprite_path = preset.get("sprite", "assets/characters/wizard.jpg")
+        self.sprite = pygame.image.load(sprite_path).convert_alpha()
         self.sprite = pygame.transform.scale(self.sprite, (40, 50))
 
         self.evolution_manager = evolution_manager
@@ -117,8 +122,12 @@ class Player(Entity):
         self.move(dx, dy)
 
         # Ограничение движения в пределах экрана
-        self.rect.x = max(0, min(SCREEN_WIDTH - self.rect.width, self.rect.x))
-        self.rect.y = max(0, min(SCREEN_HEIGHT - self.rect.height, self.rect.y))
+        bounds_width = getattr(game, "world_width", SCREEN_WIDTH)
+        bounds_height = getattr(game, "world_height", SCREEN_HEIGHT)
+        self.rect.x = max(0, min(bounds_width - self.rect.width, self.rect.x))
+        self.rect.y = max(0, min(bounds_height - self.rect.height, self.rect.y))
+        self.x = self.rect.x
+        self.y = self.rect.y
 
     def update_weapons(self, game):
         """Обновление оружия"""
@@ -169,9 +178,7 @@ class Player(Entity):
         self.coins += value
 
     def heal(self, amount: int):
-        if self.health + amount > self.max_health:
-            self.health = self.max_health
-        self.health += amount
+        self.health = min(self.max_health, self.health + amount)
 
     def check_level_up(self, game):
         """Проверка повышения уровня"""

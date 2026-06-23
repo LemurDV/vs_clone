@@ -17,6 +17,9 @@ class Upgrade(ABC):
         self.image = pygame.image.load(self.image_path).convert_alpha()
         self.image = pygame.transform.scale(self.image, (32, 32))
 
+    def get_preview(self, player):
+        return self.description
+
     @abstractmethod
     def apply(self, player):
         """Применение улучшения к игроку"""

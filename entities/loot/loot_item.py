@@ -34,15 +34,19 @@ class LootItem(ABC):
         """Перемещение сущности"""
         self.rect.x += dx
         self.rect.y += dy
+        bounds_width = getattr(self, "bounds_width", SCREEN_WIDTH)
+        bounds_height = getattr(self, "bounds_height", SCREEN_HEIGHT)
         self.rect.x = max(
-            self.rect.width, min(SCREEN_WIDTH - self.rect.width, self.rect.x)
+            self.rect.width, min(bounds_width - self.rect.width, self.rect.x)
         )
         self.rect.y = max(
-            self.rect.width, min(SCREEN_HEIGHT - self.rect.width, self.rect.y)
+            self.rect.width, min(bounds_height - self.rect.width, self.rect.y)
         )
 
     def update(self, game):
         """Обновление лута"""
+        self.bounds_width = getattr(game, "world_width", SCREEN_WIDTH)
+        self.bounds_height = getattr(game, "world_height", SCREEN_HEIGHT)
         player = game.player
         if player and player.active:
             distance = self.distance_to(player)

@@ -95,8 +95,7 @@ class CollisionSystem:
         if is_critical:
             damage *= 1.5
 
-        if enemy.take_damage(int(damage), self.game, is_critical):
-            self.game.enemy_died(enemy)
+        enemy.take_damage(int(damage), self.game, is_critical)
 
     def apply_weapon_effects(self, enemy: Enemy, weapon):
         if weapon.causes_bleeding_chance:

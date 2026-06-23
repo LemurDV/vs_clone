@@ -167,14 +167,6 @@ class ScytheWeapon(Weapon):
         screen.blit(s, (0, 0))
 
         # Текст с параметрами
-        font = pygame.font.Font(None, 24)
-        text = font.render(
-            f"Range: {self.attack_range}  Angle: {self.attack_angle}°",
-            True,
-            BLACK,
-        )
-        screen.blit(text, (player_center[0] - 100, player_center[1] - 40))
-
     def draw_direction_indicator(self, screen, player_center, direction):
         """Простая индикация направления атаки"""
         # Маленький круг на конце направления

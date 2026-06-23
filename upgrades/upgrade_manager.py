@@ -11,6 +11,7 @@ from upgrades import (
     MagicBulletUpgrade,
     MagnetRadiusUpgrade,
     ScytheUpgrade,
+    SpeedUpgrade,
 )
 
 
@@ -27,6 +28,7 @@ class UpgradeManager:
                 LightningBallUpgrade(),
                 LaserBeamUpgrade(),
                 ScytheUpgrade(),
+                SpeedUpgrade(),
                 DamageUpgrade(),
                 HealthUpgrade(),
                 MagnetRadiusUpgrade(),

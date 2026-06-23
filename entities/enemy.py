@@ -5,6 +5,8 @@ from settings import (
     ENEMY_SPEED,
     GREEN,
     RED,
+    SCREEN_HEIGHT,
+    SCREEN_WIDTH,
 )
 from systems.effect_manager import StatusEffect
 
@@ -48,19 +50,34 @@ class Enemy(Entity):
         # Движение к игроку
         player = game.player
         if player and player.active:
-            dx = player.rect.centerx - (self.x + self.rect.width / 2)
-            dy = player.rect.centery - (self.y + self.rect.height / 2)
+            self.bounds_width = getattr(game, "world_width", SCREEN_WIDTH)
+            self.bounds_height = getattr(game, "world_height", SCREEN_HEIGHT)
+            enemy_center_x = self.x + self.rect.width / 2
+            enemy_center_y = self.y + self.rect.height / 2
+            player_center_x = player.x + player.rect.width / 2
+            player_center_y = player.y + player.rect.height / 2
+            dx = player_center_x - enemy_center_x
+            dy = player_center_y - enemy_center_y
 
             # Нормализация направления
             distance = max(0.1, (dx**2 + dy**2) ** 0.5)
             dx = (dx / distance) * self.speed
             dy = (dy / distance) * self.speed
 
-            self.move(dx, dy)
+            self.move_in_world(dx, dy)
 
             # Проверка атаки
             if self.check_collision(player):
                 self.attack(player)
+
+    def move_in_world(self, dx, dy):
+        bounds_width = getattr(self, "bounds_width", SCREEN_WIDTH)
+        bounds_height = getattr(self, "bounds_height", SCREEN_HEIGHT)
+
+        self.x = max(0, min(bounds_width - self.rect.width, self.x + dx))
+        self.y = max(0, min(bounds_height - self.rect.height, self.y + dy))
+        self.rect.x = round(self.x)
+        self.rect.y = round(self.y)
 
     def apply_effect(self, effect: StatusEffect) -> None:
         effect.start_time = pygame.time.get_ticks()
