@@ -1,0 +1,56 @@
+assets/cache.py
+  h_2a6cdef8f36f37 4-5,8-9,11-22
+elements/base_element.py
+  h_2a6cdef8f36f37 3,16
+entities/enemies.py
+  h_2a6cdef8f36f37 32
+entities/enemy.py
+  h_2a6cdef8f36f37 3,36
+entities/loot/coin.py
+  h_2a6cdef8f36f37 1,11
+entities/loot/experience_orb.py
+  h_2a6cdef8f36f37 1,16
+entities/loot/health_potion.py
+  h_2a6cdef8f36f37 1,11
+entities/player.py
+  h_2a6cdef8f36f37 4,53,173
+settings/enemies.py
+  h_2a6cdef8f36f37 3-4
+settings/player.py
+  h_2a6cdef8f36f37 6-8,14
+ui/base_hud.py
+  h_2a6cdef8f36f37 3,12
+upgrades/damage_upgrade.py
+  h_2a6cdef8f36f37 1-2,12,19
+upgrades/hp_regen_upgrade.py
+  h_2a6cdef8f36f37 7
+upgrades/speed_upgrade.py
+  h_2a6cdef8f36f37 1-2,16
+upgrades/upgrade.py
+  h_2a6cdef8f36f37 3,25
+upgrades/upgrade_manager.py
+  h_2a6cdef8f36f37 17,40
+weapons/__init__.py
+  h_2a6cdef8f36f37 2-3,13-14
+weapons/blood_scythe_weapon.py
+  h_2a6cdef8f36f37 2
+weapons/demonic_scythe.py
+  h_2a6cdef8f36f37 2
+weapons/laser_beam_weapon.py
+  h_2a6cdef8f36f37 193,197
+weapons/lightning_ball_weapon.py
+  h_2a6cdef8f36f37 162
+weapons/magic_bullet_weapon.py
+  h_2a6cdef8f36f37 76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "24d5883bf3eae679d1391238db38b173e82a1822",
+  "prompts": {},
+  "humans": {
+    "h_2a6cdef8f36f37": {
+      "author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
