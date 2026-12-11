@@ -36,6 +36,7 @@ class Player(Entity):
         self.vampire = 1
         self.last_regent_time = 0
         self.coins = 0
+        self.coin_multiplier = 1.0
         self.experience = 0
         self.experience_needed = BASE_EXPERIENCE
         self.experience_multiplier = EXPERIENCE_MULTIPLIER
@@ -54,18 +55,19 @@ class Player(Entity):
         self.sprite = pygame.transform.scale(self.sprite, (40, 50))
 
         self.evolution_manager = evolution_manager
-        # Флаг для ожидания выбора улучшения
+        # Флаги повышения уровня: ждём выбор улучшения / есть необработанный левелап
         self.waiting_for_upgrade = False
+        self.pending_level_up = False
 
     def update(self, game):
         """Обновление игрока"""
         # Если ждем выбора улучшения - не обновляем движение
         if not self.waiting_for_upgrade:
-            self.handle_input(game)
+            self.handle_input()
 
         self.update_weapons(game)
         self.update_statuses(game)
-        self.check_level_up(game)
+        self.check_level_up()
 
     def draw(self, screen):
         """Отрисовка игрока"""
@@ -93,7 +95,7 @@ class Player(Entity):
             screen, GREEN, (bar_x, bar_y, health_width, bar_height)
         )
 
-    def handle_input(self, game):
+    def handle_input(self):
         """Обработка ввода игрока"""
         keys = pygame.key.get_pressed()
         dx, dy = 0, 0
@@ -106,8 +108,6 @@ class Player(Entity):
             dx -= self.speed
         if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
             dx += self.speed
-        if keys[pygame.K_l]:
-            game.request_element_menu()
 
         # Нормализация диагонального движения
         if dx != 0 and dy != 0:
@@ -168,21 +168,23 @@ class Player(Entity):
     def add_coin(self, value: int):
         self.coins += value
 
+    def increase_coin_multiplier(self, multiplier: float):
+        self.coin_multiplier *= multiplier
+
     def heal(self, amount: int):
         if self.health + amount > self.max_health:
             self.health = self.max_health
         self.health += amount
 
-    def check_level_up(self, game):
+    def check_level_up(self):
         """Проверка повышения уровня"""
         if (
             self.experience >= self.experience_needed
             and not self.waiting_for_upgrade
-            and not game.game_paused
         ):
-            self.level_up(game)
+            self.level_up()
 
-    def level_up(self, game):
+    def level_up(self):
         """Повышение уровня"""
         self.level += 1
         if self.level % 5 == 0:
@@ -195,8 +197,8 @@ class Player(Entity):
         self.max_health += 10
         self.health = self.max_health
         self.waiting_for_upgrade = True
+        self.pending_level_up = True
         logger.info(f"Уровень повышен! Текущий уровень: {self.level}")
-        game.request_upgrade_menu()
 
     def hp_regenerate(self, particle_system):
         current_time = pygame.time.get_ticks()

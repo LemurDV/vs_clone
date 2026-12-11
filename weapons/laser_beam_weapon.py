@@ -3,14 +3,18 @@ import math
 from loguru import logger
 import pygame
 
-from settings import LASER_BEAM
+from settings import (
+    ENEMY_HALF_SIZE_MARGIN,
+    LASER_BEAM,
+    WEAPON_LASER_BEAM,
+)
 from weapons.weapon import Weapon, WeaponTypes
 
 
 class LaserBeamWeapon(Weapon):
     def __init__(
         self,
-        name="laser_beam",
+        name=WEAPON_LASER_BEAM,
         name_ui="Лазерный луч",
         damage=3,
         cooldown=2200,
@@ -50,37 +54,62 @@ class LaserBeamWeapon(Weapon):
         self.last_damage_time = {}
         self.damage_interval = 500  # Урон раз в 0.5 секунды
 
+        self._beam_surface = None
+        self._rebuild_beam_surface()
+
+    def _rebuild_beam_surface(self):
+        # Горизонтальный луч с кругом на конце; при отрисовке вращаем и задаём альфу
+        self._beam_surface = pygame.Surface(
+            (self.beam_length, self.beam_width), pygame.SRCALPHA
+        )
+        pygame.draw.line(
+            self._beam_surface,
+            self.beam_color,
+            (0, self.beam_width // 2),
+            (self.beam_length, self.beam_width // 2),
+            self.beam_width,
+        )
+        pygame.draw.circle(
+            self._beam_surface,
+            self.beam_color,
+            (self.beam_length - self.beam_width // 2, self.beam_width // 2),
+            self.beam_width // 2,
+        )
+
     def update(self, game):
         current_time = pygame.time.get_ticks()
 
-        if self.is_firing:
-            elapsed = current_time - self.beam_start_time
+        if not self.is_firing:
+            if self.can_attack():
+                self.action_after_deal_damage()
+                self.shoot(game)
+            return
 
-            if elapsed < self.beam_duration:
-                self.current_angle = (
-                    (elapsed / self.beam_duration) * 2 * math.pi
-                )
+        elapsed = current_time - self.beam_start_time
 
-                # Плавное появление и исчезание
-                progress = elapsed / self.beam_duration
-                if progress < 0.2:  # Появление
-                    self.beam_opacity = int(255 * (progress / 0.2))
-                elif progress > 0.8:  # Исчезание
-                    self.beam_opacity = int(255 * (1 - (progress - 0.8) / 0.2))
-                else:
-                    self.beam_opacity = 255
+        if elapsed < self.beam_duration:
+            self.current_angle = (elapsed / self.beam_duration) * 2 * math.pi
 
-                # Обновляем позиции лучей
-                self._update_beam_positions(game)
-
-                # Проверяем попадания и наносим урон
-                self._check_collisions_and_damage(game, current_time)
+            # Плавное появление и исчезание
+            progress = elapsed / self.beam_duration
+            if progress < 0.2:  # Появление
+                self.beam_opacity = int(255 * (progress / 0.2))
+            elif progress > 0.8:  # Исчезание
+                self.beam_opacity = int(255 * (1 - (progress - 0.8) / 0.2))
             else:
-                # Луч исчез
-                self.is_firing = False
-                self.active_beams.clear()
-                self.last_damage_time.clear()
                 self.beam_opacity = 255
+
+            # Обновляем позиции лучей
+            self._update_beam_positions(game)
+
+            # Проверяем попадания и наносим урон
+            self._check_collisions_and_damage(game, current_time)
+        else:
+            # Луч исчез
+            self.is_firing = False
+            self.active_beams.clear()
+            self.last_damage_time.clear()
+            self.beam_opacity = 255
 
     def shoot(self, game):
         if self.is_firing:
@@ -137,16 +166,21 @@ class LaserBeamWeapon(Weapon):
             beam["direction"] = total_angle
 
     def _check_collisions_and_damage(self, game, current_time):
-        active_enemies = game.enemy_manager.active_enemies
+        player_center = self.owner.rect.center
+        candidates = game.enemy_manager.spatial_grid.query(
+            player_center[0],
+            player_center[1],
+            self.beam_length + ENEMY_HALF_SIZE_MARGIN,
+        )
 
-        if not active_enemies:
+        if not candidates:
             return
 
         enemies_in_beam_now = set()
 
         for beam in self.active_beams:
             enemies_hit = self._get_enemies_in_beam(
-                active_enemies,
+                candidates,
                 beam["start"],
                 beam["end"],
                 beam["direction"],
@@ -222,29 +256,20 @@ class LaserBeamWeapon(Weapon):
                 )
 
     def _draw_beam(self, screen, start_pos, end_pos, color):
-        beam_surface = pygame.Surface(
-            (screen.get_width(), screen.get_height()), pygame.SRCALPHA
+        rotated = pygame.transform.rotate(
+            self._beam_surface,
+            -math.degrees(
+                math.atan2(end_pos[1] - start_pos[1], end_pos[0] - start_pos[0])
+            ),
         )
+        rotated.set_alpha(self.beam_opacity)
 
-        color_with_alpha = (
-            color[0],
-            color[1],
-            color[2],
-            self.beam_opacity,
+        midpoint = (
+            (start_pos[0] + end_pos[0]) / 2,
+            (start_pos[1] + end_pos[1]) / 2,
         )
-
-        pygame.draw.line(
-            beam_surface, color_with_alpha, start_pos, end_pos, self.beam_width
-        )
-
-        pygame.draw.circle(
-            beam_surface,
-            color_with_alpha,
-            (int(end_pos[0]), int(end_pos[1])),
-            self.beam_width // 2,
-        )
-
-        screen.blit(beam_surface, (0, 0))
+        rect = rotated.get_rect(center=midpoint)
+        screen.blit(rotated, rect)
 
     def level_up(self):
         if self.level == self.max_level:
@@ -258,6 +283,8 @@ class LaserBeamWeapon(Weapon):
 
         if self.level % 3 == 0:
             self.beam_width += 1
+
+        self._rebuild_beam_surface()
 
         if self.level == 5:
             self.beam_count += 1

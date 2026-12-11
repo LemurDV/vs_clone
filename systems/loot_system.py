@@ -36,7 +36,8 @@ class LootSystem:
         if loot_type == "health_potion":
             item = HealthPotion(x, y)
         elif loot_type == "coin":
-            item = Coin(x, y, random.randint(1, 3))
+            value = int(random.randint(1, 3) * game.player.coin_multiplier)
+            item = Coin(x, y, value)
         else:
             return
 

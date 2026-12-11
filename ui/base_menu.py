@@ -6,9 +6,10 @@ from settings import GREEN, SCREEN_HEIGHT, SCREEN_WIDTH, WHITE, YELLOW
 class BaseMenu:
     """Базовый класс для меню выбора"""
 
-    def __init__(self, game, title):
+    def __init__(self, game, title, on_select=None):
         self.game = game
         self.title = title
+        self.on_select = on_select
         self.active = False
         self.options = []
         self.selected_option = 0

@@ -64,10 +64,14 @@ class Game:
         self.collision_system = CollisionSystem(self)
         # upgrades
         self.upgrade_manager = UpgradeManager()
-        self.upgrade_menu = UpgradeMenu(self)
+        self.upgrade_menu = UpgradeMenu(
+            self, on_select=self.on_upgrade_selected
+        )
         # elements
         self.element_manager = ElementManager()
-        self.element_menu = ElementMenu(self)
+        self.element_menu = ElementMenu(
+            self, on_select=self.on_upgrade_selected
+        )
 
         self.particle_system = ParticleSystem()
         self.loot_manager = LootSystem()
@@ -88,7 +92,9 @@ class Game:
 
     def request_upgrade_menu(self):
         self.game_paused = True
-        random_upgrades = self.upgrade_manager.get_random_upgrades(count=3)
+        random_upgrades = self.upgrade_manager.get_random_upgrades(
+            count=3, player=self.player
+        )
         self.upgrade_menu.show(random_upgrades)
 
     def request_element_menu(self):
@@ -121,6 +127,9 @@ class Game:
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.running = False
+
+                if not self.game_paused and event.key == pygame.K_l:
+                    self.request_element_menu()
 
                 # Передаем нажатия клавиш в меню улучшений
                 if self.game_paused and self.upgrade_menu.active:
@@ -156,15 +165,22 @@ class Game:
         # Обновление игрока
         if self.player.active:
             self.player.update(self)
+            if self.player.pending_level_up:
+                self.player.pending_level_up = False
+                self.request_upgrade_menu()
             self.collision_system.update()
 
-        for enemy in self.enemy_manager.enemies:
+        for enemy in self.enemy_manager.enemies[:]:
             if enemy.active:
                 enemy.update(self)
             else:
                 # Враг умер - удаляем из списка
                 self.enemy_manager.enemies.remove(enemy)
                 # enemy_died уже вызван в take_damage, так что не вызываем здесь
+
+        # Пересобираем кэш активных врагов и spatial grid
+        self.enemy_manager.refresh_active()
+        self.enemy_manager.rebuild_grid()
 
         # Обновление сфер опыта
         for orb in self.experience_orbs[:]:

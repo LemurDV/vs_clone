@@ -1,5 +1,6 @@
 from loguru import logger
 
+from settings import WEAPON_SCYTHE
 from upgrades.upgrade import Upgrade
 from weapons.scythe import ScytheWeapon
 
@@ -10,10 +11,11 @@ class ScytheUpgrade(Upgrade):
             name="Улучшение косы",
             description="Увеличивает урон",
             image_path="assets/upgrades/scythe.png",
+            weapon_name=WEAPON_SCYTHE,
         )
 
     def apply(self, player):
-        if weapon := player.weapons.get("scythe"):
+        if weapon := player.weapons.get(WEAPON_SCYTHE):
             weapon.level_up()
             logger.info(f"{weapon.name_ui} улучшена! Урон: {weapon.damage}")
             return

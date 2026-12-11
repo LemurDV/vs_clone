@@ -1,0 +1,4 @@
+# Лут и сферы опыта
+EXPERIENCE_ORB_LIFETIME = 5000  # ms
+EXP_ORB_RADIUS = 5
+EXP_ORB_SPEED = 5

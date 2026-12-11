@@ -4,10 +4,12 @@ import pygame
 
 from settings import (
     BLACK,
+    ENEMY_HALF_SIZE_MARGIN,
     SCYTHE_MULTIPLIER_ANGLE,
     SCYTHE_MULTIPLIER_COOLDOWN,
     SCYTHE_MULTIPLIER_DAMAGE,
     SCYTHE_MULTIPLIER_RANGE,
+    WEAPON_SCYTHE,
     YELLOW,
 )
 from weapons.weapon import Weapon, WeaponTypes
@@ -16,7 +18,7 @@ from weapons.weapon import Weapon, WeaponTypes
 class ScytheWeapon(Weapon):
     def __init__(
         self,
-        name: str = "scythe",
+        name: str = WEAPON_SCYTHE,
         name_ui: str = "Смертельная коса",
         damage: int = 5,
         cooldown: int = 1200,
@@ -49,8 +51,12 @@ class ScytheWeapon(Weapon):
         # Для анимации (если захотим визуализировать без спрайта)
         self.attack_progress = 0  # 0..1
 
+        self._cone_surface = None
+        self._stats_surface = None
+        self._rebuild_cached_surfaces()
+
     def update(self, game):
-        """Обновление состояния косы"""
+        """Обновление косы: анимация атаки и запуск новой атаки по кулдауну"""
         current_time = pygame.time.get_ticks()
 
         if self.is_attacking:
@@ -62,6 +68,28 @@ class ScytheWeapon(Weapon):
             if current_time - self.attack_start_time > self.attack_duration:
                 self.is_attacking = False
                 self.attack_progress = 0
+            return
+
+        if not self.can_attack():
+            return
+        self.action_after_deal_damage()
+
+        player = self.owner
+        grid = game.enemy_manager.spatial_grid
+        candidates = grid.query(
+            player.rect.centerx,
+            player.rect.centery,
+            self.attack_range + ENEMY_HALF_SIZE_MARGIN,
+        )
+        if not candidates:
+            return
+
+        active_enemies = game.enemy_manager.active_enemies
+        self.shoot(active_enemies=active_enemies, game=game)
+        self.detect_enemies_in_range(
+            enemies=candidates,
+            direction=self.attack_direction,
+        )
 
     def shoot(self, active_enemies, game):
         """Атака косой в направлении ближайшего врага"""
@@ -150,30 +178,38 @@ class ScytheWeapon(Weapon):
         # )
 
     def draw_attack_cone(self, screen, player_center, direction):
-        # Полностью заполненный яркий конус
-        half_angle = math.radians(self.attack_angle / 2)
-        points = [player_center]
-        for i in range(20):
-            angle = direction - half_angle + (2 * half_angle * i / 20)
-            x = player_center[0] + math.cos(angle) * self.attack_range
-            y = player_center[1] + math.sin(angle) * self.attack_range
-            points.append((x, y))
-
-        # Яркий полупрозрачный конус
-        s = pygame.Surface(
-            (screen.get_width(), screen.get_height()), pygame.SRCALPHA
+        # Кэшированный конус (нарисован направленным вправо), вращаем при отрисовке
+        rotated = pygame.transform.rotate(
+            self._cone_surface, -math.degrees(direction)
         )
-        pygame.draw.polygon(s, (255, 255, 255, 100), points)
-        screen.blit(s, (0, 0))
+        rect = rotated.get_rect(center=player_center)
+        screen.blit(rotated, rect)
+        screen.blit(
+            self._stats_surface,
+            (player_center[0] - 100, player_center[1] - 40),
+        )
+
+    def _rebuild_cached_surfaces(self):
+        # Полупрозрачный конус, направленный вправо (angle = 0)
+        size = self.attack_range * 2
+        self._cone_surface = pygame.Surface((size, size), pygame.SRCALPHA)
+        center = (self.attack_range, self.attack_range)
+        points = [center]
+        for i in range(20):
+            angle = math.radians(
+                -self.attack_angle / 2 + (self.attack_angle * i / 20)
+            )
+            x = center[0] + math.cos(angle) * self.attack_range
+            y = center[1] + math.sin(angle) * self.attack_range
+            points.append((x, y))
+        pygame.draw.polygon(self._cone_surface, (255, 255, 255, 100), points)
 
         # Текст с параметрами
-        font = pygame.font.Font(None, 24)
-        text = font.render(
+        self._stats_surface = pygame.font.Font(None, 24).render(
             f"Range: {self.attack_range}  Angle: {self.attack_angle}°",
             True,
             BLACK,
         )
-        screen.blit(text, (player_center[0] - 100, player_center[1] - 40))
 
     def draw_direction_indicator(self, screen, player_center, direction):
         """Простая индикация направления атаки"""
@@ -211,6 +247,7 @@ class ScytheWeapon(Weapon):
                     360, self.attack_angle + SCYTHE_MULTIPLIER_ANGLE
                 )
 
+        self._rebuild_cached_surfaces()
         return True
 
     @property

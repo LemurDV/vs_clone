@@ -1,0 +1,13 @@
+# Настройки игрока
+PLAYER_SPEED = 2
+MAGNET_RADIUS = 100
+PLAYER_HEALTH = 100
+MAGNET_RADIUS_MULTIPLIER = 50
+EXP_BOOST_MULTIPLIER = 5.0
+BASE_EXPERIENCE = 100
+EXPERIENCE_MULTIPLIER = 1.15
+
+# Слоты и уровни прокачки (по числу существующих видов оружия/пассивок)
+MAX_WEAPONS = 5
+MAX_PASSIVES = 5
+PASSIVE_MAX_LEVEL = 5

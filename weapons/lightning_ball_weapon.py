@@ -8,6 +8,7 @@ from settings import (
     LIGHTNING_BALL_MULTIPLIER_BULLETS,
     LIGHTNING_BALL_MULTIPLIER_COOLDOWN,
     LIGHTNING_BALL_MULTIPLIER_DAMAGE,
+    WEAPON_LIGHTNING_BALL,
 )
 from weapons.types.lightning_ball_projectile import LightningBallProjectile
 from weapons.weapon import Weapon, WeaponTypes
@@ -16,7 +17,7 @@ from weapons.weapon import Weapon, WeaponTypes
 class LightningBallWeapon(Weapon):
     def __init__(
         self,
-        name="lightning_ball",
+        name=WEAPON_LIGHTNING_BALL,
         name_ui="Шар молний",
         damage=2,
         cooldown=800,
@@ -44,7 +45,11 @@ class LightningBallWeapon(Weapon):
         self.chain_damage_reduction = 0.7
 
     def update(self, game):
-        """Обновление шаров и обработка цепной молнии"""
+        """По кулдауну стреляем, каждый кадр двигаем шары и обрабатываем цепную молнию"""
+        if self.can_attack():
+            self.action_after_deal_damage()
+            self.shoot(game.enemy_manager.active_enemies)
+
         for ball in self.projectiles[:]:
             ball.update()
 
