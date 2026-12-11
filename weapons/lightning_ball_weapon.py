@@ -159,7 +159,7 @@ class LightningBallWeapon(Weapon):
                 self.owner.rect.centerx,
                 self.owner.rect.centery,
                 enemy,
-                self.damage + self.owner.get_damage() // 2,
+                self.get_damage(),
                 self.ball_speed,
             )
             self.projectiles.append(ball)

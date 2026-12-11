@@ -1,5 +1,5 @@
 from settings import WEAPON_DEMONIC_SCYTHE
-from weapons import ScytheWeapon
+from weapons.scythe import ScytheWeapon
 from weapons.weapon import WeaponTypes
 
 

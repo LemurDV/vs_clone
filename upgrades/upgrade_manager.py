@@ -14,6 +14,7 @@ from upgrades import (
     MagicBulletUpgrade,
     MagnetRadiusUpgrade,
     ScytheUpgrade,
+    SpeedUpgrade,
 )
 from upgrades.coin_upgrade import CoinUpgrade
 
@@ -36,6 +37,7 @@ class UpgradeManager:
                 MagnetRadiusUpgrade(),
                 ExpBoostUpgrade(),
                 HPRegenUpgrade(),
+                SpeedUpgrade(),
             ]
         )
 

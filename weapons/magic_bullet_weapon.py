@@ -73,7 +73,7 @@ class MagicBulletWeapon(Weapon):
                 self.owner.rect.centerx,
                 self.owner.rect.centery,
                 enemy,
-                self.damage + self.owner.get_damage(),
+                self.get_damage(),
             )
 
             self.projectiles.append(bullet)

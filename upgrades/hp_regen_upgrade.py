@@ -4,7 +4,7 @@ from upgrades.upgrade import Upgrade
 
 
 class HPRegenUpgrade(Upgrade):
-    """Улучшение получаемого опыта"""
+    """Улучшение регенерации здоровья"""
 
     def __init__(self):
         super().__init__(

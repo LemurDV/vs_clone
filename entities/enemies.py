@@ -29,7 +29,7 @@ class BossSlimeEnemy(Enemy):
             color=GREEN,
             health=500,
             damage=30,
-            experience_value=2000000,
+            experience_value=500,
             sprite_path="assets/enemies/boss_slime.png",
         )
         self.speed = 0.5

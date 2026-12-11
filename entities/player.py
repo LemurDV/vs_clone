@@ -1,6 +1,7 @@
 from loguru import logger
 import pygame
 
+from assets.cache import get_image
 from entities.entity import Entity
 from settings import (
     BASE_EXPERIENCE,
@@ -49,10 +50,7 @@ class Player(Entity):
         self.weapons = {}
         self.upgrades = []
         self.elements = []
-        self.sprite = pygame.image.load(
-            "assets/characters/wizard.jpg"
-        ).convert_alpha()
-        self.sprite = pygame.transform.scale(self.sprite, (40, 50))
+        self.sprite = get_image("assets/characters/wizard.jpg", (40, 50))
 
         self.evolution_manager = evolution_manager
         # Флаги повышения уровня: ждём выбор улучшения / есть необработанный левелап
@@ -172,9 +170,7 @@ class Player(Entity):
         self.coin_multiplier *= multiplier
 
     def heal(self, amount: int):
-        if self.health + amount > self.max_health:
-            self.health = self.max_health
-        self.health += amount
+        self.health = min(self.max_health, self.health + amount)
 
     def check_level_up(self):
         """Проверка повышения уровня"""

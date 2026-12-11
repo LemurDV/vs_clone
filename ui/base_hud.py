@@ -1,5 +1,6 @@
 import pygame
 
+from assets.cache import get_image
 from settings import SCREEN_HEIGHT, SCREEN_WIDTH, WHITE, YELLOW
 
 
@@ -8,6 +9,7 @@ class BaseHud:
         self.game = game
         self.screen = game.screen
         self.font = pygame.font.Font(None, 24)
+        self.heart_image = get_image("assets/stats/heart.png", (20, 20))
 
     def draw_ui(self):
         """Отрисовка интерфейса"""
@@ -21,10 +23,6 @@ class BaseHud:
     def draw_player_stats(self):
         """Отрисовка статистики игрока"""
         # Здоровье
-        self.heart_image = pygame.image.load(
-            "assets/stats/heart.png"
-        ).convert_alpha()
-        self.heart_image = pygame.transform.scale(self.heart_image, (20, 20))
         self.screen.blit(self.heart_image, (10, 10))
         health_text = self.font.render(
             f"{self.game.player.health}/{self.game.player.max_health}",

@@ -57,9 +57,6 @@ class AuraWeapon(Weapon):
             return True
         return False
 
-    def get_damage(self):
-        return self.damage + self.owner.get_damage() // 2
-
     def draw(self, screen):
         """Отрисовка ауры"""
         if self.owner and self.owner.active:

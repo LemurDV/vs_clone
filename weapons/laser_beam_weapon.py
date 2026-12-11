@@ -190,12 +190,11 @@ class LaserBeamWeapon(Weapon):
             enemies_in_beam_now.update(enemies_hit)
 
         for enemy in enemies_in_beam_now:
-            enemy_id = id(enemy)
-            last_damage = self.last_damage_time.get(enemy_id, 0)
+            last_damage = self.last_damage_time.get(enemy, 0)
 
             if current_time - last_damage >= self.damage_interval:
                 self.add_enemy_to_hit(enemy)
-                self.last_damage_time[enemy_id] = current_time
+                self.last_damage_time[enemy] = current_time
 
     def _get_enemies_in_beam(
         self, enemies, start_pos, end_pos, direction, beam_width

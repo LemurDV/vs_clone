@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-import pygame
+from assets.cache import get_image
 
 
 class BaseElement(ABC):
@@ -13,8 +13,7 @@ class BaseElement(ABC):
         self.load_image()
 
     def load_image(self):
-        self.image = pygame.image.load(self.image_path).convert_alpha()
-        self.image = pygame.transform.scale(self.image, (32, 32))
+        self.image = get_image(self.image_path, (32, 32))
 
     @abstractmethod
     def apply(self, player):
