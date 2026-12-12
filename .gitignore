@@ -12,3 +12,6 @@
 __pycache__/
 *.py[cod]
 .venv
+
+# Мета-прогрессия (сейв игрока)
+meta_save.json

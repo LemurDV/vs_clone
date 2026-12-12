@@ -1,15 +1,35 @@
 import pygame
 
 from game import Game
+from meta.save import MetaSave
+from settings import SCREEN_HEIGHT, SCREEN_WIDTH
+from ui.start_menu import StartMenu
 
 
 def main():
     """Основная функция"""
     pygame.init()
+    # Окно создаётся до меню: меню рисуется в него до первого забега
+    pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
     pygame.display.set_caption("Vampire Survivors Clone")
 
-    game = Game()
-    game.run()
+    meta = MetaSave()
+    app_running = True
+
+    while app_running:
+        # Микро-меню перед стартом: дерево прокачки / выбор персонажа
+        character = StartMenu(meta).run()
+        if character is None:
+            break
+
+        # Забег: до смерти игрока или выхода в меню по ESC
+        game = Game(character=character, meta_save=meta)
+        game.run()
+
+        # Золото забега уходит в общий банк мета-прогрессии
+        meta.bank_gold(game.player.coins)
+        meta.save()
+        app_running = not game.quit_app
 
     pygame.quit()
 

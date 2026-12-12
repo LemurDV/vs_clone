@@ -2,6 +2,7 @@ from settings import (
     MAGIC_BULLET_MULTIPLIER_BULLETS,
     MAGIC_BULLET_MULTIPLIER_COOLDOWN,
     MAGIC_BULLET_MULTIPLIER_DAMAGE,
+    WEAPON_MAGIC_BULLET,
 )
 from weapons.types.projectile import Projectile
 from weapons.weapon import Weapon, WeaponTypes
@@ -10,7 +11,7 @@ from weapons.weapon import Weapon, WeaponTypes
 class MagicBulletWeapon(Weapon):
     def __init__(
         self,
-        name="magic_bullet",
+        name=WEAPON_MAGIC_BULLET,
         name_ui="Магическая пуля",
         damage=7,
         cooldown=1000,
@@ -34,7 +35,11 @@ class MagicBulletWeapon(Weapon):
         self.bullet_speed: float = 6.0
 
     def update(self, game):
-        """Обновление пуль и проверка столкновений"""
+        """По кулдауну стреляем, каждый кадр двигаем пули и ищем попадания"""
+        if self.can_attack():
+            self.action_after_deal_damage()
+            self.shoot(game.enemy_manager.active_enemies)
+
         for bullet in self.projectiles[:]:
             bullet.update()
 
@@ -68,18 +73,28 @@ class MagicBulletWeapon(Weapon):
                 self.owner.rect.centerx,
                 self.owner.rect.centery,
                 enemy,
-                self.damage + self.owner.get_damage(),
+                self.get_damage(),
             )
 
             self.projectiles.append(bullet)
-
-        # Сбрасываем таймер атаки
-        self.action_after_deal_damage()
 
     def draw(self, screen):
         """Отрисовка пуль"""
         for bullet in self.projectiles:
             bullet.draw(screen)
+
+    def get_base_description(self) -> str:
+        return (
+            f"Урон {self.damage}, {self.max_projectiles} пули по ближайшим "
+            f"врагам, откат {self.cooldown} мс"
+        )
+
+    def get_level_up_description(self) -> str:
+        return (
+            f"Урон {self.damage + MAGIC_BULLET_MULTIPLIER_DAMAGE}, "
+            f"пуль {self.max_projectiles + MAGIC_BULLET_MULTIPLIER_BULLETS}, "
+            f"откат {self.cooldown - MAGIC_BULLET_MULTIPLIER_COOLDOWN} мс"
+        )
 
     def level_up(self):
         """Улучшение оружия"""

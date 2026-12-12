@@ -42,7 +42,7 @@ class Weapon(ABC):
         self.max_level = max_level
         self.weapon_type: WeaponTypes = weapon_type
         self.hit_enemies = []
-        self.len_hit_enemies = 0
+        self._hit_set = set()
 
     @abstractmethod
     def update(self, game):
@@ -50,8 +50,10 @@ class Weapon(ABC):
         pass
 
     def add_enemy_to_hit(self, enemy: Enemy) -> None:
+        if enemy in self._hit_set:
+            return
+        self._hit_set.add(enemy)
         self.hit_enemies.append(enemy)
-        self.len_hit_enemies = len(set(self.hit_enemies))
 
     def is_collision(self, enemy) -> bool:
         pass
@@ -64,15 +66,18 @@ class Weapon(ABC):
 
     def reset_hit_enemies(self):
         self.hit_enemies = []
-        self.len_hit_enemies = 0
-
-    def remove_enemy_from_list(self, enemy: Enemy):
-        if enemy in self.hit_enemies:
-            self.hit_enemies.remove(enemy)
-            self.len_hit_enemies -= 1
+        self._hit_set = set()
 
     def get_damage(self):
         return self.damage + self.owner.get_damage() // 2
+
+    def get_base_description(self) -> str:
+        """Описание нового оружия для меню выбора (уровень 1)"""
+        return f"Урон {self.damage}, откат {self.cooldown} мс"
+
+    def get_level_up_description(self) -> str:
+        """Что даст следующий уровень оружия для меню выбора"""
+        return f"Урон {self.damage + 1}, откат {self.cooldown} мс"
 
     @abstractmethod
     def draw(self, screen):

@@ -1,5 +1,4 @@
-import pygame
-
+from assets.cache import get_image
 from entities.loot.loot_item import LootItem
 from settings import GREEN
 
@@ -9,10 +8,7 @@ class HealthPotion(LootItem):
         super().__init__(x, y)
         self.heal_amount = 10
         self.color = GREEN
-        self.sprite = pygame.image.load(
-            "assets/items/heal_potion.jpg"
-        ).convert_alpha()
-        self.sprite = pygame.transform.scale(self.sprite, (15, 15))
+        self.sprite = get_image("assets/items/heal_potion.jpg", (15, 15))
 
     def apply(self, player, game):
         player.heal(self.heal_amount)

@@ -8,6 +8,7 @@ from settings import (
     LIGHTNING_BALL_MULTIPLIER_BULLETS,
     LIGHTNING_BALL_MULTIPLIER_COOLDOWN,
     LIGHTNING_BALL_MULTIPLIER_DAMAGE,
+    WEAPON_LIGHTNING_BALL,
 )
 from weapons.types.lightning_ball_projectile import LightningBallProjectile
 from weapons.weapon import Weapon, WeaponTypes
@@ -16,7 +17,7 @@ from weapons.weapon import Weapon, WeaponTypes
 class LightningBallWeapon(Weapon):
     def __init__(
         self,
-        name="lightning_ball",
+        name=WEAPON_LIGHTNING_BALL,
         name_ui="Шар молний",
         damage=2,
         cooldown=800,
@@ -44,7 +45,11 @@ class LightningBallWeapon(Weapon):
         self.chain_damage_reduction = 0.7
 
     def update(self, game):
-        """Обновление шаров и обработка цепной молнии"""
+        """По кулдауну стреляем, каждый кадр двигаем шары и обрабатываем цепную молнию"""
+        if self.can_attack():
+            self.action_after_deal_damage()
+            self.shoot(game.enemy_manager.active_enemies)
+
         for ball in self.projectiles[:]:
             ball.update()
 
@@ -154,7 +159,7 @@ class LightningBallWeapon(Weapon):
                 self.owner.rect.centerx,
                 self.owner.rect.centery,
                 enemy,
-                self.damage + self.owner.get_damage() // 2,
+                self.get_damage(),
                 self.ball_speed,
             )
             self.projectiles.append(ball)
@@ -189,6 +194,28 @@ class LightningBallWeapon(Weapon):
                 effect["lifetime"] -= 1
                 if effect["lifetime"] <= 0:
                     self.lightning_effects.remove(effect)
+
+    def get_base_description(self) -> str:
+        return (
+            f"Урон {self.damage}, {self.max_projectiles} шара, цепная "
+            f"молния до {self.max_chain_targets} врагов в радиусе "
+            f"{self.chain_range}"
+        )
+
+    def get_level_up_description(self) -> str:
+        parts = [
+            f"Урон {self.damage + LIGHTNING_BALL_MULTIPLIER_DAMAGE}",
+            f"шаров {self.max_projectiles + LIGHTNING_BALL_MULTIPLIER_BULLETS}",
+        ]
+        if (self.level + 1) % 2 == 0:
+            parts.append(f"цепь до {self.max_chain_targets + 1} врагов")
+        if (self.level + 1) % 5 == 0:
+            parts.append(f"радиус цепи {self.chain_range + 30}")
+        parts.append(
+            f"откат "
+            f"{max(700, self.cooldown - LIGHTNING_BALL_MULTIPLIER_COOLDOWN)} мс"
+        )
+        return ", ".join(parts)
 
     def level_up(self):
         self.level += 1

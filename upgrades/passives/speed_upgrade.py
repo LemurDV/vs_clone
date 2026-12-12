@@ -1,3 +1,5 @@
+from loguru import logger
+
 from upgrades.upgrade import Upgrade
 
 
@@ -11,4 +13,4 @@ class SpeedUpgrade(Upgrade):
 
     def apply(self, player):
         player.speed *= 1.2
-        print(f"Скорость увеличена! Текущая скорость: {player.speed}")
+        logger.info(f"Скорость увеличена! Текущая скорость: {player.speed}")

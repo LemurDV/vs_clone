@@ -1,11 +1,12 @@
-from weapons import ScytheWeapon
+from settings import WEAPON_DEMONIC_SCYTHE
+from weapons.scythe import ScytheWeapon
 from weapons.weapon import WeaponTypes
 
 
 class DemonicScytheWeapon(ScytheWeapon):
     def __init__(
         self,
-        name: str = "demonic_scythe",
+        name: str = WEAPON_DEMONIC_SCYTHE,
         name_ui: str = "Демоническая коса",
         damage: int = 15,
         cooldown: int = 800,

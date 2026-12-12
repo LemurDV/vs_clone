@@ -1,11 +1,12 @@
-from weapons import ScytheWeapon
+from settings import WEAPON_BLOOD_SCYTHE
+from weapons.scythe import ScytheWeapon
 from weapons.weapon import WeaponTypes
 
 
 class BloodScytheWeapon(ScytheWeapon):
     def __init__(
         self,
-        name: str = "blood_scythe",
+        name: str = WEAPON_BLOOD_SCYTHE,
         name_ui: str = "Кровавая коса",
         damage: int = 15,
         cooldown: int = 1_500,

@@ -1,5 +1,6 @@
 import pygame
 
+from assets.cache import get_image
 from entities.entity import Entity
 from settings import (
     ENEMY_SPEED,
@@ -32,8 +33,7 @@ class Enemy(Entity):
         self.speed = ENEMY_SPEED
         self.last_attack_time = 0
         self.attack_cooldown = 1000  # ms
-        self.sprite = pygame.image.load(sprite_path).convert_alpha()
-        self.sprite = pygame.transform.scale(self.sprite, (width, height))
+        self.sprite = get_image(sprite_path, (width, height))
         self.is_bleeding = False
         self.last_bleed_time = 0
         self.active_effects = {}

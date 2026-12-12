@@ -1,6 +1,18 @@
 import pygame
 
-from settings import RED, WHITE, YELLOW
+from settings import RED, YELLOW
+
+
+# Общий кэш шрифтов: один экземпляр на размер
+_fonts = {}
+
+
+def _get_font(size):
+    font = _fonts.get(size)
+    if font is None:
+        font = pygame.font.Font(None, size)
+        _fonts[size] = font
+    return font
 
 
 class PopupText:
@@ -23,9 +35,16 @@ class PopupText:
         self.lifetime = lifetime
         self.creation_time = pygame.time.get_ticks()
         self.speed = speed
-        self.font = pygame.font.Font(None, font if not is_critical else 36)
         self.active = active
         self.is_critical = is_critical
+        self.alpha = 255
+
+        font_size = font if not is_critical else 36
+        if is_critical:
+            color = YELLOW
+
+        # Рендерим текст один раз при создании
+        self.surface = _get_font(font_size).render(self.text, True, color)
 
     def update(self):
         current_time = pygame.time.get_ticks()
@@ -46,26 +65,13 @@ class PopupText:
         if not self.active:
             return
 
-        text_surface = self.font.render(self.text, True, WHITE)
-
-        final_surface = pygame.Surface(text_surface.get_size(), pygame.SRCALPHA)
-
-        # Выбираем цвет
-        if self.is_critical:
-            color = (*YELLOW, self.alpha)
-        else:
-            color = (*self.base_color, self.alpha)
-
-        mask = pygame.mask.from_surface(text_surface)
-        mask_surface = mask.to_surface(setcolor=color, unsetcolor=(0, 0, 0, 0))
-
-        final_surface.blit(mask_surface, (0, 0))
+        self.surface.set_alpha(self.alpha)
 
         # Рисуем
         screen.blit(
-            final_surface,
+            self.surface,
             (
-                self.x - final_surface.get_width() // 2,
-                self.y - final_surface.get_height() // 2,
+                self.x - self.surface.get_width() // 2,
+                self.y - self.surface.get_height() // 2,
             ),
         )

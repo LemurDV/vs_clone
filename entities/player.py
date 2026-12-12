@@ -1,6 +1,7 @@
 from loguru import logger
 import pygame
 
+from assets.cache import get_image
 from entities.entity import Entity
 from settings import (
     BASE_EXPERIENCE,
@@ -33,39 +34,39 @@ class Player(Entity):
         self.health = PLAYER_HEALTH
         self.max_health = PLAYER_HEALTH
         self.hp_regen = 2
-        self.vampire = 1
+        self.vampire = 0
         self.last_regent_time = 0
         self.coins = 0
+        self.coin_multiplier = 1.0
         self.experience = 0
         self.experience_needed = BASE_EXPERIENCE
         self.experience_multiplier = EXPERIENCE_MULTIPLIER
         self.level = 1
         self.base_damage = 5
         self.critical_chance = 0.05
+        self.critical_damage = 1.5
         self.magnet_radius = MAGNET_RADIUS
         self.exp_boost = 1
         self.damage_multiplier = 1.0
         self.weapons = {}
         self.upgrades = []
         self.elements = []
-        self.sprite = pygame.image.load(
-            "assets/characters/wizard.jpg"
-        ).convert_alpha()
-        self.sprite = pygame.transform.scale(self.sprite, (40, 50))
+        self.sprite = get_image("assets/characters/wizard.jpg", (40, 50))
 
         self.evolution_manager = evolution_manager
-        # Флаг для ожидания выбора улучшения
+        # Флаги повышения уровня: ждём выбор улучшения / есть необработанный левелап
         self.waiting_for_upgrade = False
+        self.pending_level_up = False
 
     def update(self, game):
         """Обновление игрока"""
         # Если ждем выбора улучшения - не обновляем движение
         if not self.waiting_for_upgrade:
-            self.handle_input(game)
+            self.handle_input()
 
         self.update_weapons(game)
         self.update_statuses(game)
-        self.check_level_up(game)
+        self.check_level_up()
 
     def draw(self, screen):
         """Отрисовка игрока"""
@@ -93,7 +94,7 @@ class Player(Entity):
             screen, GREEN, (bar_x, bar_y, health_width, bar_height)
         )
 
-    def handle_input(self, game):
+    def handle_input(self):
         """Обработка ввода игрока"""
         keys = pygame.key.get_pressed()
         dx, dy = 0, 0
@@ -106,8 +107,6 @@ class Player(Entity):
             dx -= self.speed
         if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
             dx += self.speed
-        if keys[pygame.K_l]:
-            game.request_element_menu()
 
         # Нормализация диагонального движения
         if dx != 0 and dy != 0:
@@ -168,21 +167,21 @@ class Player(Entity):
     def add_coin(self, value: int):
         self.coins += value
 
-    def heal(self, amount: int):
-        if self.health + amount > self.max_health:
-            self.health = self.max_health
-        self.health += amount
+    def increase_coin_multiplier(self, multiplier: float):
+        self.coin_multiplier *= multiplier
 
-    def check_level_up(self, game):
+    def heal(self, amount: int):
+        self.health = min(self.max_health, self.health + amount)
+
+    def check_level_up(self):
         """Проверка повышения уровня"""
         if (
             self.experience >= self.experience_needed
             and not self.waiting_for_upgrade
-            and not game.game_paused
         ):
-            self.level_up(game)
+            self.level_up()
 
-    def level_up(self, game):
+    def level_up(self):
         """Повышение уровня"""
         self.level += 1
         if self.level % 5 == 0:
@@ -195,8 +194,8 @@ class Player(Entity):
         self.max_health += 10
         self.health = self.max_health
         self.waiting_for_upgrade = True
+        self.pending_level_up = True
         logger.info(f"Уровень повышен! Текущий уровень: {self.level}")
-        game.request_upgrade_menu()
 
     def hp_regenerate(self, particle_system):
         current_time = pygame.time.get_ticks()
@@ -226,6 +225,15 @@ class Player(Entity):
 
     def increase_hp_regeneration(self, value: int):
         self.hp_regen += value
+
+    def increase_critical_chance(self, value: float):
+        self.critical_chance += value
+
+    def increase_critical_damage(self, value: float):
+        self.critical_damage += value
+
+    def increase_vampire(self, value: int):
+        self.vampire += value
 
     def increase_damage_multiplier(self):
         self.damage_multiplier += 0.1

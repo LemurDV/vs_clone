@@ -5,16 +5,18 @@ import pygame
 
 from entities.enemies import BatEnemy, BossSlimeEnemy, SlimeEnemy
 from settings import (
-    BASE_ENEMIES_NUMBER,
     MAX_ENEMIES_ON_SCREEN,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
 )
+from systems.spatial_grid import SpatialGrid
 
 
 class EnemyManager:
     def __init__(self):
         self.enemies = []
+        self._active_enemies = []
+        self.spatial_grid = SpatialGrid()
         self.start_time = pygame.time.get_ticks()
         self.current_difficulty = 1.0
         self.difficulty_check_time = 0
@@ -38,7 +40,15 @@ class EnemyManager:
 
     @property
     def active_enemies(self):
-        return [enemy for enemy in self.enemies if enemy.active]
+        return self._active_enemies
+
+    def refresh_active(self):
+        """Пересобрать кэш активных врагов (вызывается раз в кадр)"""
+        self._active_enemies = [enemy for enemy in self.enemies if enemy.active]
+
+    def rebuild_grid(self):
+        """Перестроить spatial grid по текущим позициям врагов"""
+        self.spatial_grid.rebuild(self.enemies)
 
     def update_difficulty(self):
         """Обновляем сложность с течением времени"""

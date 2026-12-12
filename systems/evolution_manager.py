@@ -1,6 +1,13 @@
 from dataclasses import dataclass
 from typing import Dict, List, Type
 
+from settings import (
+    WEAPON_AURA,
+    WEAPON_BLOOD_SCYTHE,
+    WEAPON_DEMONIC_SCYTHE,
+    WEAPON_MAGIC_BULLET,
+    WEAPON_SCYTHE,
+)
 from weapons import BloodScytheWeapon, DemonicScytheWeapon
 
 
@@ -21,13 +28,13 @@ class WeaponEvolutionManager:
 
     def _setup_recipes(self):
         recipes = [
-            # ("scythe", "inferno_scythe", ["fire"], 3),
-            ("scythe", "blood_scythe", ["blood"], 1),
-            ("scythe", "demonic_scythe", ["fire", "blood"], 1),
-            # ("magic_bullet", "fire_bullet", ["fire"], 2),
-            # ("magic_bullet", "inferno_bullet", ["fire", "wind"], 4),
-            # ("aura", "blood_aura", ["blood"], 2),
-            # ("aura", "toxic_aura", ["toxic"], 2),
+            # (WEAPON_SCYTHE, "inferno_scythe", ["fire"], 3),
+            (WEAPON_SCYTHE, WEAPON_BLOOD_SCYTHE, ["blood"], 1),
+            (WEAPON_SCYTHE, WEAPON_DEMONIC_SCYTHE, ["fire", "blood"], 1),
+            # (WEAPON_MAGIC_BULLET, "fire_bullet", ["fire"], 2),
+            # (WEAPON_MAGIC_BULLET, "inferno_bullet", ["fire", "wind"], 4),
+            # (WEAPON_AURA, "blood_aura", ["blood"], 2),
+            # (WEAPON_AURA, "toxic_aura", ["toxic"], 2),
         ]
 
         for base, result, elements, level in recipes:
@@ -40,8 +47,8 @@ class WeaponEvolutionManager:
     def _setup_weapon_classes(self):
         self.weapon_classes = {
             # "inferno_scythe": InfernoScytheWeapon,
-            "blood_scythe": BloodScytheWeapon,
-            "demonic_scythe": DemonicScytheWeapon,
+            WEAPON_BLOOD_SCYTHE: BloodScytheWeapon,
+            WEAPON_DEMONIC_SCYTHE: DemonicScytheWeapon,
             # "fire_bullet": FireBulletWeapon,
             # "inferno_bullet": InfernoBulletWeapon,
             # "blood_aura": BloodAuraWeapon,
@@ -65,10 +72,11 @@ class WeaponEvolutionManager:
                 if weapon.level < recipe.required_level:
                     continue
 
-                if weapon.__class__.__name__.lower() == recipe.result_weapon:
+                if weapon.name == recipe.result_weapon:
                     continue
 
                 evolutions.append((weapon, recipe))
+                break
 
         return evolutions
 
@@ -81,7 +89,7 @@ class WeaponEvolutionManager:
         new_weapon.owner = player
         new_weapon.level = weapon.level  # Сохраняем уровень
 
-        self.weapon_classes.pop(recipe.result_weapon)
-        player.weapons[weapon.name] = new_weapon
+        del player.weapons[weapon.name]
+        player.weapons[new_weapon.name] = new_weapon
 
         return True

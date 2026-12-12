@@ -1,18 +1,29 @@
-from .aura_upgrade import AuraUpgrade
-from .damage_upgrade import DamageUpgrade
-from .experience_boost_upgrade import ExpBoostUpgrade
-from .health_upgrade import HealthUpgrade
-from .hp_regen_upgrade import HPRegenUpgrade
-from .laser_beam_upgrade import LaserBeamUpgrade
-from .lightning_ball_upgrade import LightningBallUpgrade
-from .magic_bullet_upgrade import MagicBulletUpgrade
-from .magnet_radius_upgrade import MagnetRadiusUpgrade
-from .scythe_upgrade import ScytheUpgrade
-from .speed_upgrade import SpeedUpgrade
+from .passives import (
+    CoinUpgrade,
+    CriticalChanceUpgrade,
+    CriticalDamageUpgrade,
+    DamageUpgrade,
+    ExpBoostUpgrade,
+    HealthUpgrade,
+    HPRegenUpgrade,
+    MagnetRadiusUpgrade,
+    SpeedUpgrade,
+    VampireUpgrade,
+)
+from .weapons import (
+    AuraUpgrade,
+    LaserBeamUpgrade,
+    LightningBallUpgrade,
+    MagicBulletUpgrade,
+    ScytheUpgrade,
+)
 
 
 __all__ = [
     "AuraUpgrade",
+    "CoinUpgrade",
+    "CriticalChanceUpgrade",
+    "CriticalDamageUpgrade",
     "DamageUpgrade",
     "HealthUpgrade",
     "MagicBulletUpgrade",
@@ -23,4 +34,5 @@ __all__ = [
     "LightningBallUpgrade",
     "LaserBeamUpgrade",
     "ScytheUpgrade",
+    "VampireUpgrade",
 ]

@@ -6,9 +6,10 @@ from settings import GREEN, SCREEN_HEIGHT, SCREEN_WIDTH, WHITE, YELLOW
 class BaseMenu:
     """Базовый класс для меню выбора"""
 
-    def __init__(self, game, title):
+    def __init__(self, game, title, on_select=None):
         self.game = game
         self.title = title
+        self.on_select = on_select
         self.active = False
         self.options = []
         self.selected_option = 0
@@ -135,17 +136,39 @@ class BaseMenu:
 
         # Текст
         name_text = self.font.render(f"{option.name}", True, color)
-        desc_text = self.small_font.render(f"{option.description}", True, WHITE)
         hotkey_text = self.small_font.render(f"[{i + 1}]", True, GREEN)
 
         text_offset = 40 if hasattr(option, "image") and option.image else 0
         screen.blit(
-            name_text, (SCREEN_WIDTH // 2 - 180 + text_offset, y_pos + 10)
-        )
-        screen.blit(
-            desc_text, (SCREEN_WIDTH // 2 - 180 + text_offset, y_pos + 40)
+            name_text, (SCREEN_WIDTH // 2 - 180 + text_offset, y_pos + 8)
         )
         screen.blit(hotkey_text, (SCREEN_WIDTH // 2 - 220, y_pos + 25))
+
+        # Описание: перенос на строки, если не влезает в карточку
+        desc_x = SCREEN_WIDTH // 2 - 180 + text_offset
+        max_desc_width = SCREEN_WIDTH // 2 + 180 - desc_x
+        y_desc = y_pos + 34
+        for line in self._wrap_text(f"{option.description}", max_desc_width):
+            desc_text = self.small_font.render(line, True, WHITE)
+            screen.blit(desc_text, (desc_x, y_desc))
+            y_desc += 18
+
+    def _wrap_text(self, text, max_width):
+        """Перенос текста по словам под заданную ширину (до 2 строк)"""
+        words = text.split()
+        lines = []
+        current = ""
+        for word in words:
+            candidate = word if not current else f"{current} {word}"
+            if self.small_font.size(candidate)[0] <= max_width:
+                current = candidate
+            else:
+                if current:
+                    lines.append(current)
+                current = word
+        if current:
+            lines.append(current)
+        return lines[:2]
 
     def _draw_instructions(self, screen):
         """Отрисовка инструкций"""
