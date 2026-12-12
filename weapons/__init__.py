@@ -1,4 +1,5 @@
 from .aura_weapon import AuraWeapon
+from .axe_weapon import AxeWeapon
 from .blood_scythe_weapon import BloodScytheWeapon
 from .demonic_scythe import DemonicScytheWeapon
 from .laser_beam_weapon import LaserBeamWeapon
@@ -10,6 +11,7 @@ from .weapon import WeaponTypes
 
 __all__ = [
     "AuraWeapon",
+    "AxeWeapon",
     "BloodScytheWeapon",
     "DemonicScytheWeapon",
     "LaserBeamWeapon",

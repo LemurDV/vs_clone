@@ -3,6 +3,7 @@ from typing import Type
 
 from weapons import (
     AuraWeapon,
+    AxeWeapon,
     LightningBallWeapon,
     MagicBulletWeapon,
     ScytheWeapon,
@@ -43,5 +44,11 @@ CHARACTERS = [
         name="Громозвон",
         description="Стартовое оружие: Шар молний",
         weapon_class=LightningBallWeapon,
+    ),
+    Character(
+        id="berserker",
+        name="Берсерк",
+        description="Стартовое оружие: Метательный топор",
+        weapon_class=AxeWeapon,
     ),
 ]

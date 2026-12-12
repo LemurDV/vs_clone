@@ -6,6 +6,7 @@ WEAPON_LIGHTNING_BALL = "lightning_ball"
 WEAPON_LASER_BEAM = "laser_beam"
 WEAPON_BLOOD_SCYTHE = "blood_scythe"
 WEAPON_DEMONIC_SCYTHE = "demonic_scythe"
+WEAPON_AXE = "axe"
 
 # Иконки оружий для UI (у эволюций - иконка базовой косы)
 WEAPON_ICONS = {
@@ -16,6 +17,7 @@ WEAPON_ICONS = {
     WEAPON_LASER_BEAM: "assets/upgrades/laser_beam_1.png",
     WEAPON_BLOOD_SCYTHE: "assets/upgrades/scythe.png",
     WEAPON_DEMONIC_SCYTHE: "assets/upgrades/scythe.png",
+    WEAPON_AXE: "assets/upgrades/laser_beam_2.png",  # временная иконка
 }
 
 # Настройки уровней оружий
@@ -41,3 +43,7 @@ LASER_MULTIPLIER_WIDTH = 2
 LASER_MULTIPLIER_COOLDOWN = 50
 LASER_BURN_DAMAGE = 2
 LASER_BURN_DURATION = 3000
+
+AXE_MULTIPLIER_DAMAGE = 3
+AXE_MULTIPLIER_AXES = 1
+AXE_MULTIPLIER_COOLDOWN = 100

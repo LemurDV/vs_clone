@@ -18,6 +18,7 @@ class SpatialGrid:
     def query(self, x, y, radius):
         """Вернуть кандидатов в круге (x, y, radius) без точной проверки коллизий"""
         size = self.cell_size
+        x, y, radius = int(x), int(y), int(radius)
         result = []
         min_x = (x - radius) // size
         max_x = (x + radius) // size

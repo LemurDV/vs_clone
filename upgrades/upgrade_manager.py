@@ -17,6 +17,7 @@ from upgrades.passives import (
 from upgrades.passives.coin_upgrade import CoinUpgrade
 from upgrades.weapons import (
     AuraUpgrade,
+    AxeUpgrade,
     LaserBeamUpgrade,
     LightningBallUpgrade,
     MagicBulletUpgrade,
@@ -37,6 +38,7 @@ class UpgradeManager:
                 LightningBallUpgrade(),
                 LaserBeamUpgrade(),
                 ScytheUpgrade(),
+                AxeUpgrade(),
                 DamageUpgrade(),
                 HealthUpgrade(),
                 MagnetRadiusUpgrade(),
