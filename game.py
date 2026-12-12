@@ -90,7 +90,7 @@ class Game:
         """Инициализация игры: стартовое оружие от персонажа + дерево прокачки"""
         self.player.add_weapon(self.character.weapon_class())
         if self.meta_save:
-            apply_meta_upgrades(self.meta_save, self.player)
+            apply_meta_upgrades(self.meta_save, self)
 
     def request_upgrade_menu(self):
         self.game_paused = True

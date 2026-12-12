@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import Type
 
 from assets.cache import get_image
 
@@ -12,17 +13,33 @@ class Upgrade(ABC):
         description,
         image_path=None,
         weapon_name: str | None = None,
+        weapon_class: Type | None = None,
     ):
         self.name = name
         self.description = description
         self.image_path = image_path
         # Для апгрейдов оружия: имя оружия, к которому относится апгрейд
         self.weapon_name = weapon_name
+        self.weapon_class = weapon_class
         self.image = None
         self.load_image()
 
     def load_image(self):
         self.image = get_image(self.image_path, (32, 32))
+
+    def get_description_for(self, player) -> str:
+        """Описание карточки в меню: что получит игрок этим выбором.
+
+        Для нового оружия - его базовые характеристики, для имеющегося -
+        что даст следующий уровень.
+        """
+        if not self.weapon_name:
+            return self.description
+
+        weapon = player.weapons.get(self.weapon_name)
+        if weapon is None:
+            return self.weapon_class().get_base_description()
+        return weapon.get_level_up_description()
 
     @abstractmethod
     def apply(self, player):

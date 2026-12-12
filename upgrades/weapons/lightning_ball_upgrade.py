@@ -12,6 +12,7 @@ class LightningBallUpgrade(Upgrade):
             description="Увеличивает урон",
             image_path="assets/upgrades/ene_ball.png",
             weapon_name=WEAPON_LIGHTNING_BALL,
+            weapon_class=LightningBallWeapon,
         )
 
     def apply(self, player):

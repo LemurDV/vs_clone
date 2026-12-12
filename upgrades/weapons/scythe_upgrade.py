@@ -12,6 +12,7 @@ class ScytheUpgrade(Upgrade):
             description="Увеличивает урон",
             image_path="assets/upgrades/scythe.png",
             weapon_name=WEAPON_SCYTHE,
+            weapon_class=ScytheWeapon,
         )
 
     def apply(self, player):

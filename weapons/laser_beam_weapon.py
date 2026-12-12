@@ -270,6 +270,23 @@ class LaserBeamWeapon(Weapon):
         rect = rotated.get_rect(center=midpoint)
         screen.blit(rotated, rect)
 
+    def get_base_description(self) -> str:
+        return (
+            f"Урон {self.damage}, {self.beam_count} вращающийся луч "
+            f"длиной {self.beam_length}, урон раз в 0.5с"
+        )
+
+    def get_level_up_description(self) -> str:
+        new_level = self.level + 1
+        parts = [f"Урон {self.damage + 1}"]
+        if new_level == 5 or new_level == 10:
+            parts.append(f"лучей {self.beam_count + 1}")
+        if new_level % 3 == 0:
+            parts.append(f"толщина {self.beam_width + 1}")
+        parts.append(f"длина {self.beam_length + 1}")
+        parts.append(f"откат {max(1800, self.cooldown - 30)} мс")
+        return ", ".join(parts)
+
     def level_up(self):
         if self.level == self.max_level:
             return False

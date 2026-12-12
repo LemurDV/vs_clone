@@ -12,6 +12,7 @@ class LaserBeamUpgrade(Upgrade):
             description="Увеличивает урон",
             image_path="assets/upgrades/laser_beam_1.png",
             weapon_name=WEAPON_LASER_BEAM,
+            weapon_class=LaserBeamWeapon,
         )
 
     def apply(self, player):

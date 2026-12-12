@@ -12,6 +12,7 @@ class MagicBulletUpgrade(Upgrade):
             description="Увеличивает урон и а.спд",
             image_path="assets/upgrades/magic_bullet.png",
             weapon_name=WEAPON_MAGIC_BULLET,
+            weapon_class=MagicBulletWeapon,
         )
 
     def apply(self, player):

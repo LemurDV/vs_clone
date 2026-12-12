@@ -71,6 +71,14 @@ class Weapon(ABC):
     def get_damage(self):
         return self.damage + self.owner.get_damage() // 2
 
+    def get_base_description(self) -> str:
+        """Описание нового оружия для меню выбора (уровень 1)"""
+        return f"Урон {self.damage}, откат {self.cooldown} мс"
+
+    def get_level_up_description(self) -> str:
+        """Что даст следующий уровень оружия для меню выбора"""
+        return f"Урон {self.damage + 1}, откат {self.cooldown} мс"
+
     @abstractmethod
     def draw(self, screen):
         """Отрисовка оружия"""

@@ -3,23 +3,25 @@ import random
 from loguru import logger
 
 from settings import MAX_PASSIVES, MAX_WEAPONS, PASSIVE_MAX_LEVEL
-from upgrades import (
-    AuraUpgrade,
+from upgrades.passives import (
     CriticalChanceUpgrade,
     CriticalDamageUpgrade,
     DamageUpgrade,
     ExpBoostUpgrade,
     HealthUpgrade,
     HPRegenUpgrade,
-    LaserBeamUpgrade,
-    LightningBallUpgrade,
-    MagicBulletUpgrade,
     MagnetRadiusUpgrade,
-    ScytheUpgrade,
     SpeedUpgrade,
     VampireUpgrade,
 )
-from upgrades.coin_upgrade import CoinUpgrade
+from upgrades.passives.coin_upgrade import CoinUpgrade
+from upgrades.weapons import (
+    AuraUpgrade,
+    LaserBeamUpgrade,
+    LightningBallUpgrade,
+    MagicBulletUpgrade,
+    ScytheUpgrade,
+)
 
 
 class UpgradeManager:

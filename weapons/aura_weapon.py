@@ -57,6 +57,16 @@ class AuraWeapon(Weapon):
             return True
         return False
 
+    def get_base_description(self) -> str:
+        return f"Урон {self.damage} по площади, радиус {self.radius}"
+
+    def get_level_up_description(self) -> str:
+        return (
+            f"Урон {self.damage + AURA_MULTIPLIER_DAMAGE}, "
+            f"радиус {self.radius + AURA_MULTIPLIER_RADIUS} "
+            f"(+{AURA_MULTIPLIER_RADIUS})"
+        )
+
     def draw(self, screen):
         """Отрисовка ауры"""
         if self.owner and self.owner.active:

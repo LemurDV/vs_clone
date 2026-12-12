@@ -83,6 +83,19 @@ class MagicBulletWeapon(Weapon):
         for bullet in self.projectiles:
             bullet.draw(screen)
 
+    def get_base_description(self) -> str:
+        return (
+            f"Урон {self.damage}, {self.max_projectiles} пули по ближайшим "
+            f"врагам, откат {self.cooldown} мс"
+        )
+
+    def get_level_up_description(self) -> str:
+        return (
+            f"Урон {self.damage + MAGIC_BULLET_MULTIPLIER_DAMAGE}, "
+            f"пуль {self.max_projectiles + MAGIC_BULLET_MULTIPLIER_BULLETS}, "
+            f"откат {self.cooldown - MAGIC_BULLET_MULTIPLIER_COOLDOWN} мс"
+        )
+
     def level_up(self):
         """Улучшение оружия"""
         self.level += 1

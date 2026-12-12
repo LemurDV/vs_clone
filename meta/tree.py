@@ -14,12 +14,13 @@ class MetaUpgrade:
     cost_growth: int  # рост цены за каждый купленный уровень
 
     def format_per_level(self) -> str:
-        if self.id == "crit_chance":
-            return f"+{self.per_level * 100:.1f}%"
+        if self.id in ("crit_chance", "exp_gain", "coin_luck"):
+            return f"+{self.per_level * 100:.0f}%"
         return f"+{self.per_level:g}"
 
 
-# Дерево прокачки: базовое хп, базовый урон, шанс крита (+0.5% за уровень)
+# Дерево прокачки: базовое хп, базовый урон, шанс крита (+0.5% за уровень),
+# радиус подбора, шанс дропа монет (самое дорогое), множитель опыта
 META_UPGRADES = [
     MetaUpgrade(
         id="base_health",
@@ -48,11 +49,39 @@ META_UPGRADES = [
         base_cost=100,
         cost_growth=75,
     ),
+    MetaUpgrade(
+        id="magnet_radius",
+        name="Магнетизм",
+        description="Увеличивает радиус подбора предметов",
+        per_level=20,
+        max_level=5,
+        base_cost=60,
+        cost_growth=30,
+    ),
+    MetaUpgrade(
+        id="coin_luck",
+        name="Золотоискатель",
+        description="Повышает шанс выпадения монет с врагов",
+        per_level=0.05,
+        max_level=5,
+        base_cost=200,
+        cost_growth=150,
+    ),
+    MetaUpgrade(
+        id="exp_gain",
+        name="Мудрость",
+        description="Увеличивает получаемый опыт",
+        per_level=0.1,
+        max_level=5,
+        base_cost=120,
+        cost_growth=60,
+    ),
 ]
 
 
-def apply_meta_upgrades(meta_save, player):
-    """Применить купленные уровни дерева к игроку при старте забега"""
+def apply_meta_upgrades(meta_save, game):
+    """Применить купленные уровни дерева к забегу при старте"""
+    player = game.player
     for upgrade in META_UPGRADES:
         level = meta_save.meta_level(upgrade.id)
         if level <= 0:
@@ -66,3 +95,9 @@ def apply_meta_upgrades(meta_save, player):
             player.base_damage += int(upgrade.per_level * level)
         elif upgrade.id == "crit_chance":
             player.critical_chance += upgrade.per_level * level
+        elif upgrade.id == "magnet_radius":
+            player.magnet_radius += int(upgrade.per_level * level)
+        elif upgrade.id == "exp_gain":
+            player.exp_boost += upgrade.per_level * level
+        elif upgrade.id == "coin_luck":
+            game.loot_manager.drop_chances["coin"] += upgrade.per_level * level

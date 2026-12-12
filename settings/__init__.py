@@ -12,6 +12,7 @@ from settings.colors import (
     PURPLE,
     RED,
     WHITE,
+    XP_BAR,
     YELLOW,
 )
 from settings.enemies import (

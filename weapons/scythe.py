@@ -229,6 +229,24 @@ class ScytheWeapon(Weapon):
             int(pulse_size * 0.6),
         )
 
+    def get_base_description(self) -> str:
+        return (
+            f"Урон {self.damage} по площади: конус {self.attack_angle}°, "
+            f"радиус {self.attack_range}, откат {self.cooldown / 1000:.1f}с"
+        )
+
+    def get_level_up_description(self) -> str:
+        parts = [
+            f"Урон {self.damage + SCYTHE_MULTIPLIER_DAMAGE}",
+            f"радиус {self.attack_range + SCYTHE_MULTIPLIER_RANGE} "
+            f"(+{SCYTHE_MULTIPLIER_RANGE})",
+            f"откат "
+            f"{max(700, self.cooldown - SCYTHE_MULTIPLIER_COOLDOWN) / 1000:.1f}с",
+        ]
+        if (self.level + 1) % 2 == 0:
+            parts.append(f"конус +{SCYTHE_MULTIPLIER_ANGLE}°")
+        return ", ".join(parts)
+
     def level_up(self):
         """Улучшение косы"""
         if self.level == self.max_level:

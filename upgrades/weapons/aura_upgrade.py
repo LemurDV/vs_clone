@@ -12,6 +12,7 @@ class AuraUpgrade(Upgrade):
             description="Увеличивает радиус и урон ауры на 20%",
             image_path="assets/upgrades/aura.png",
             weapon_name=WEAPON_AURA,
+            weapon_class=AuraWeapon,
         )
 
     def apply(self, player):

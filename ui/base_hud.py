@@ -6,6 +6,7 @@ from settings import (
     SCREEN_WIDTH,
     WEAPON_ICONS,
     WHITE,
+    XP_BAR,
     YELLOW,
 )
 
@@ -19,6 +20,7 @@ class BaseHud:
 
     def draw_ui(self):
         """Отрисовка интерфейса"""
+        self.draw_xp_bar()
         self.draw_player_stats()
         self.draw_enemy_stats()
         self.draw_time()
@@ -26,6 +28,17 @@ class BaseHud:
         self.draw_inventory_panel()
         self.draw_player_attributes()
         self.draw_pause_indicator()
+
+    def draw_xp_bar(self):
+        """Полоска опыта во всю ширину экрана в самом верху"""
+        player = self.game.player
+        progress = min(1.0, player.experience / player.experience_needed)
+
+        bar_rect = pygame.Rect(0, 0, SCREEN_WIDTH, 6)
+        pygame.draw.rect(self.screen, (40, 40, 40), bar_rect)
+        if progress > 0:
+            fill_width = int(SCREEN_WIDTH * progress)
+            pygame.draw.rect(self.screen, XP_BAR, (0, 0, fill_width, 6))
 
     def draw_player_stats(self):
         """Отрисовка статистики игрока"""
