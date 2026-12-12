@@ -1,0 +1,61 @@
+import pygame
+
+
+class Button:
+    """Кликабельная кнопка меню: прямоугольник, подпись, колбэк"""
+
+    def __init__(
+        self,
+        rect: pygame.Rect,
+        label: str,
+        on_click,
+        disabled: bool = False,
+        hint: str = "",
+    ):
+        self.rect = rect
+        self.label = label
+        self.on_click = on_click
+        self.disabled = disabled
+        self.hint = hint  # подпись второй строкой (серым)
+        self.hovered = False
+
+    def handle_mouse_motion(self, mouse_pos):
+        self.hovered = self.rect.collidepoint(mouse_pos)
+
+    def handle_mouse_click(self, mouse_pos, button) -> bool:
+        if button != 1 or self.disabled:
+            return False
+        if not self.rect.collidepoint(mouse_pos):
+            return False
+        self.on_click()
+        return True
+
+    def draw(self, screen, font, small_font):
+        border_color = (255, 255, 255, 60)
+        label_color = (120, 120, 120)
+        if not self.disabled:
+            border_color = (255, 255, 0) if self.hovered else (255, 255, 255)
+            label_color = (255, 255, 255)
+
+        pygame.draw.rect(screen, (0, 0, 0, 150), self.rect)
+        pygame.draw.rect(screen, border_color, self.rect, 2)
+
+        label = font.render(self.label, True, label_color)
+        label_y = self.rect.centery - label.get_height() // 2
+        if self.hint:
+            label_y = self.rect.y + 8
+            hint = small_font.render(self.hint, True, (150, 150, 150))
+            screen.blit(
+                hint,
+                (
+                    self.rect.centerx - hint.get_width() // 2,
+                    self.rect.y + 40,
+                ),
+            )
+        screen.blit(
+            label,
+            (
+                self.rect.centerx - label.get_width() // 2,
+                label_y,
+            ),
+        )

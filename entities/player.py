@@ -34,7 +34,7 @@ class Player(Entity):
         self.health = PLAYER_HEALTH
         self.max_health = PLAYER_HEALTH
         self.hp_regen = 2
-        self.vampire = 1
+        self.vampire = 0
         self.last_regent_time = 0
         self.coins = 0
         self.coin_multiplier = 1.0
@@ -44,6 +44,7 @@ class Player(Entity):
         self.level = 1
         self.base_damage = 5
         self.critical_chance = 0.05
+        self.critical_damage = 1.5
         self.magnet_radius = MAGNET_RADIUS
         self.exp_boost = 1
         self.damage_multiplier = 1.0
@@ -224,6 +225,15 @@ class Player(Entity):
 
     def increase_hp_regeneration(self, value: int):
         self.hp_regen += value
+
+    def increase_critical_chance(self, value: float):
+        self.critical_chance += value
+
+    def increase_critical_damage(self, value: float):
+        self.critical_damage += value
+
+    def increase_vampire(self, value: int):
+        self.vampire += value
 
     def increase_damage_multiplier(self):
         self.damage_multiplier += 0.1

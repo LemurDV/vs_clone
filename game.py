@@ -2,6 +2,8 @@ import pygame
 
 from elements.element_manager import ElementManager
 from entities.player import Player
+from meta.characters import CHARACTERS, Character
+from meta.tree import apply_meta_upgrades
 from settings import (
     FPS,
     SCREEN_HEIGHT,
@@ -17,15 +19,16 @@ from ui.base_hud import BaseHud
 from ui.element_menu import ElementMenu
 from ui.upgrade_menu import UpgradeMenu
 from upgrades.upgrade_manager import UpgradeManager
-from weapons import (
-    ScytheWeapon,
-)
 
 
 class Game:
     """Основной класс игры"""
 
-    def __init__(self):
+    def __init__(
+        self,
+        character: Character | None = None,
+        meta_save=None,
+    ):
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.background = pygame.image.load("assets/maps/map_1.png")
         self.background = pygame.transform.scale(
@@ -33,7 +36,10 @@ class Game:
         )
         self.clock = pygame.time.Clock()
         self.running = True
+        self.quit_app = False
         self.font = pygame.font.Font(None, 24)
+        self.character = character if character else CHARACTERS[0]
+        self.meta_save = meta_save
 
         # Игровые объекты
         self.player = Player(
@@ -81,14 +87,10 @@ class Game:
         self.init_game()
 
     def init_game(self):
-        """Инициализация игры"""
-        # Добавляем стартовое оружие
-        # start_weapon = MagicBulletWeapon()
-        # start_weapon = AuraWeapon()
-        # start_weapon = LightningBallWeapon()
-        start_weapon = ScytheWeapon()
-        # start_weapon = LaserBeamWeapon()
-        self.player.add_weapon(start_weapon)
+        """Инициализация игры: стартовое оружие от персонажа + дерево прокачки"""
+        self.player.add_weapon(self.character.weapon_class())
+        if self.meta_save:
+            apply_meta_upgrades(self.meta_save, self.player)
 
     def request_upgrade_menu(self):
         self.game_paused = True
@@ -114,7 +116,7 @@ class Game:
         self.enemies_killed += 1
 
     def run(self):
-        while self.running:
+        while self.running and self.player.active:
             self.handle_events()
             self.update()
             self.draw()
@@ -124,8 +126,10 @@ class Game:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+                self.quit_app = True
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
+                    # Выход в стартовое меню (золото забега сохранится)
                     self.running = False
 
                 if not self.game_paused and event.key == pygame.K_l:

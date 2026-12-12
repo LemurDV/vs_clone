@@ -28,6 +28,8 @@ from settings.loot import (
 )
 from settings.player import (
     BASE_EXPERIENCE,
+    CRITICAL_CHANCE_MULTIPLIER,
+    CRITICAL_DAMAGE_MULTIPLIER,
     EXP_BOOST_MULTIPLIER,
     EXPERIENCE_MULTIPLIER,
     MAGNET_RADIUS,
@@ -37,6 +39,7 @@ from settings.player import (
     PASSIVE_MAX_LEVEL,
     PLAYER_HEALTH,
     PLAYER_SPEED,
+    VAMPIRE_MULTIPLIER,
 )
 from settings.weapons import (
     AURA_MULTIPLIER_DAMAGE,
@@ -60,6 +63,7 @@ from settings.weapons import (
     WEAPON_AURA,
     WEAPON_BLOOD_SCYTHE,
     WEAPON_DEMONIC_SCYTHE,
+    WEAPON_ICONS,
     WEAPON_LASER_BEAM,
     WEAPON_LIGHTNING_BALL,
     WEAPON_MAGIC_BULLET,

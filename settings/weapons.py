@@ -7,6 +7,17 @@ WEAPON_LASER_BEAM = "laser_beam"
 WEAPON_BLOOD_SCYTHE = "blood_scythe"
 WEAPON_DEMONIC_SCYTHE = "demonic_scythe"
 
+# Иконки оружий для UI (у эволюций - иконка базовой косы)
+WEAPON_ICONS = {
+    WEAPON_SCYTHE: "assets/upgrades/scythe.png",
+    WEAPON_MAGIC_BULLET: "assets/upgrades/magic_bullet.png",
+    WEAPON_AURA: "assets/upgrades/aura.png",
+    WEAPON_LIGHTNING_BALL: "assets/upgrades/ene_ball.png",
+    WEAPON_LASER_BEAM: "assets/upgrades/laser_beam_1.png",
+    WEAPON_BLOOD_SCYTHE: "assets/upgrades/scythe.png",
+    WEAPON_DEMONIC_SCYTHE: "assets/upgrades/scythe.png",
+}
+
 # Настройки уровней оружий
 AURA_MULTIPLIER_DAMAGE = 2
 AURA_MULTIPLIER_RADIUS = 8

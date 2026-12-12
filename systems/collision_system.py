@@ -50,7 +50,7 @@ class CollisionSystem:
 
         is_critical = random.random() < self.player.critical_chance
         if is_critical:
-            damage *= 1.5
+            damage *= self.player.critical_damage
 
         enemy.take_damage(int(damage), self.game, is_critical)
 
