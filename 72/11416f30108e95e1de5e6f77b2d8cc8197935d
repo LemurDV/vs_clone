@@ -1,0 +1,25 @@
+ui/base_menu.py
+  s_1a6fe02cf6fcbf::t_505f27394ecd12 143,147-172
+upgrades/__init__.py
+  s_1a6fe02cf6fcbf::t_531bfa581c5dc3 1-19
+upgrades/passives/__init__.py
+  s_1a6fe02cf6fcbf::t_b70a1821c389d5 1-24
+upgrades/weapons/__init__.py
+  s_1a6fe02cf6fcbf::t_af26ab6fd5e771 1-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7211416f30108e95e1de5e6f77b2d8cc8197935d",
+  "prompts": {},
+  "sessions": {
+    "s_1a6fe02cf6fcbf": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9be2be5fffeC70AFibbbyUQNo",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
