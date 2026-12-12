@@ -1,0 +1,25 @@
+upgrades/weapons/__init__.py
+  s_1a6fe02cf6fcbf::t_07c12798905c48 2,11
+weapons/__init__.py
+  s_1a6fe02cf6fcbf::t_b7e7909dd7af53 2,14
+weapons/axe_weapon.py
+  s_1a6fe02cf6fcbf::t_a8718dca267ea3 1-111
+weapons/types/axe_projectile.py
+  s_1a6fe02cf6fcbf::t_4ca32d7a7d32ca 1-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2e10d1908d95e223ab9e4a90022023a48c3a7162",
+  "prompts": {},
+  "sessions": {
+    "s_1a6fe02cf6fcbf": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9be2be5fffeC70AFibbbyUQNo",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
