@@ -1,0 +1,25 @@
+meta/save.py
+  s_1a6fe02cf6fcbf::t_ce1dc0bbd151b9 1-69
+ui/base_hud.py
+  s_1a6fe02cf6fcbf::t_5f81c3b5208396 4-10,26-27,44-45,47,66-72,82,85-150
+ui/button.py
+  s_1a6fe02cf6fcbf::t_96bfc60e3680c5 1-61
+ui/button_menu.py
+  s_1a6fe02cf6fcbf::t_cdf3d01adb022a 1-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3b44346f1051a6ddf868bf9d1b2e19ff1c87a707",
+  "prompts": {},
+  "sessions": {
+    "s_1a6fe02cf6fcbf": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9be2be5fffeC70AFibbbyUQNo",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
