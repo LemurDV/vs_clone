@@ -4,9 +4,18 @@ import random
 from loguru import logger
 import pygame
 
-from entities.enemies import BatEnemy, BossSlimeEnemy, SlimeEnemy
+from entities.enemies import BatEnemy, SlimeEnemy
+from entities.enemy_affixes import pick_affixes
+from entities.enemy_rarity import (
+    ELITE_RARITIES,
+    ELITE_RARITY_LIST,
+    ELITE_RARITY_WEIGHTS,
+)
 from settings import (
     DESPAWN_DISTANCE,
+    ELITE_DESPAWN_DISTANCE,
+    ELITE_MAX_ON_MAP,
+    ELITE_SPAWN_INTERVAL,
     MAX_ENEMIES_ON_SCREEN,
     SPAWN_MAX_DISTANCE,
     SPAWN_MIN_DISTANCE,
@@ -23,6 +32,7 @@ class EnemyManager:
         self.current_difficulty = 1.0
         self.difficulty_check_time = 0
         self.elapsed_minutes = 0
+        self.last_elite_spawn_time = pygame.time.get_ticks()
 
         # Настройки прогрессии сложности
         self.difficulty_increase_interval = 60000  # Каждую минуту (60000 мс)
@@ -35,8 +45,8 @@ class EnemyManager:
         self.speed_multiplier = 1.0
 
         # На сколько увеличивать каждый множитель за минуту
-        self.health_increase_per_minute = 0.15  # +15% здоровья в минуту
-        self.damage_increase_per_minute = 0.1  # +10% урона в минуту
+        self.health_increase_per_minute = 0.25  # +25% здоровья в минуту
+        self.damage_increase_per_minute = 0.12  # +12% урона в минуту
         self.exp_increase_per_minute = 20.0
         self.speed_increase_per_minute = 0.05  # +5% скорости в минуту
 
@@ -53,9 +63,15 @@ class EnemyManager:
         self.spatial_grid.rebuild(self.enemies)
 
     def despawn_far(self, player):
-        """Удалить врагов, ушедших от игрока дальше DESPAWN_DISTANCE"""
+        """Удалить врагов, ушедших от игрока дальше лимита деспавна.
+
+        Элиты - 'жители мира', живут дольше обычных врагов.
+        """
         for enemy in self.enemies[:]:
-            if enemy.distance_to(player) > DESPAWN_DISTANCE:
+            limit = (
+                ELITE_DESPAWN_DISTANCE if enemy.is_elite else DESPAWN_DISTANCE
+            )
+            if enemy.distance_to(player) > limit:
                 self.enemies.remove(enemy)
 
     def update_difficulty(self, player):
@@ -64,7 +80,6 @@ class EnemyManager:
         new_elapsed_minutes = (current_time - self.start_time) // 60000
 
         if new_elapsed_minutes > self.elapsed_minutes:
-            self.spawn_boss(player)
             self.elapsed_minutes = new_elapsed_minutes
 
             self.current_difficulty += self.difficulty_increase_amount
@@ -78,10 +93,41 @@ class EnemyManager:
             logger.info(f"Множитель здоровья: x{self.health_multiplier:.1f}")
             logger.info(f"Текущая сложность: {self.current_difficulty:.1f}")
 
-    def spawn_boss(self, player):
+    def try_spawn_elite(self, player, current_time):
+        """Раз в ELITE_SPAWN_INTERVAL спавнить элиту около игрока"""
+        if current_time - self.last_elite_spawn_time < ELITE_SPAWN_INTERVAL:
+            return
+
+        self.last_elite_spawn_time = current_time
+        self.spawn_elite(player)
+
+    def spawn_elite(self, player):
+        """Создать элитного врага со случайной редкостью"""
+        elite_count = sum(1 for enemy in self.enemies if enemy.is_elite)
+        if elite_count >= ELITE_MAX_ON_MAP:
+            return
+
         x, y = self.randomize_x_y(player)
-        boss = BossSlimeEnemy(x=x, y=y)
-        self.enemies.append(boss)
+        base_enemy = random.choice((SlimeEnemy(x, y), BatEnemy(x, y)))
+
+        # Сначала общая сложность забега, затем множители редкости
+        self.apply_difficulty_modifiers(base_enemy)
+        rarity = random.choices(
+            ELITE_RARITY_LIST, weights=ELITE_RARITY_WEIGHTS
+        )[0]
+        base_enemy.apply_elite(rarity)
+        profile = ELITE_RARITIES[rarity]
+
+        base_enemy.affixes = pick_affixes(profile.affix_count)
+        for affix in base_enemy.affixes:
+            affix.on_attach(base_enemy)
+
+        logger.info(
+            f"Спавн элиты: {base_enemy.__class__.__name__} "
+            f"({rarity.value}), HP: {base_enemy.health}, "
+            f"аффиксы: {[affix.name for affix in base_enemy.affixes]}"
+        )
+        self.enemies.append(base_enemy)
 
     def randomize_x_y(self, player):
         """Точка на кольце вокруг игрока за пределами экрана"""

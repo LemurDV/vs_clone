@@ -41,15 +41,18 @@ class Button:
         pygame.draw.rect(screen, border_color, self.rect, 2)
 
         label = font.render(self.label, True, label_color)
-        label_y = self.rect.centery - label.get_height() // 2
+        label_y = (
+            self.rect.y + 6
+            if self.hint
+            else self.rect.centery - label.get_height() // 2
+        )
         if self.hint:
-            label_y = self.rect.y + 8
             hint = small_font.render(self.hint, True, (150, 150, 150))
             screen.blit(
                 hint,
                 (
                     self.rect.centerx - hint.get_width() // 2,
-                    self.rect.y + 40,
+                    self.rect.y + 24,
                 ),
             )
         screen.blit(

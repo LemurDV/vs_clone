@@ -14,8 +14,8 @@ class BaseMenu:
         self.options = []
         self.selected_option = 0
         self.hovered_option = -1
-        self.font = pygame.font.Font(None, 32)
-        self.small_font = pygame.font.Font(None, 24)
+        self.font = pygame.font.Font(None, 28)
+        self.small_font = pygame.font.Font(None, 20)
         self.last_key_time = 0
         self.key_delay = 200
 
@@ -82,8 +82,8 @@ class BaseMenu:
 
     def get_option_rect(self, index):
         """Получить прямоугольник опции по индексу - общая логика"""
-        y_pos = 200 + index * 80
-        return pygame.Rect(SCREEN_WIDTH // 2 - 200, y_pos, 400, 70)
+        y_pos = 190 + index * 74
+        return pygame.Rect(SCREEN_WIDTH // 2 - 160, y_pos, 320, 60)
 
     def select_option(self, index):
         """Выбрать опцию - должен быть переопределен в подклассах"""
@@ -103,7 +103,7 @@ class BaseMenu:
 
     def _draw_option(self, screen, i, option):
         """Отрисовка одной опции"""
-        y_pos = 200 + i * 80
+        y_pos = 190 + i * 74
         is_selected = i == self.selected_option
         is_hovered = i == self.hovered_option
 
@@ -116,7 +116,7 @@ class BaseMenu:
             border_width = 2
 
         # Рамка
-        option_rect = pygame.Rect(SCREEN_WIDTH // 2 - 200, y_pos, 400, 70)
+        option_rect = pygame.Rect(SCREEN_WIDTH // 2 - 160, y_pos, 320, 60)
         pygame.draw.rect(screen, color, option_rect, border_width)
 
         # Полупрозрачный фон для опции при наведении
@@ -130,8 +130,8 @@ class BaseMenu:
 
         # Изображение (если есть)
         if hasattr(option, "image") and option.image:
-            img_x = SCREEN_WIDTH // 2 - 190
-            img_y = y_pos + 19
+            img_x = SCREEN_WIDTH // 2 - 150
+            img_y = y_pos + 14
             screen.blit(option.image, (img_x, img_y))
 
         # Текст
@@ -140,18 +140,18 @@ class BaseMenu:
 
         text_offset = 40 if hasattr(option, "image") and option.image else 0
         screen.blit(
-            name_text, (SCREEN_WIDTH // 2 - 180 + text_offset, y_pos + 8)
+            name_text, (SCREEN_WIDTH // 2 - 140 + text_offset, y_pos + 10)
         )
-        screen.blit(hotkey_text, (SCREEN_WIDTH // 2 - 220, y_pos + 25))
+        screen.blit(hotkey_text, (SCREEN_WIDTH // 2 - 180, y_pos + 24))
 
         # Описание: перенос на строки, если не влезает в карточку
-        desc_x = SCREEN_WIDTH // 2 - 180 + text_offset
-        max_desc_width = SCREEN_WIDTH // 2 + 180 - desc_x
-        y_desc = y_pos + 34
+        desc_x = SCREEN_WIDTH // 2 - 140 + text_offset
+        max_desc_width = SCREEN_WIDTH // 2 + 160 - desc_x
+        y_desc = y_pos + 30
         for line in self._wrap_text(f"{option.description}", max_desc_width):
             desc_text = self.small_font.render(line, True, WHITE)
             screen.blit(desc_text, (desc_x, y_desc))
-            y_desc += 18
+            y_desc += 15
 
     def _wrap_text(self, text, max_width):
         """Перенос текста по словам под заданную ширину (до 2 строк)"""

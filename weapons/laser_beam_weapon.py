@@ -274,6 +274,12 @@ class LaserBeamWeapon(Weapon):
         rect = rotated.get_rect(center=camera.apply_point(*midpoint))
         screen.blit(rotated, rect)
 
+    def apply_size_multiplier(self, multiplier: float):
+        super().apply_size_multiplier(multiplier)
+        self.beam_length = int(self.beam_length * multiplier)
+        self.beam_width = max(1, int(self.beam_width * multiplier))
+        self._rebuild_beam_surface()
+
     def get_base_description(self) -> str:
         return (
             f"Урон {self.damage}, {self.beam_count} вращающийся луч "

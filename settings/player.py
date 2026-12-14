@@ -11,6 +11,7 @@ VAMPIRE_MULTIPLIER = 1  # прибавка к вампиризму за апгр
 EXP_BOOST_MULTIPLIER = 1.0
 BASE_EXPERIENCE = 100
 EXPERIENCE_MULTIPLIER = 1.15
+WEAPON_SIZE_MULTIPLIER = 1.15  # прибавка размера оружия за апгрейд (+15%)
 
 # Слоты прокачки (всегда 6/6)
 MAX_WEAPONS = 6

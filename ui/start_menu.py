@@ -20,18 +20,18 @@ class StartMenu(ButtonMenu):
         center_x = SCREEN_WIDTH // 2
         self.buttons = [
             self.make_button(
-                center_x - 150,
+                center_x - 110,
                 200,
-                300,
-                60,
+                220,
+                44,
                 "1 - Дерево прокачки",
                 self._open_skill_tree,
             ),
             self.make_button(
-                center_x - 150,
-                280,
-                300,
-                60,
+                center_x - 110,
+                264,
+                220,
+                44,
                 "2 - Выбор персонажа",
                 self._open_character_menu,
             ),

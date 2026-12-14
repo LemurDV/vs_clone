@@ -18,20 +18,20 @@ class CharacterMenu(ButtonMenu):
         for character in CHARACTERS:
             self.buttons.append(
                 self.make_button(
-                    SCREEN_WIDTH // 2 - 250,
+                    SCREEN_WIDTH // 2 - 200,
                     y,
-                    500,
-                    60,
+                    400,
+                    48,
                     character.name,
                     lambda selected=character: self._select(selected),
                     hint=character.description,
                 )
             )
-            y += 80
+            y += 70
 
         self.buttons.append(
             self.make_button(
-                SCREEN_WIDTH // 2 - 100, y + 10, 200, 50, "Назад", self.go_back
+                SCREEN_WIDTH // 2 - 70, y + 10, 140, 40, "Назад", self.go_back
             )
         )
 

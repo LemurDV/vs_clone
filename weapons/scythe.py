@@ -229,6 +229,11 @@ class ScytheWeapon(Weapon):
             int(pulse_size * 0.6),
         )
 
+    def apply_size_multiplier(self, multiplier: float):
+        super().apply_size_multiplier(multiplier)
+        self.attack_range = int(self.attack_range * multiplier)
+        self._rebuild_cached_surfaces()
+
     def get_base_description(self) -> str:
         return (
             f"Урон {self.damage} по площади: конус {self.attack_angle}°, "

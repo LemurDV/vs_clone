@@ -75,8 +75,14 @@ class MagicBulletWeapon(Weapon):
                 enemy,
                 self.get_damage(),
             )
+            bullet.radius = int(bullet.radius * self.size_multiplier)
 
             self.projectiles.append(bullet)
+
+    def apply_size_multiplier(self, multiplier: float):
+        super().apply_size_multiplier(multiplier)
+        for bullet in self.projectiles:
+            bullet.radius = int(bullet.radius * multiplier)
 
     def draw(self, screen, camera):
         """Отрисовка пуль"""

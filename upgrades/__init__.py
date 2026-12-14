@@ -7,6 +7,7 @@ from .passives import (
     HealthUpgrade,
     HPRegenUpgrade,
     MagnetRadiusUpgrade,
+    SizeUpgrade,
     SpeedUpgrade,
     VampireUpgrade,
 )
@@ -34,5 +35,6 @@ __all__ = [
     "LightningBallUpgrade",
     "LaserBeamUpgrade",
     "ScytheUpgrade",
+    "SizeUpgrade",
     "VampireUpgrade",
 ]

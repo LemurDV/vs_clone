@@ -11,8 +11,8 @@ class SlimeEnemy(Enemy):
             width=25,
             height=25,
             color=GREEN,
-            health=18,
-            damage=5,
+            health=30,
+            damage=8,
             experience_value=2,
             sprite_path="assets/enemies/slime.png",
         )
@@ -27,8 +27,8 @@ class BossSlimeEnemy(Enemy):
             width=40,
             height=40,
             color=GREEN,
-            health=500,
-            damage=30,
+            health=700,
+            damage=45,
             experience_value=500,
             sprite_path="assets/enemies/boss_slime.png",
         )
@@ -43,8 +43,8 @@ class BatEnemy(Enemy):
             width=20,
             height=20,
             color=RED,
-            health=15,
-            damage=3,
+            health=25,
+            damage=6,
             experience_value=5,
             sprite_path="assets/enemies/bat.png",
         )

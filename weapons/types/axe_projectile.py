@@ -17,9 +17,12 @@ class AxeProjectile:
     OUTWARD = 0
     RETURNING = 1
 
-    def __init__(self, x, y, target_x, target_y, speed, max_distance):
+    def __init__(
+        self, x, y, target_x, target_y, speed, max_distance, radius=AXE_RADIUS
+    ):
         self.x = x
         self.y = y
+        self.radius = radius
         direction_x = target_x - x
         direction_y = target_y - y
         distance = max(0.1, math.hypot(direction_x, direction_y))
@@ -51,7 +54,7 @@ class AxeProjectile:
     def find_hits(self, grid) -> list:
         """Враги, которых топор задел в этом кадре (без повторов)"""
         candidates = grid.query(
-            self.x, self.y, AXE_RADIUS + ENEMY_HALF_SIZE_MARGIN
+            self.x, self.y, self.radius + ENEMY_HALF_SIZE_MARGIN
         )
         hits = []
         for enemy in candidates:
@@ -61,7 +64,7 @@ class AxeProjectile:
                 math.hypot(
                     enemy.rect.centerx - self.x, enemy.rect.centery - self.y
                 )
-                <= AXE_RADIUS + enemy.radius
+                <= self.radius + enemy.radius
             ):
                 self.hit_enemies.add(enemy)
                 hits.append(enemy)
@@ -77,8 +80,8 @@ class AxeProjectile:
 
     def draw(self, screen, camera):
         center = camera.apply_point(self.x, self.y)
-        handle_dx = math.cos(self.rotation_angle) * 12
-        handle_dy = math.sin(self.rotation_angle) * 12
+        handle_dx = math.cos(self.rotation_angle) * self.radius * 0.85
+        handle_dy = math.sin(self.rotation_angle) * self.radius * 0.85
         # Рукоять
         pygame.draw.line(
             screen,
@@ -88,4 +91,4 @@ class AxeProjectile:
             3,
         )
         # Лезвие
-        pygame.draw.circle(screen, AXE_COLOR, center, 8)
+        pygame.draw.circle(screen, AXE_COLOR, center, int(self.radius * 0.6))

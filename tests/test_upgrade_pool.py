@@ -13,6 +13,7 @@ from upgrades import (
     LightningBallUpgrade,
     MagnetRadiusUpgrade,
     ScytheUpgrade,
+    SizeUpgrade,
     SpeedUpgrade,
     VampireUpgrade,
 )
@@ -39,7 +40,7 @@ def test_full_pool_for_fresh_player():
     player = fresh_player()
 
     pool = manager.available_upgrades(player)
-    assert len(pool) == 15, names(pool)
+    assert len(pool) == 16, names(pool)
     assert all(not isinstance(u, CoinUpgrade) for u in pool)
     assert len(manager.get_random_upgrades(count=3, player=player)) == 3
 
@@ -57,7 +58,7 @@ def test_weapon_slots_full_only_owned_weapons(monkeypatch):
         "scythe",
         "magic_bullet",
     }
-    assert len(pool) == 11  # 2 оружия + 9 пассивок
+    assert len(pool) == 12  # 2 оружия + 10 пассивок
 
 
 def test_all_weapons_owned_pool_contains_everything(monkeypatch):
@@ -75,7 +76,7 @@ def test_all_weapons_owned_pool_contains_everything(monkeypatch):
     monkeypatch.setattr(upgrade_manager_module, "MAX_WEAPONS", 6)
 
     pool = manager.available_upgrades(player)
-    assert len(pool) == 15, names(pool)
+    assert len(pool) == 16, names(pool)
 
 
 def test_everything_maxed_gives_coin_upgrade(monkeypatch):
@@ -103,6 +104,7 @@ def test_everything_maxed_gives_coin_upgrade(monkeypatch):
         player.add_upgrade(CriticalChanceUpgrade())
         player.add_upgrade(CriticalDamageUpgrade())
         player.add_upgrade(VampireUpgrade())
+        player.add_upgrade(SizeUpgrade())
 
     pool = manager.available_upgrades(player)
     assert len(pool) == 1 and isinstance(pool[0], CoinUpgrade)

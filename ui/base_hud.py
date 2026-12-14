@@ -1,6 +1,7 @@
 import pygame
 
 from assets.cache import get_image
+from entities.enemy_rarity import ELITE_RARITIES
 from settings import (
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
@@ -27,6 +28,7 @@ class BaseHud:
         self.draw_controls()
         self.draw_inventory_panel()
         self.draw_player_attributes()
+        self.draw_elite_bar()
         self.draw_pause_indicator()
 
     def draw_xp_bar(self):
@@ -172,3 +174,47 @@ class BaseHud:
                 pause_text,
                 (SCREEN_WIDTH // 2 - pause_text.get_width() // 2, 20),
             )
+
+    def draw_elite_bar(self):
+        """Полоска элитного врага сверху по центру (как в Diablo III).
+
+        Показывается, когда элита агрится на игрока: имя цвета
+        редкости + её здоровье.
+        """
+        elite = next(
+            (
+                enemy
+                for enemy in self.game.enemy_manager.enemies
+                if enemy.is_elite and enemy.aggressive
+            ),
+            None,
+        )
+        if elite is None:
+            return
+
+        profile = ELITE_RARITIES[elite.rarity]
+
+        name_text = self.font.render(profile.title, True, profile.color)
+        name_y = 78
+        self.screen.blit(
+            name_text,
+            (SCREEN_WIDTH // 2 - name_text.get_width() // 2, name_y),
+        )
+
+        bar_width = 300
+        bar_height = 10
+        bar_rect = pygame.Rect(
+            SCREEN_WIDTH // 2 - bar_width // 2,
+            name_y + 20,
+            bar_width,
+            bar_height,
+        )
+        pygame.draw.rect(self.screen, (40, 40, 40), bar_rect)
+        fill_width = int(bar_width * max(0, elite.health) / elite.max_health)
+        if fill_width > 0:
+            pygame.draw.rect(
+                self.screen,
+                profile.color,
+                (bar_rect.x, bar_rect.y, fill_width, bar_height),
+            )
+        pygame.draw.rect(self.screen, WHITE, bar_rect, 1)

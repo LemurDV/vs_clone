@@ -162,7 +162,13 @@ class LightningBallWeapon(Weapon):
                 self.get_damage(),
                 self.ball_speed,
             )
+            ball.radius = int(ball.radius * self.size_multiplier)
             self.projectiles.append(ball)
+
+    def apply_size_multiplier(self, multiplier: float):
+        super().apply_size_multiplier(multiplier)
+        for ball in self.projectiles:
+            ball.radius = int(ball.radius * multiplier)
 
     def draw(self, screen, camera):
         """Отрисовка шаров и эффектов молний"""

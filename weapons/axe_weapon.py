@@ -4,7 +4,7 @@ from settings import (
     AXE_MULTIPLIER_DAMAGE,
     WEAPON_AXE,
 )
-from weapons.types.axe_projectile import AxeProjectile
+from weapons.types.axe_projectile import AXE_RADIUS, AxeProjectile
 from weapons.weapon import Weapon, WeaponTypes
 
 
@@ -75,8 +75,14 @@ class AxeWeapon(Weapon):
                     enemy.rect.centery,
                     self.throw_speed,
                     self.max_distance,
+                    radius=int(AXE_RADIUS * self.size_multiplier),
                 )
             )
+
+    def apply_size_multiplier(self, multiplier: float):
+        super().apply_size_multiplier(multiplier)
+        for axe in self.projectiles:
+            axe.radius = int(axe.radius * multiplier)
 
     def draw(self, screen, camera):
         for axe in self.projectiles:

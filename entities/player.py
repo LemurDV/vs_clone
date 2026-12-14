@@ -44,6 +44,7 @@ class Player(Entity):
         self.critical_chance = 0.05
         self.critical_damage = 1.5
         self.magnet_radius = MAGNET_RADIUS
+        self.size_multiplier = 1.0
         self.exp_boost = 1
         self.damage_multiplier = 1.0
         self.weapons = {}
@@ -131,7 +132,15 @@ class Player(Entity):
     def add_weapon(self, weapon):
         """Добавление оружия"""
         weapon.owner = self
+        # Новое оружие получает уже накопленный множитель размера
+        weapon.apply_size_multiplier(self.size_multiplier)
         self.weapons.update({weapon.name: weapon})
+
+    def increase_weapon_size(self, multiplier: float):
+        """Увеличить коллизионные модели всего оружия"""
+        self.size_multiplier *= multiplier
+        for weapon in self.weapons.values():
+            weapon.apply_size_multiplier(multiplier)
 
     def add_upgrade(self, upgrade):
         """Добавление улучшения"""

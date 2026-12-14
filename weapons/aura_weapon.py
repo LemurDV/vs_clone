@@ -88,6 +88,10 @@ class AuraWeapon(Weapon):
                 ),
             )
 
+    def apply_size_multiplier(self, multiplier: float):
+        super().apply_size_multiplier(multiplier)
+        self.radius = int(self.radius * multiplier)
+
     def level_up(self):
         """Улучшение оружия"""
         self.level += 1

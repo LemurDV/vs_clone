@@ -18,18 +18,18 @@ class GameOverMenu(ButtonMenu):
     def _build_buttons(self):
         self.buttons = [
             self.make_button(
-                SCREEN_WIDTH // 2 - 150,
+                SCREEN_WIDTH // 2 - 110,
                 380,
-                300,
-                60,
+                220,
+                44,
                 "В меню",
                 self.go_back,
             ),
             self.make_button(
-                SCREEN_WIDTH // 2 - 150,
-                460,
-                300,
-                60,
+                SCREEN_WIDTH // 2 - 110,
+                444,
+                220,
+                44,
                 "Выход из игры",
                 self._quit_game,
             ),

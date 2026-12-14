@@ -11,6 +11,7 @@ from upgrades.passives import (
     HealthUpgrade,
     HPRegenUpgrade,
     MagnetRadiusUpgrade,
+    SizeUpgrade,
     SpeedUpgrade,
     VampireUpgrade,
 )
@@ -48,6 +49,7 @@ class UpgradeManager:
                 CriticalChanceUpgrade(),
                 CriticalDamageUpgrade(),
                 VampireUpgrade(),
+                SizeUpgrade(),
             ]
         )
 

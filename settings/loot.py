@@ -2,3 +2,12 @@
 EXPERIENCE_ORB_LIFETIME = 5000  # ms
 EXP_ORB_RADIUS = 5
 EXP_ORB_SPEED = 5
+
+# Дроп элитных врагов: ключи совпадают с RarityProfile.drop_key.
+# Опыт элиты уже учтён в её experience_value; задел под будущий лут -
+# новые ключи (materials, gear и т.д.) добавляются сюда без правки логики.
+ELITE_DROP_TABLE = {
+    "rare": {"coins": (3, 5), "potion": 1.0},
+    "epic": {"coins": (8, 12), "potion": 1.0},
+    "legendary": {"coins": (20, 30), "potion": 1.0},
+}

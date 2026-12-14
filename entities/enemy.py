@@ -1,8 +1,10 @@
 import pygame
 
 from assets.cache import get_image
+from entities.enemy_rarity import ELITE_RARITIES
 from entities.entity import Entity
 from settings import (
+    ELITE_AGGRO_RADIUS,
     ENEMY_SPEED,
     GREEN,
     RED,
@@ -38,6 +40,26 @@ class Enemy(Entity):
         self.last_bleed_time = 0
         self.active_effects = {}
 
+        # Элитность (в стиле Diablo III): редкость + аффиксы
+        self.rarity = None
+        self.affixes = []
+        self.aggressive = False
+
+    @property
+    def is_elite(self):
+        return self.rarity is not None
+
+    def apply_elite(self, rarity):
+        """Сделать врага элитным: множители статов по редкости"""
+        profile = ELITE_RARITIES[rarity]
+        self.rarity = rarity
+        self.health = int(self.health * profile.health_multiplier)
+        self.max_health = int(self.max_health * profile.health_multiplier)
+        self.damage = int(self.damage * profile.damage_multiplier)
+        self.experience_value = int(
+            self.experience_value * profile.experience_multiplier
+        )
+
     def update(self, game):
         """Обновление врага"""
         if not self.active:
@@ -45,9 +67,20 @@ class Enemy(Entity):
 
         self.update_statuses(game)
 
+        # Аффиксы тикуют даже пока элита стоит на месте
+        for affix in self.affixes:
+            affix.on_update(self, game)
+
         # Движение к игроку
         player = game.player
         if player and player.active:
+            # Элита стоит на месте, пока игрок не войдёт в радиус агрессии
+            if self.is_elite and not self.aggressive:
+                if self.distance_to(player) <= ELITE_AGGRO_RADIUS:
+                    self.aggressive = True
+                else:
+                    return
+
             dx = player.rect.centerx - (self.x + self.rect.width / 2)
             dy = player.rect.centery - (self.y + self.rect.height / 2)
 
@@ -109,8 +142,24 @@ class Enemy(Entity):
 
     def draw(self, screen, camera):
         """Отрисовка врага"""
+        if self.is_elite:
+            self.draw_aura(screen, camera)
         screen.blit(self.sprite, camera.apply(self.rect))
         self.draw_health_bar(screen, camera)
+
+    def draw_aura(self, screen, camera):
+        """Цветная аура элиты под спрайтом"""
+        profile = ELITE_RARITIES[self.rarity]
+        radius = profile.aura_radius + self.rect.width // 2
+        aura_surface = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
+        pygame.draw.circle(
+            aura_surface, (*profile.color, 60), (radius, radius), radius
+        )
+        center = camera.apply_point(*self.rect.center)
+        screen.blit(
+            aura_surface,
+            (center[0] - radius, center[1] - radius),
+        )
 
     def draw_health_bar(self, screen, camera):
         """Отрисовка полоски здоровья"""
@@ -152,6 +201,8 @@ class Enemy(Entity):
         )
 
         if self.health <= 0:
+            for affix in self.affixes:
+                affix.on_death(self, game)
             if game:
                 game.enemy_died(self)
             self.destroy()

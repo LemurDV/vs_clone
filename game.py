@@ -218,6 +218,9 @@ class Game:
             )
             self.last_spawn_time = current_time
 
+        # Спавн элитных врагов
+        self.enemy_manager.try_spawn_elite(self.player, current_time)
+
     def draw(self):
         """Отрисовка игры"""
         self.draw_background()

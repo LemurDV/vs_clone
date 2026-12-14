@@ -6,6 +6,7 @@ from .experience_boost_upgrade import ExpBoostUpgrade
 from .health_upgrade import HealthUpgrade
 from .hp_regen_upgrade import HPRegenUpgrade
 from .magnet_radius_upgrade import MagnetRadiusUpgrade
+from .size_upgrade import SizeUpgrade
 from .speed_upgrade import SpeedUpgrade
 from .vampire_upgrade import VampireUpgrade
 
@@ -19,6 +20,7 @@ __all__ = [
     "HealthUpgrade",
     "HPRegenUpgrade",
     "MagnetRadiusUpgrade",
+    "SizeUpgrade",
     "SpeedUpgrade",
     "VampireUpgrade",
 ]

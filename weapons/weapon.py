@@ -43,6 +43,8 @@ class Weapon(ABC):
         self.weapon_type: WeaponTypes = weapon_type
         self.hit_enemies = []
         self._hit_set = set()
+        # Множитель размера коллизионной модели (пассивка размера)
+        self.size_multiplier = 1.0
 
     @abstractmethod
     def update(self, game):
@@ -83,6 +85,14 @@ class Weapon(ABC):
     def draw(self, screen, camera):
         """Отрисовка оружия (координаты переводятся камерой)"""
         pass
+
+    def apply_size_multiplier(self, multiplier: float):
+        """Увеличить размер оружия (пассивка размера).
+
+        База хранит только множитель - снарядные оружия применяют
+        его к новым снарядам сами; оверрайды масштабируют свои габариты.
+        """
+        self.size_multiplier *= multiplier
 
     def can_attack(self):
         """Проверка возможности атаки"""

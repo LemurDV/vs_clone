@@ -18,6 +18,10 @@ from settings.colors import (
 from settings.enemies import (
     BASE_ENEMIES_NUMBER,
     DESPAWN_DISTANCE,
+    ELITE_AGGRO_RADIUS,
+    ELITE_DESPAWN_DISTANCE,
+    ELITE_MAX_ON_MAP,
+    ELITE_SPAWN_INTERVAL,
     ENEMY_HALF_SIZE_MARGIN,
     ENEMY_SPEED,
     MAX_ENEMIES_ON_SCREEN,
@@ -26,6 +30,7 @@ from settings.enemies import (
     SPAWN_RATE,
 )
 from settings.loot import (
+    ELITE_DROP_TABLE,
     EXP_ORB_RADIUS,
     EXP_ORB_SPEED,
     EXPERIENCE_ORB_LIFETIME,
@@ -44,6 +49,7 @@ from settings.player import (
     PLAYER_HEALTH,
     PLAYER_SPEED,
     VAMPIRE_MULTIPLIER,
+    WEAPON_SIZE_MULTIPLIER,
 )
 from settings.weapons import (
     AURA_MULTIPLIER_DAMAGE,
