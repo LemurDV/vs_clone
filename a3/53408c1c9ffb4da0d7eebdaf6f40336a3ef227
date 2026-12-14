@@ -1,0 +1,41 @@
+entities/player.py
+  s_1718a7fdbf2647::t_544e2874a6c9fd 69,71,76,78,80,88-92,96-98
+main.py
+  s_1a6fe02cf6fcbf::t_c56b1c737cb40a 6,33-38
+tests/conftest.py
+  s_1a6fe02cf6fcbf::t_23d0531a7f7813 1-19
+tests/test_game_over.py
+  s_1a6fe02cf6fcbf::t_9ecc7eb519a629 1-51
+tests/test_meta_core.py
+  s_1a6fe02cf6fcbf::t_be39039347ce2e 1-91
+tests/test_upgrade_descriptions.py
+  s_1a6fe02cf6fcbf::t_7ba62a53565c7b 1-72
+tests/test_upgrade_pool.py
+  s_1a6fe02cf6fcbf::t_fec039d3674298 1-143
+ui/game_over_menu.py
+  s_1a6fe02cf6fcbf::t_5d93e9793aec94 1-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a353408c1c9ffb4da0d7eebdaf6f40336a3ef227",
+  "prompts": {},
+  "sessions": {
+    "s_1718a7fdbf2647": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8c9ef537ffet3VbVWM5Cg0vTB",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_1a6fe02cf6fcbf": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9be2be5fffeC70AFibbbyUQNo",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
