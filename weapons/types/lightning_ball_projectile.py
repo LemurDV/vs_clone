@@ -18,19 +18,23 @@ class LightningBallProjectile(Projectile):
         self.pulse_time = 0  # Для пульсации
         self.speed = speed
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Рисуем шар молнии с эффектом пульсации"""
         if not self.active:
             return
 
         self.pulse_time += 1
+        screen_x, screen_y = camera.apply_point(self.x, self.y)
 
         # Пульсирующий радиус
         pulse_radius = self.radius + math.sin(self.pulse_time * 0.2) * 2
 
         # Основной шар
         pygame.draw.circle(
-            screen, self.color, (int(self.x), int(self.y)), int(pulse_radius)
+            screen,
+            self.color,
+            (int(screen_x), int(screen_y)),
+            int(pulse_radius),
         )
 
         # Внутреннее свечение
@@ -42,7 +46,7 @@ class LightningBallProjectile(Projectile):
         pygame.draw.circle(
             screen,
             inner_color,
-            (int(self.x), int(self.y)),
+            (int(screen_x), int(screen_y)),
             int(pulse_radius * 0.6),
         )
 
@@ -50,8 +54,8 @@ class LightningBallProjectile(Projectile):
         for _ in range(5):
             angle = random.random() * math.pi * 2
             distance = pulse_radius + random.randint(2, 8)
-            spark_x = self.x + math.cos(angle) * distance
-            spark_y = self.y + math.sin(angle) * distance
+            spark_x = screen_x + math.cos(angle) * distance
+            spark_y = screen_y + math.sin(angle) * distance
 
             pygame.draw.circle(
                 screen, (255, 255, 200), (int(spark_x), int(spark_y)), 1

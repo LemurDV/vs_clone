@@ -244,17 +244,21 @@ class LaserBeamWeapon(Weapon):
 
         return enemies_hit
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         if not self.is_firing or not self.owner or not self.active_beams:
             return
 
         for beam in self.active_beams:
             if "end" in beam and beam["end"] != beam["start"]:
                 self._draw_beam(
-                    screen, beam["start"], beam["end"], beam["color"]
+                    screen,
+                    beam["start"],
+                    beam["end"],
+                    beam["color"],
+                    camera,
                 )
 
-    def _draw_beam(self, screen, start_pos, end_pos, color):
+    def _draw_beam(self, screen, start_pos, end_pos, color, camera):
         rotated = pygame.transform.rotate(
             self._beam_surface,
             -math.degrees(
@@ -267,7 +271,7 @@ class LaserBeamWeapon(Weapon):
             (start_pos[0] + end_pos[0]) / 2,
             (start_pos[1] + end_pos[1]) / 2,
         )
-        rect = rotated.get_rect(center=midpoint)
+        rect = rotated.get_rect(center=camera.apply_point(*midpoint))
         screen.blit(rotated, rect)
 
     def get_base_description(self) -> str:

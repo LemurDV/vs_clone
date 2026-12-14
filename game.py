@@ -10,6 +10,7 @@ from settings import (
     SCREEN_WIDTH,
     SPAWN_RATE,
 )
+from systems.camera import Camera
 from systems.collision_system import CollisionSystem
 from systems.enemy_manager import EnemyManager
 from systems.evolution_manager import WeaponEvolutionManager
@@ -37,6 +38,7 @@ class Game:
         self.clock = pygame.time.Clock()
         self.running = True
         self.quit_app = False
+        self.player_died = False
         self.font = pygame.font.Font(None, 24)
         self.character = character if character else CHARACTERS[0]
         self.meta_save = meta_save
@@ -66,6 +68,8 @@ class Game:
         self.game_paused = False
 
         # Системы
+        self.camera = Camera()
+        self.camera.follow(self.player.rect)
         self.enemy_manager = EnemyManager()
         self.collision_system = CollisionSystem(self)
         # upgrades
@@ -122,6 +126,8 @@ class Game:
             self.draw()
             self.clock.tick(FPS)
 
+        self.player_died = not self.player.active
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -169,6 +175,7 @@ class Game:
         # Обновление игрока
         if self.player.active:
             self.player.update(self)
+            self.camera.follow(self.player.rect)
             if self.player.pending_level_up:
                 self.player.pending_level_up = False
                 self.request_upgrade_menu()
@@ -183,6 +190,7 @@ class Game:
                 # enemy_died уже вызван в take_damage, так что не вызываем здесь
 
         # Пересобираем кэш активных врагов и spatial grid
+        self.enemy_manager.despawn_far(self.player)
         self.enemy_manager.refresh_active()
         self.enemy_manager.rebuild_grid()
 
@@ -205,31 +213,33 @@ class Game:
         # Спавн новых врагов
         current_time = pygame.time.get_ticks()
         if current_time - self.last_spawn_time > SPAWN_RATE:
-            self.enemy_manager.spawn_enemy(current_level=self.player.level)
+            self.enemy_manager.spawn_enemy(
+                current_level=self.player.level, player=self.player
+            )
             self.last_spawn_time = current_time
 
     def draw(self):
         """Отрисовка игры"""
-        self.screen.blit(self.background, (0, 0))
+        self.draw_background()
 
         # Отрисовка сфер опыта
         for orb in self.experience_orbs:
-            orb.draw(self.screen)
+            orb.draw(self.screen, self.camera)
 
         # Отрисовка предметов лута
         for loot in self.loot_items:
-            loot.draw(self.screen)
+            loot.draw(self.screen, self.camera)
 
         # Отрисовка врагов
         for enemy in self.enemy_manager.enemies:
-            enemy.draw(self.screen)
+            enemy.draw(self.screen, self.camera)
 
         # Отрисовка игрока
         if self.player.active:
-            self.player.draw(self.screen)
+            self.player.draw(self.screen, self.camera)
 
         # Отрисовка частиц (тексты урона и эффекты)
-        self.particle_system.draw(self.screen)
+        self.particle_system.draw(self.screen, self.camera)
 
         # Отрисовка интерфейса
         self.hud.draw_ui()
@@ -239,3 +249,17 @@ class Game:
         self.element_menu.draw(self.screen)
 
         pygame.display.flip()
+
+    def draw_background(self):
+        """Тайлинг фона по всей видимой области мира"""
+        tile_w, tile_h = self.background.get_size()
+        offset_x = self.camera.x % tile_w
+        offset_y = self.camera.y % tile_h
+
+        y = -offset_y
+        while y < SCREEN_HEIGHT:
+            x = -offset_x
+            while x < SCREEN_WIDTH:
+                self.screen.blit(self.background, (x, y))
+                x += tile_w
+            y += tile_h

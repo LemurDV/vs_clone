@@ -56,11 +56,12 @@ class Projectile:
         # Попали, если близко к цели
         return distance < max(self.radius, self.target.rect.width // 2)
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Рисуем пулю"""
         if self.active:
+            screen_x, screen_y = camera.apply_point(self.x, self.y)
             pygame.draw.circle(
-                screen, self.color, (int(self.x), int(self.y)), self.radius
+                screen, self.color, (int(screen_x), int(screen_y)), self.radius
             )
 
             glow_color = (
@@ -69,5 +70,8 @@ class Projectile:
                 min(255, self.color[2] + 100),
             )
             pygame.draw.circle(
-                screen, glow_color, (int(self.x), int(self.y)), self.radius // 2
+                screen,
+                glow_color,
+                (int(screen_x), int(screen_y)),
+                self.radius // 2,
             )

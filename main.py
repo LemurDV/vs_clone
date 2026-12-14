@@ -3,6 +3,7 @@ import pygame
 from game import Game
 from meta.save import MetaSave
 from settings import SCREEN_HEIGHT, SCREEN_WIDTH
+from ui.game_over_menu import GameOverMenu
 from ui.start_menu import StartMenu
 
 
@@ -29,7 +30,12 @@ def main():
         # Золото забега уходит в общий банк мета-прогрессии
         meta.bank_gold(game.player.coins)
         meta.save()
-        app_running = not game.quit_app
+
+        if game.player_died:
+            if GameOverMenu(meta, game).run() == "quit":
+                app_running = False
+        elif game.quit_app:
+            app_running = False
 
     pygame.quit()
 

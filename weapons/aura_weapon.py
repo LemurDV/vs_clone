@@ -67,7 +67,7 @@ class AuraWeapon(Weapon):
             f"(+{AURA_MULTIPLIER_RADIUS})"
         )
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Отрисовка ауры"""
         if self.owner and self.owner.active:
             # Прозрачная аура
@@ -82,7 +82,7 @@ class AuraWeapon(Weapon):
             )
             screen.blit(
                 aura_surface,
-                (
+                camera.apply_point(
                     self.owner.rect.centerx - self.radius,
                     self.owner.rect.centery - self.radius,
                 ),

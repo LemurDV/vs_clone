@@ -2,8 +2,6 @@ from abc import ABC, abstractmethod
 
 import pygame
 
-from settings import SCREEN_HEIGHT, SCREEN_WIDTH
-
 
 class LootItem(ABC):
     def __init__(self, x, y, width=20, height=20):
@@ -19,8 +17,8 @@ class LootItem(ABC):
         pass
 
     @abstractmethod
-    def draw(self, screen):
-        """Отрисовка лута"""
+    def draw(self, screen, camera):
+        """Отрисовка лута (координаты переводятся камерой)"""
         pass
 
     def distance_to(self, other_entity):
@@ -34,12 +32,6 @@ class LootItem(ABC):
         """Перемещение сущности"""
         self.rect.x += dx
         self.rect.y += dy
-        self.rect.x = max(
-            self.rect.width, min(SCREEN_WIDTH - self.rect.width, self.rect.x)
-        )
-        self.rect.y = max(
-            self.rect.width, min(SCREEN_HEIGHT - self.rect.width, self.rect.y)
-        )
 
     def update(self, game):
         """Обновление лута"""

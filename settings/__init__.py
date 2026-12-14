@@ -17,9 +17,12 @@ from settings.colors import (
 )
 from settings.enemies import (
     BASE_ENEMIES_NUMBER,
+    DESPAWN_DISTANCE,
     ENEMY_HALF_SIZE_MARGIN,
     ENEMY_SPEED,
     MAX_ENEMIES_ON_SCREEN,
+    SPAWN_MAX_DISTANCE,
+    SPAWN_MIN_DISTANCE,
     SPAWN_RATE,
 )
 from settings.loot import (

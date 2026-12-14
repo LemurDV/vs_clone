@@ -3,6 +3,10 @@ line-length = 80
 ignore = ["E501", "F401"]
 select = ["I"]
 
+# Настройки тестов
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 # Настройки линтера
 [tool.ruff.lint]
 

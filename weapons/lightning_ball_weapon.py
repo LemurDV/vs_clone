@@ -164,20 +164,22 @@ class LightningBallWeapon(Weapon):
             )
             self.projectiles.append(ball)
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Отрисовка шаров и эффектов молний"""
         for ball in self.projectiles:
-            ball.draw(screen)
+            ball.draw(screen, camera)
 
         # Отрисовываем эффекты молний
         if hasattr(self, "lightning_effects"):
             for effect in self.lightning_effects[:]:
+                start_pos = camera.apply_point(*effect["start_pos"])
+                end_pos = camera.apply_point(*effect["end_pos"])
                 # Рисуем молнию
                 pygame.draw.line(
                     screen,
                     LIGHT_BLUE,
-                    effect["start_pos"],
-                    effect["end_pos"],
+                    start_pos,
+                    end_pos,
                     effect["width"],
                 )
 
@@ -185,8 +187,8 @@ class LightningBallWeapon(Weapon):
                 pygame.draw.line(
                     screen,
                     (255, 255, 255),
-                    effect["start_pos"],
-                    effect["end_pos"],
+                    start_pos,
+                    end_pos,
                     max(1, effect["width"] - 2),
                 )
 

@@ -78,9 +78,9 @@ class AxeWeapon(Weapon):
                 )
             )
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         for axe in self.projectiles:
-            axe.draw(screen)
+            axe.draw(screen, camera)
 
     def get_base_description(self) -> str:
         return (

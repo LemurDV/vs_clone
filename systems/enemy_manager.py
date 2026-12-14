@@ -1,3 +1,4 @@
+import math
 import random
 
 from loguru import logger
@@ -5,9 +6,10 @@ import pygame
 
 from entities.enemies import BatEnemy, BossSlimeEnemy, SlimeEnemy
 from settings import (
+    DESPAWN_DISTANCE,
     MAX_ENEMIES_ON_SCREEN,
-    SCREEN_HEIGHT,
-    SCREEN_WIDTH,
+    SPAWN_MAX_DISTANCE,
+    SPAWN_MIN_DISTANCE,
 )
 from systems.spatial_grid import SpatialGrid
 
@@ -50,13 +52,19 @@ class EnemyManager:
         """Перестроить spatial grid по текущим позициям врагов"""
         self.spatial_grid.rebuild(self.enemies)
 
-    def update_difficulty(self):
+    def despawn_far(self, player):
+        """Удалить врагов, ушедших от игрока дальше DESPAWN_DISTANCE"""
+        for enemy in self.enemies[:]:
+            if enemy.distance_to(player) > DESPAWN_DISTANCE:
+                self.enemies.remove(enemy)
+
+    def update_difficulty(self, player):
         """Обновляем сложность с течением времени"""
         current_time = pygame.time.get_ticks()
         new_elapsed_minutes = (current_time - self.start_time) // 60000
 
         if new_elapsed_minutes > self.elapsed_minutes:
-            self.spawn_boss()
+            self.spawn_boss(player)
             self.elapsed_minutes = new_elapsed_minutes
 
             self.current_difficulty += self.difficulty_increase_amount
@@ -70,37 +78,29 @@ class EnemyManager:
             logger.info(f"Множитель здоровья: x{self.health_multiplier:.1f}")
             logger.info(f"Текущая сложность: {self.current_difficulty:.1f}")
 
-    def spawn_boss(self):
-        x, y = self.randomize_x_y()
+    def spawn_boss(self, player):
+        x, y = self.randomize_x_y(player)
         boss = BossSlimeEnemy(x=x, y=y)
         self.enemies.append(boss)
 
-    def randomize_x_y(self):
-        side = random.randint(0, 3)
-        if side == 0:  # Сверху
-            x = random.randint(0, SCREEN_WIDTH)
-            y = -20
-        elif side == 1:  # Справа
-            x = SCREEN_WIDTH + 20
-            y = random.randint(0, SCREEN_HEIGHT)
-        elif side == 2:  # Снизу
-            x = random.randint(0, SCREEN_WIDTH)
-            y = SCREEN_HEIGHT + 20
-        else:  # Слева
-            x = -20
-            y = random.randint(0, SCREEN_HEIGHT)
+    def randomize_x_y(self, player):
+        """Точка на кольце вокруг игрока за пределами экрана"""
+        angle = random.uniform(0, 2 * math.pi)
+        distance = random.uniform(SPAWN_MIN_DISTANCE, SPAWN_MAX_DISTANCE)
+        x = player.rect.centerx + math.cos(angle) * distance
+        y = player.rect.centery + math.sin(angle) * distance
 
-        return x, y
+        return int(x), int(y)
 
-    def spawn_enemy(self, current_level: int):
+    def spawn_enemy(self, current_level: int, player):
         """Создание нового врага с учетом сложности"""
-        self.update_difficulty()
+        self.update_difficulty(player)
 
         max_enemies = MAX_ENEMIES_ON_SCREEN + (current_level * 5)
         if len(self.enemies) >= max_enemies:
             return
 
-        x, y = self.randomize_x_y()
+        x, y = self.randomize_x_y(player)
 
         # Выбор типа врага
         enemy_type = random.random()

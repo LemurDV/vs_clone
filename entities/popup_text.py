@@ -61,7 +61,7 @@ class PopupText:
         progress = elapsed / self.lifetime
         self.alpha = int(255 * (1 - progress))
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         if not self.active:
             return
 
@@ -70,7 +70,7 @@ class PopupText:
         # Рисуем
         screen.blit(
             self.surface,
-            (
+            camera.apply_point(
                 self.x - self.surface.get_width() // 2,
                 self.y - self.surface.get_height() // 2,
             ),

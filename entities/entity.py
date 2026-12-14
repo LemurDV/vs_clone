@@ -2,11 +2,13 @@ from abc import ABC, abstractmethod
 
 import pygame
 
-from settings import SCREEN_HEIGHT, SCREEN_WIDTH
-
 
 class Entity(ABC):
-    """Абстрактный базовый класс для всех игровых сущностей"""
+    """Абстрактный базовый класс для всех игровых сущностей.
+
+    Все сущности живут в мировых координатах бесконечного мира,
+    на экран их переводит камера при отрисовке.
+    """
 
     def __init__(self, x, y, width, height, color, radius=10, speed=0):
         self.rect = pygame.Rect(x, y, width, height)
@@ -24,8 +26,8 @@ class Entity(ABC):
         pass
 
     @abstractmethod
-    def draw(self, screen):
-        """Отрисовка сущности"""
+    def draw(self, screen, camera):
+        """Отрисовка сущности (координаты переводятся камерой)"""
         pass
 
     def move(self, dx, dy):
@@ -35,12 +37,6 @@ class Entity(ABC):
 
         self.rect.x = int(self.x)
         self.rect.y = int(self.y)
-        self.rect.x = max(
-            self.radius, min(SCREEN_WIDTH - self.radius, self.rect.x)
-        )
-        self.rect.y = max(
-            self.radius, min(SCREEN_HEIGHT - self.radius, self.rect.y)
-        )
 
     def distance_to(self, other_entity):
         """Расстояние до другой сущности"""

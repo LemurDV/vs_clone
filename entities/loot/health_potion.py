@@ -18,5 +18,5 @@ class HealthPotion(LootItem):
             heal=self.heal_amount,
         )
 
-    def draw(self, screen):
-        screen.blit(self.sprite, self.rect)
+    def draw(self, screen, camera):
+        screen.blit(self.sprite, camera.apply(self.rect))

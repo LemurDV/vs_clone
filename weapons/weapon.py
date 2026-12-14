@@ -80,8 +80,8 @@ class Weapon(ABC):
         return f"Урон {self.damage + 1}, откат {self.cooldown} мс"
 
     @abstractmethod
-    def draw(self, screen):
-        """Отрисовка оружия"""
+    def draw(self, screen, camera):
+        """Отрисовка оружия (координаты переводятся камерой)"""
         pass
 
     def can_attack(self):

@@ -78,10 +78,10 @@ class MagicBulletWeapon(Weapon):
 
             self.projectiles.append(bullet)
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Отрисовка пуль"""
         for bullet in self.projectiles:
-            bullet.draw(screen)
+            bullet.draw(screen, camera)
 
     def get_base_description(self) -> str:
         return (

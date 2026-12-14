@@ -162,12 +162,12 @@ class ScytheWeapon(Weapon):
         # Проверяем, вписывается ли угол в половину угла конуса
         return angle_deg <= (self.attack_angle / 2)
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Отрисовка области атаки (для дебага)"""
         if not self.is_attacking or not self.owner:
             return
 
-        player_center = self.owner.rect.center
+        player_center = camera.apply_point(*self.owner.rect.center)
 
         # Только область атаки, без отрисовки косы
         self.draw_attack_cone(screen, player_center, self.attack_direction)

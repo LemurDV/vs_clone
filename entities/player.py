@@ -12,8 +12,6 @@ from settings import (
     PLAYER_HEALTH,
     PLAYER_SPEED,
     RED,
-    SCREEN_HEIGHT,
-    SCREEN_WIDTH,
 )
 from systems.evolution_manager import WeaponEvolutionManager
 
@@ -68,18 +66,18 @@ class Player(Entity):
         self.update_statuses(game)
         self.check_level_up()
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Отрисовка игрока"""
-        screen.blit(self.sprite, self.rect)
+        screen.blit(self.sprite, camera.apply(self.rect))
         # pygame.draw.circle(screen, self.color, self.rect.center, self.radius)
 
         # Отрисовка оружия
         for weapon in self.weapons.values():
-            weapon.draw(screen)
+            weapon.draw(screen, camera)
         # Отрисовка здоровья
-        self.draw_health_bar(screen)
+        self.draw_health_bar(screen, camera)
 
-    def draw_health_bar(self, screen):
+    def draw_health_bar(self, screen, camera):
         """Отрисовка полоски здоровья"""
         bar_width = 50
         bar_height = 5
@@ -87,11 +85,17 @@ class Player(Entity):
         bar_y = self.rect.top - 10
 
         # Фон полоски
-        pygame.draw.rect(screen, RED, (bar_x, bar_y, bar_width, bar_height))
+        pygame.draw.rect(
+            screen,
+            RED,
+            (*camera.apply_point(bar_x, bar_y), bar_width, bar_height),
+        )
         # Здоровье
         health_width = (self.health / self.max_health) * bar_width
         pygame.draw.rect(
-            screen, GREEN, (bar_x, bar_y, health_width, bar_height)
+            screen,
+            GREEN,
+            (*camera.apply_point(bar_x, bar_y), health_width, bar_height),
         )
 
     def handle_input(self):
@@ -114,10 +118,6 @@ class Player(Entity):
             dy *= 0.7071
 
         self.move(dx, dy)
-
-        # Ограничение движения в пределах экрана
-        self.rect.x = max(0, min(SCREEN_WIDTH - self.rect.width, self.rect.x))
-        self.rect.y = max(0, min(SCREEN_HEIGHT - self.rect.height, self.rect.y))
 
     def update_weapons(self, game):
         """Обновление оружия"""

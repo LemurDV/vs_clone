@@ -75,8 +75,8 @@ class AxeProjectile:
             )
         return False
 
-    def draw(self, screen):
-        center = (int(self.x), int(self.y))
+    def draw(self, screen, camera):
+        center = camera.apply_point(self.x, self.y)
         handle_dx = math.cos(self.rotation_angle) * 12
         handle_dy = math.sin(self.rotation_angle) * 12
         # Рукоять

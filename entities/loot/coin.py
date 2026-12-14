@@ -13,5 +13,5 @@ class Coin(LootItem):
     def apply(self, player, game):
         player.add_coin(self.value)
 
-    def draw(self, screen):
-        screen.blit(self.sprite, self.rect)
+    def draw(self, screen, camera):
+        screen.blit(self.sprite, camera.apply(self.rect))

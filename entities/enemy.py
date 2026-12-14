@@ -107,12 +107,12 @@ class Enemy(Entity):
                     color=effect.color,
                 )
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Отрисовка врага"""
-        screen.blit(self.sprite, self.rect)
-        self.draw_health_bar(screen)
+        screen.blit(self.sprite, camera.apply(self.rect))
+        self.draw_health_bar(screen, camera)
 
-    def draw_health_bar(self, screen):
+    def draw_health_bar(self, screen, camera):
         """Отрисовка полоски здоровья"""
         if self.health < self.max_health:
             bar_width = self.rect.width
@@ -120,10 +120,16 @@ class Enemy(Entity):
             bar_x = self.rect.x
             bar_y = self.rect.y - 5
 
-            pygame.draw.rect(screen, RED, (bar_x, bar_y, bar_width, bar_height))
+            pygame.draw.rect(
+                screen,
+                RED,
+                (*camera.apply_point(bar_x, bar_y), bar_width, bar_height),
+            )
             health_width = (self.health / self.max_health) * bar_width
             pygame.draw.rect(
-                screen, GREEN, (bar_x, bar_y, health_width, bar_height)
+                screen,
+                GREEN,
+                (*camera.apply_point(bar_x, bar_y), health_width, bar_height),
             )
 
     def attack(self, player):
