@@ -1,0 +1,29 @@
+entities/enemy.py
+  s_1718a7fdbf2647::t_922fcfc00a6f13 4,7,43-62,70-73,77-83,145-146,150-163,204-205
+entities/enemy_affixes.py
+  s_1718a7fdbf2647::t_07cc50fc9afccf 1-92
+systems/loot_system.py
+  s_1718a7fdbf2647::t_4cba3f17aa6805 3,7,21-24,40-63
+tests/test_size_upgrade.py
+  s_1718a7fdbf2647::t_96d3de5bd25fe7 1-94
+ui/base_hud.py
+  s_1718a7fdbf2647::t_df259e398749b5 4,31,177-220
+upgrades/passives/size_upgrade.py
+  s_1718a7fdbf2647::t_bd97f1cff6d734 1-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21a900d06793dbcc5974a03c02fa6817d8fc3fc2",
+  "prompts": {},
+  "sessions": {
+    "s_1718a7fdbf2647": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8c9ef537ffet3VbVWM5Cg0vTB",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
