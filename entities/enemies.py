@@ -67,8 +67,9 @@ class BatEnemy(Enemy):
 
 
 class CasterEnemy(BatEnemy):
-    """Дальнобойная мышь: в радиусе стрельбы останавливается и стреляет
-    одиночными снарядами; при контакте бьёт как обычная мышь"""
+    """Дальнобойная мышь: постоянно сближается с игроком, а в радиусе
+    стрельбы ещё и стреляет одиночными снарядами на ходу; при контакте
+    бьёт как обычная мышь"""
 
     def __init__(self, x, y):
         super().__init__(x, y)
@@ -101,17 +102,12 @@ class CasterEnemy(BatEnemy):
             else:
                 return
 
-        # Вне дистанции стрельбы - догоняет как обычный враг
-        if self.distance_to(player) > self.shoot_range:
-            self.chase_and_attack(player)
-            return
-
-        # В дистанции - стоит, контактный урон сохраняется
-        if self.check_collision(player):
-            self.attack(player)
-
+        # В радиусе стрельбы - стреляем на ходу, продолжая сближаться
         current_time = pygame.time.get_ticks()
-        if current_time - self.last_shot_time > self.shoot_cooldown:
+        if (
+            self.distance_to(player) <= self.shoot_range
+            and current_time - self.last_shot_time > self.shoot_cooldown
+        ):
             self.last_shot_time = current_time
             game.enemy_projectiles.append(
                 EnemyProjectile(
@@ -125,6 +121,8 @@ class CasterEnemy(BatEnemy):
                     self.projectile_lifetime,
                 )
             )
+
+        self.chase_and_attack(player)
 
     def draw(self, screen, camera):
         """Отрисовка с маркером дальнобойного"""

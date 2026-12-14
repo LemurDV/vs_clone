@@ -64,8 +64,10 @@ class BaseHud:
     def draw_enemy_stats(self):
         """Отрисовка статистики врагов"""
         enemies_len = len(self.game.enemy_manager.enemies)
+        difficulty_tier = self.game.enemy_manager.difficulty_tier
         enemies_text = self.font.render(
-            f"Врагов: {enemies_len} | Убито: {self.game.enemies_killed}",
+            f"Врагов: {enemies_len} | Убито: {self.game.enemies_killed} "
+            f"| Сложность: {difficulty_tier}",
             True,
             WHITE,
         )

@@ -9,12 +9,17 @@ from entities.enemy_affixes import pick_affixes
 from entities.enemy_rarity import (
     ELITE_RARITIES,
     ELITE_RARITY_LIST,
-    ELITE_RARITY_WEIGHTS,
 )
 from settings import (
     DESPAWN_DISTANCE,
+    DIFFICULTY_TIER_DAMAGE_BONUS,
+    DIFFICULTY_TIER_HEALTH_BONUS,
+    DIFFICULTY_TIER_INTERVAL,
     ELITE_DESPAWN_DISTANCE,
+    ELITE_EPIC_WEIGHT_RISE,
+    ELITE_LEGENDARY_WEIGHT_RISE,
     ELITE_MAX_ON_MAP,
+    ELITE_RARE_WEIGHT_DROP,
     ELITE_SPAWN_INTERVAL,
     MAX_ENEMIES_ON_SCREEN,
     RANGED_ENEMY_EVERY,
@@ -33,6 +38,7 @@ class EnemyManager:
         self.current_difficulty = 1.0
         self.difficulty_check_time = 0
         self.elapsed_minutes = 0
+        self.difficulty_tier = 1
         self.last_elite_spawn_time = pygame.time.get_ticks()
         self.spawn_counter = 0
 
@@ -95,6 +101,15 @@ class EnemyManager:
             logger.info(f"Множитель здоровья: x{self.health_multiplier:.1f}")
             logger.info(f"Текущая сложность: {self.current_difficulty:.1f}")
 
+        new_tier = (
+            current_time - self.start_time
+        ) // DIFFICULTY_TIER_INTERVAL + 1
+        if new_tier > self.difficulty_tier:
+            self.difficulty_tier = new_tier
+            self.health_multiplier += DIFFICULTY_TIER_HEALTH_BONUS
+            self.damage_multiplier += DIFFICULTY_TIER_DAMAGE_BONUS
+            logger.info(f"Уровень сложности: {self.difficulty_tier}!")
+
     def try_spawn_elite(self, player, current_time):
         """Раз в ELITE_SPAWN_INTERVAL спавнить элиту около игрока"""
         if current_time - self.last_elite_spawn_time < ELITE_SPAWN_INTERVAL:
@@ -115,7 +130,7 @@ class EnemyManager:
         # Сначала общая сложность забега, затем множители редкости
         self.apply_difficulty_modifiers(base_enemy)
         rarity = random.choices(
-            ELITE_RARITY_LIST, weights=ELITE_RARITY_WEIGHTS
+            ELITE_RARITY_LIST, weights=self.elite_rarity_weights()
         )[0]
         base_enemy.apply_elite(rarity)
         profile = ELITE_RARITIES[rarity]
@@ -139,6 +154,19 @@ class EnemyManager:
         y = player.rect.centery + math.sin(angle) * distance
 
         return int(x), int(y)
+
+    def elite_rarity_weights(self) -> list[int]:
+        """Веса редкостей элиток: чем выше тир, тем реже редкие.
+
+        Базовые веса (70/25/5) сдвигаются к эпик/легендарным с каждым
+        тиром сложности.
+        """
+        tier_shift = self.difficulty_tier - 1
+        return [
+            max(10, 70 - ELITE_RARE_WEIGHT_DROP * tier_shift),
+            25 + ELITE_EPIC_WEIGHT_RISE * tier_shift,
+            5 + ELITE_LEGENDARY_WEIGHT_RISE * tier_shift,
+        ]
 
     def spawn_enemy(self, current_level: int, player):
         """Создание нового врага с учетом сложности"""

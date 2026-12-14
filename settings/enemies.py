@@ -23,5 +23,15 @@ ENEMY_PROJECTILE_SPEED = 4  # px за кадр
 ENEMY_PROJECTILE_MAX_DISTANCE = 600
 ENEMY_PROJECTILE_LIFETIME = 3000  # ms
 
+# Тиры сложности: каждые DIFFICULTY_TIER_INTERVAL мс мир становится злее -
+# мобы жирнее, элитки редче, золото с элит обильнее
+DIFFICULTY_TIER_INTERVAL = 120_000  # ms между тирами
+DIFFICULTY_TIER_HEALTH_BONUS = 0.4  # разовый бамп множителя HP мобов за тир
+DIFFICULTY_TIER_DAMAGE_BONUS = 0.2  # разовый бамп множителя урона за тир
+ELITE_RARE_WEIGHT_DROP = 10  # вес редких элиток падает за тир
+ELITE_EPIC_WEIGHT_RISE = 6  # вес эпических растёт за тир
+ELITE_LEGENDARY_WEIGHT_RISE = 4  # вес легендарных растёт за тир
+ELITE_COIN_BONUS_PER_TIER = 0.25  # +25% золота с элит за тир
+
 # Половина максимального размера врага - запас для broad-phase запросов сетки
 ENEMY_HALF_SIZE_MARGIN = 24

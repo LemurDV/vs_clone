@@ -4,7 +4,7 @@ from entities.enemy_rarity import ELITE_RARITIES
 from entities.loot.coin import Coin
 from entities.loot.experience_orb import ExperienceOrb
 from entities.loot.health_potion import HealthPotion
-from settings import ELITE_DROP_TABLE
+from settings import ELITE_COIN_BONUS_PER_TIER, ELITE_DROP_TABLE
 
 
 class LootSystem:
@@ -38,7 +38,7 @@ class LootSystem:
                 )
 
     def drop_from_elite(self, enemy, game):
-        """Дроп с элиты по таблице редкости"""
+        """Дроп с элиты по таблице редкости; золото растёт с тиром"""
         table = ELITE_DROP_TABLE[ELITE_RARITIES[enemy.rarity].drop_key]
         x, y = enemy.rect.centerx, enemy.rect.centery
 
@@ -46,7 +46,11 @@ class LootSystem:
 
         coin_range = table.get("coins")
         if coin_range:
-            for _ in range(random.randint(*coin_range)):
+            tier = game.enemy_manager.difficulty_tier
+            coin_factor = 1 + ELITE_COIN_BONUS_PER_TIER * (tier - 1)
+            low = max(1, int(coin_range[0] * coin_factor))
+            high = max(low, int(coin_range[1] * coin_factor))
+            for _ in range(random.randint(low, high)):
                 value = int(random.randint(1, 3) * game.player.coin_multiplier)
                 game.add_loot_item(
                     Coin(

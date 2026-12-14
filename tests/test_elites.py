@@ -5,8 +5,14 @@ from entities.enemy_affixes import FireAffix, SummonerAffix, SwiftAffix
 from entities.enemy_rarity import ELITE_RARITIES, Rarity
 from game import Game
 from settings import (
+    DIFFICULTY_TIER_DAMAGE_BONUS,
+    DIFFICULTY_TIER_HEALTH_BONUS,
+    DIFFICULTY_TIER_INTERVAL,
     ELITE_DESPAWN_DISTANCE,
+    ELITE_EPIC_WEIGHT_RISE,
+    ELITE_LEGENDARY_WEIGHT_RISE,
     ELITE_MAX_ON_MAP,
+    ELITE_RARE_WEIGHT_DROP,
     ELITE_SPAWN_INTERVAL,
 )
 
@@ -97,6 +103,48 @@ def test_elite_hud_bar_draws_name_and_health():
     # Без агрессивной элиты полоска не рисуется (просто не падает)
     elite.aggressive = False
     game.hud.draw_ui()
+
+
+def test_difficulty_tier_scales_mobs_weights_and_gold():
+    game = Game()
+    manager = game.enemy_manager
+
+    # Базовые веса при тире 1
+    assert manager.elite_rarity_weights() == [70, 25, 5]
+
+    # Прошло 4 тира (8 минут) - тир подскочил, мобы жирнее
+    health_before = manager.health_multiplier
+    damage_before = manager.damage_multiplier
+    manager.start_time = pygame.time.get_ticks() - 4 * DIFFICULTY_TIER_INTERVAL
+    manager.update_difficulty(game.player)
+    assert manager.difficulty_tier == 5
+    # За событие: минутный рост + разовый тировый бамп
+    assert manager.health_multiplier == (
+        health_before
+        + manager.health_increase_per_minute
+        + DIFFICULTY_TIER_HEALTH_BONUS
+    )
+    assert manager.damage_multiplier == (
+        damage_before
+        + manager.damage_increase_per_minute
+        + DIFFICULTY_TIER_DAMAGE_BONUS
+    )
+
+    # Веса сместились к эпик/легендаркам
+    rare, epic, legendary = manager.elite_rarity_weights()
+    assert rare == max(10, 70 - 4 * ELITE_RARE_WEIGHT_DROP)
+    assert epic == 25 + 4 * ELITE_EPIC_WEIGHT_RISE
+    assert legendary == 5 + 4 * ELITE_LEGENDARY_WEIGHT_RISE
+
+    # Золото с элитки растёт с тиром: редкий 3-5 * (1 + 0.25*4) = 7-11
+    manager.enemies.clear()
+    slime = SlimeEnemy(400, 300)
+    slime.apply_elite(Rarity.RARE)
+    game.enemy_died(slime)
+    coins = [
+        item for item in game.loot_items if item.__class__.__name__ == "Coin"
+    ]
+    assert 7 <= len(coins) <= 11
 
 
 def test_elite_stands_until_aggro_then_chases():

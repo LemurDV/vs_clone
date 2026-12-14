@@ -56,7 +56,7 @@ def test_projectile_expires_at_max_distance():
     assert game.player.health == game.player.max_health  # игрок целый
 
 
-def test_caster_chases_then_stands_and_shoots():
+def test_caster_always_approaches_and_shoots_in_range():
     game = Game()
     game.enemy_manager.enemies.clear()
     caster = CasterEnemy(0, 0)
@@ -67,15 +67,19 @@ def test_caster_chases_then_stands_and_shoots():
     caster.update(game)
     assert caster.x < game.player.rect.centerx + 400  # двигался к игроку
 
-    # Подводим игрока в радиус стрельбы - кастер стоит и стреляет
+    # Игрок в радиусе стрельбы - кастер продолжает сближаться и стреляет
     game.player.move(
         caster.rect.centerx - 100 - game.player.rect.centerx,
         caster.rect.centery - game.player.rect.centery,
     )
     before = caster.x
     caster.update(game)
-    assert caster.x == before  # стоит на месте
+    assert caster.x < before  # не стоит на месте
     assert len(game.enemy_projectiles) == 1  # выстрелил
+
+    # Кулдаун: второй выстрел не сразу
+    caster.update(game)
+    assert len(game.enemy_projectiles) == 1
 
 
 def test_caster_keeps_contact_damage():
