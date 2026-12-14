@@ -4,7 +4,7 @@ import random
 from loguru import logger
 import pygame
 
-from entities.enemies import BatEnemy, SlimeEnemy
+from entities.enemies import BatEnemy, BigSlimeEnemy, CasterEnemy, SlimeEnemy
 from entities.enemy_affixes import pick_affixes
 from entities.enemy_rarity import (
     ELITE_RARITIES,
@@ -17,6 +17,7 @@ from settings import (
     ELITE_MAX_ON_MAP,
     ELITE_SPAWN_INTERVAL,
     MAX_ENEMIES_ON_SCREEN,
+    RANGED_ENEMY_EVERY,
     SPAWN_MAX_DISTANCE,
     SPAWN_MIN_DISTANCE,
 )
@@ -33,6 +34,7 @@ class EnemyManager:
         self.difficulty_check_time = 0
         self.elapsed_minutes = 0
         self.last_elite_spawn_time = pygame.time.get_ticks()
+        self.spawn_counter = 0
 
         # Настройки прогрессии сложности
         self.difficulty_increase_interval = 60000  # Каждую минуту (60000 мс)
@@ -147,17 +149,24 @@ class EnemyManager:
             return
 
         x, y = self.randomize_x_y(player)
-
-        # Выбор типа врага
-        enemy_type = random.random()
-        if enemy_type < 0.5:
-            base_enemy = SlimeEnemy(x, y)
-        else:
-            base_enemy = BatEnemy(x, y)
+        base_enemy = self.pick_enemy_type(x, y)
 
         # Применяем множители сложности
         self.apply_difficulty_modifiers(base_enemy)
         self.enemies.append(base_enemy)
+
+    def pick_enemy_type(self, x, y):
+        """Каждый N-й спавн - дальнобойный, остальные - взвешенный пул"""
+        self.spawn_counter += 1
+        if self.spawn_counter % RANGED_ENEMY_EVERY == 0:
+            return CasterEnemy(x, y)
+
+        roll = random.random()
+        if roll < 0.5:
+            return SlimeEnemy(x, y)
+        elif roll < 0.85:
+            return BatEnemy(x, y)
+        return BigSlimeEnemy(x, y)
 
     def apply_difficulty_modifiers(self, enemy):
         """Применяем модификаторы сложности к врагу"""

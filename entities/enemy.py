@@ -81,19 +81,23 @@ class Enemy(Entity):
                 else:
                     return
 
-            dx = player.rect.centerx - (self.x + self.rect.width / 2)
-            dy = player.rect.centery - (self.y + self.rect.height / 2)
+            self.chase_and_attack(player)
 
-            # Нормализация направления
-            distance = max(0.1, (dx**2 + dy**2) ** 0.5)
-            dx = (dx / distance) * self.speed
-            dy = (dy / distance) * self.speed
+    def chase_and_attack(self, player):
+        """Преследование игрока и контактная атака"""
+        dx = player.rect.centerx - (self.x + self.rect.width / 2)
+        dy = player.rect.centery - (self.y + self.rect.height / 2)
 
-            self.move(dx, dy)
+        # Нормализация направления
+        distance = max(0.1, (dx**2 + dy**2) ** 0.5)
+        dx = (dx / distance) * self.speed
+        dy = (dy / distance) * self.speed
 
-            # Проверка атаки
-            if self.check_collision(player):
-                self.attack(player)
+        self.move(dx, dy)
+
+        # Проверка атаки
+        if self.check_collision(player):
+            self.attack(player)
 
     def apply_effect(self, effect: StatusEffect) -> None:
         effect.start_time = pygame.time.get_ticks()

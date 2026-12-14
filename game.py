@@ -50,6 +50,7 @@ class Game:
             evolution_manager=WeaponEvolutionManager(),
         )
         self.experience_orbs = []
+        self.enemy_projectiles = []
 
         # Лут и предметы
         self.loot_items = []  # TODO: добавить лут систему или манагера?
@@ -207,6 +208,12 @@ class Game:
             if not loot.active:
                 self.loot_items.remove(loot)
 
+        # Обновление снарядов врагов
+        for projectile in self.enemy_projectiles[:]:
+            projectile.update(self)
+            if not projectile.active:
+                self.enemy_projectiles.remove(projectile)
+
         # Обновление системы частиц
         self.particle_system.update()
 
@@ -236,6 +243,10 @@ class Game:
         # Отрисовка врагов
         for enemy in self.enemy_manager.enemies:
             enemy.draw(self.screen, self.camera)
+
+        # Отрисовка снарядов врагов
+        for projectile in self.enemy_projectiles:
+            projectile.draw(self.screen, self.camera)
 
         # Отрисовка игрока
         if self.player.active:

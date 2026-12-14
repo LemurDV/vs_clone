@@ -1,6 +1,6 @@
 import pygame
 
-from entities.enemies import BossSlimeEnemy, SlimeEnemy
+from entities.enemies import SlimeEnemy
 from entities.enemy_affixes import FireAffix, SummonerAffix, SwiftAffix
 from entities.enemy_rarity import ELITE_RARITIES, Rarity
 from game import Game
@@ -11,7 +11,7 @@ from settings import (
 )
 
 
-def test_boss_no_longer_spawns_on_difficulty_tick():
+def test_difficulty_tick_does_not_spawn_extra_enemies():
     game = Game()
     manager = game.enemy_manager
     manager.start_time = pygame.time.get_ticks() - 120_000  # 2 минуты назад
@@ -21,9 +21,8 @@ def test_boss_no_longer_spawns_on_difficulty_tick():
     )
 
     assert manager.elapsed_minutes == 2
-    assert not any(
-        isinstance(enemy, BossSlimeEnemy) for enemy in manager.enemies
-    )
+    # Один спавн - один враг: ежеминутного босса больше нет
+    assert len(manager.enemies) == 1
 
 
 def test_try_spawn_elite_respects_interval():

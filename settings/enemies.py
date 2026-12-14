@@ -15,5 +15,13 @@ ELITE_AGGRO_RADIUS = 200  # радиус агрессии элиты
 ELITE_DESPAWN_DISTANCE = 2000  # элиты живут дольше обычных
 ELITE_MAX_ON_MAP = 5
 
+# Дальнобойные враги (стреляют только летучие мыши)
+RANGED_ENEMY_EVERY = 10  # каждый N-й спавн - дальнобойный
+RANGED_SHOOT_RANGE = 250  # дистанция стрельбы
+RANGED_SHOOT_COOLDOWN = 1500  # ms между выстрелами
+ENEMY_PROJECTILE_SPEED = 4  # px за кадр
+ENEMY_PROJECTILE_MAX_DISTANCE = 600
+ENEMY_PROJECTILE_LIFETIME = 3000  # ms
+
 # Половина максимального размера врага - запас для broad-phase запросов сетки
 ENEMY_HALF_SIZE_MARGIN = 24
