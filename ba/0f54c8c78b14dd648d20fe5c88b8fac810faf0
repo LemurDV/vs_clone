@@ -1,0 +1,39 @@
+entities/enemies.py
+  s_55d25064c7379f::t_2cde6654ce0bee 1-13,16,35-37,45-47,50,67-139
+entities/enemy.py
+  s_55d25064c7379f::t_6c7acc52eb6978 84,86-89,91-94,96-100
+game.py
+  s_55d25064c7379f::t_cbe80362083476 53,211-216,247-250
+settings/enemies.py
+  s_55d25064c7379f::t_08e95a79892002 18-25
+systems/enemy_manager.py
+  s_55d25064c7379f::t_0fb665d49a1092 7,20,37,152,158-170
+tests/test_elites.py
+  s_55d25064c7379f::t_64324cc4a5d166 3,14,24-25
+tests/test_ranged.py
+  s_1718a7fdbf2647::t_8ab37bd3d59c10 1-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ba0f54c8c78b14dd648d20fe5c88b8fac810faf0",
+  "prompts": {},
+  "sessions": {
+    "s_1718a7fdbf2647": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8c9ef537ffet3VbVWM5Cg0vTB",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_55d25064c7379f": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8c14a322ffehB6Y6RWZSviqaL",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
