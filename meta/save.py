@@ -112,6 +112,8 @@ class MetaSave:
 
     def can_upgrade_equipment(self, character_id: str, slot_id: str) -> bool:
         """Хватает ли золота и кусков на следующий уровень слота"""
+        if slot_id not in EQUIPMENT_SLOT_IDS:
+            return False
         level = self.equipment_level(character_id, slot_id)
         if level >= MAX_EQUIPMENT_LEVEL:
             return False

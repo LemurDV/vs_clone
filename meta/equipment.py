@@ -7,15 +7,25 @@ class EquipmentSlot:
 
     id: str
     name: str
+    short_name: str
 
 
 EQUIPMENT_SLOTS = [
-    EquipmentSlot(id="body", name="Нагрудник"),
-    EquipmentSlot(id="gloves", name="Перчатки"),
-    EquipmentSlot(id="weapon", name="Оружие"),
+    EquipmentSlot(id="body", name="Нагрудник", short_name="Тело"),
+    EquipmentSlot(id="gloves", name="Перчатки", short_name="Перчатки"),
+    EquipmentSlot(id="weapon", name="Оружие", short_name="Оружие"),
 ]
 
 EQUIPMENT_SLOT_IDS = {slot.id for slot in EQUIPMENT_SLOTS}
+
+# Слоты с манекена D3, прокачка которых ещё не реализована
+NOT_IMPLEMENTED_SLOTS = [
+    EquipmentSlot(id="helmet", name="Шлем", short_name="Шлем"),
+    EquipmentSlot(id="shoulders", name="Плечи", short_name="Плечи"),
+    EquipmentSlot(id="bracers", name="Наручи", short_name="Наручи"),
+    EquipmentSlot(id="legs", name="Поножи", short_name="Поножи"),
+    EquipmentSlot(id="boots", name="Обувь", short_name="Обувь"),
+]
 
 
 @dataclass(frozen=True)

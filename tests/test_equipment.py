@@ -153,21 +153,49 @@ def test_equipment_menu_builds_draws_and_upgrades(tmp_path):
     menu = EquipmentMenu(meta)
     menu.draw(pygame.display.get_surface())
 
-    # 3 героя + 3 кнопки "Улучшить" + "Назад"
-    assert len(menu.buttons) == 7
+    # 3 героя + 8 слотов манекена + "Назад"
+    assert len(menu.buttons) == 12
 
-    # Прокат нагрудника первого героя
-    menu._upgrade("body")
+    # Нереализованные слоты серые с подписью "в разработке"
+    helmet = menu.buttons[3]
+    assert helmet.disabled
+    assert menu._slot_lines("helmet") == ["Шлем", "в разработке"]
+
+    # Прокат нагрудника первого героя (слот "тело" - buttons[6])
+    menu._click_slot("body")
     assert meta.equipment_level("barbarian", "body") == 1
     assert meta.gold == 950
     assert meta.materials["scraps_rare"] == 9
 
-    # После траты материалов кнопка блокируется
+    # Цена и прирост стата - внутри кубика слота
+    assert menu._slot_lines("body") == [
+        "Тело",
+        "ур.1 +2/ур.",
+        "2 синих+100з",
+    ]
+
+    # После траты золота слот блокируется для прокачки
     meta.gold = 0
     menu._build_buttons()
-    assert menu.buttons[3].disabled  # первая кнопка "Улучшить"
+    assert menu.buttons[6].disabled
 
     menu.draw(pygame.display.get_surface())
+
+
+def test_equipment_menu_click_slot_upgrades_and_selects(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    meta.bank_gold(1000)
+    meta.bank_materials({"scraps_rare": 10})
+    menu = EquipmentMenu(meta)
+
+    menu._click_slot("weapon")
+    assert menu.selected_slot == "weapon"
+    assert meta.equipment_level("barbarian", "weapon") == 1
+    assert meta.gold == 950
+
+    # Клик по заблокированному слоту ничего не меняет
+    menu._click_slot("helmet")
+    assert meta.equipment_level("barbarian", "helmet") == 0
 
 
 def test_equipment_menu_switches_character(tmp_path):

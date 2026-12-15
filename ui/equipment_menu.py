@@ -4,35 +4,61 @@ from entities.equipment_art import get_equipment_icon
 from meta.characters import CHARACTERS
 from meta.equipment import (
     ARMOR_MATERIALS,
+    EQUIPMENT_SLOT_IDS,
     EQUIPMENT_SLOTS,
     EQUIPMENT_STATS,
     MAX_EQUIPMENT_LEVEL,
+    NOT_IMPLEMENTED_SLOTS,
     tier_for_level,
     upgrade_cost,
 )
 from settings import SCREEN_WIDTH
+from ui.button import Button
 from ui.button_menu import ButtonMenu
 
 
-CARD_WIDTH = 560
-CARD_HEIGHT = 76
-CARD_GAP = 14
-CARDS_Y = 200
+# Раскладка слотов-манекена в стиле Diablo 3: три ровные колонны,
+# у каждого слота свой размер как на манекене: шлем почти квадрат,
+# тело длинное, поножи/обувь средние, оружие вытянутое, перчатки
+# на одном уровне с наручами
+SLOT_LAYOUT = [
+    ("shoulders", 205, 186, 96, 64),
+    ("helmet", 352, 186, 96, 72),
+    ("bracers", 499, 268, 96, 64),
+    ("body", 352, 266, 96, 100),
+    ("gloves", 205, 268, 96, 64),
+    ("weapon", 205, 374, 96, 110),
+    ("legs", 352, 374, 96, 84),
+    ("boots", 352, 466, 96, 84),
+]
+
+ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS + NOT_IMPLEMENTED_SLOTS}
 
 
 class EquipmentMenu(ButtonMenu):
-    """Экипировка героя: проточка слотов кусками с элиток и золотом"""
+    """Экипировка героя: манекен в стиле D3, проточка кусками и золотом.
+
+    Вся информация слота - внутри его кубика: имя, уровень,
+    цена следующей проточки и прирост стата. Иконка предмета
+    в цвете тира - фоном кубика.
+    """
 
     def __init__(self, meta_save):
         super().__init__("ЭКИПИРОВКА")
         self.meta_save = meta_save
         self.selected_character = CHARACTERS[0]
-        self.card_rects: list[pygame.Rect] = []
+        # Выбор появляется после клика: по умолчанию ничего не подсвечено
+        self.selected_slot = None
+        # Шрифты кубиков: имя покрупнее, служебные строки мелкие
+        self.slot_font = pygame.font.Font(None, 22)
+        self.tiny_font = pygame.font.Font(None, 14)
+        self._slot_buttons: dict[str, Button] = {}
         self._build_buttons()
 
     def _build_buttons(self):
         self.gold_label = self._materials_label()
         self.buttons = []
+        self._slot_buttons = {}
 
         # Ряд выбора героя
         cell_width, cell_gap = 200, 40
@@ -50,21 +76,38 @@ class EquipmentMenu(ButtonMenu):
                 )
             )
 
-        # Карточки слотов с кнопкой "Улучшить"
-        self.card_rects = []
-        y = CARDS_Y
-        for slot in EQUIPMENT_SLOTS:
-            card = pygame.Rect(
-                SCREEN_WIDTH // 2 - CARD_WIDTH // 2, y, CARD_WIDTH, CARD_HEIGHT
+        # Кубики слотов манекена: реализованные прокачиваются кликом,
+        # остальные серые и заблокированы; текст рисуется поверх кнопки
+        for slot_id, x, y, width, height in SLOT_LAYOUT:
+            slot = ALL_SLOTS[slot_id]
+            if slot_id in EQUIPMENT_SLOT_IDS:
+                affordable = self.meta_save.can_upgrade_equipment(
+                    self.selected_character.id, slot_id
+                )
+                level = self.meta_save.equipment_level(
+                    self.selected_character.id, slot_id
+                )
+                disabled = level >= MAX_EQUIPMENT_LEVEL or not affordable
+                on_click = lambda picked=slot_id: self._click_slot(picked)
+            else:
+                disabled = True
+                on_click = lambda: None
+
+            button = self.make_button(
+                x,
+                y,
+                width,
+                height,
+                "",
+                on_click,
+                disabled=disabled,
+                selected=self.selected_slot == slot_id,
             )
-            self.card_rects.append(card)
-            self.buttons.append(self._make_upgrade_button(slot, card))
-            y += CARD_HEIGHT + CARD_GAP
+            self.buttons.append(button)
+            self._slot_buttons[slot_id] = button
 
         self.buttons.append(
-            self.make_button(
-                SCREEN_WIDTH // 2 - 70, y + 10, 140, 36, "Назад", self.go_back
-            )
+            self.make_button(640, 540, 140, 36, "Назад", self.go_back)
         )
 
     def _materials_label(self) -> str:
@@ -77,28 +120,15 @@ class EquipmentMenu(ButtonMenu):
             f"Фиолетовые: {counts[1]} | Оранжевые: {counts[2]}"
         )
 
-    def _make_upgrade_button(self, slot, card: pygame.Rect):
-        character_id = self.selected_character.id
-        level = self.meta_save.equipment_level(character_id, slot.id)
-        affordable = self.meta_save.can_upgrade_equipment(character_id, slot.id)
-        return self.make_button(
-            card.right - 128,
-            card.centery - 18,
-            116,
-            36,
-            "Улучшить",
-            lambda slot_id=slot.id: self._upgrade(slot_id),
-            disabled=not affordable,
-        )
-
     def _select_character(self, character):
         self.selected_character = character
         self._build_buttons()
 
-    def _upgrade(self, slot_id: str):
+    def _click_slot(self, slot_id: str):
+        self.selected_slot = slot_id
         if self.meta_save.upgrade_equipment(self.selected_character.id, slot_id):
             self.meta_save.save()
-            self._build_buttons()
+        self._build_buttons()
 
     def _format_bonus(self, slot_id: str, level: int) -> str:
         per_level = EQUIPMENT_STATS[slot_id]["per_level"]
@@ -107,47 +137,74 @@ class EquipmentMenu(ButtonMenu):
             return f"+{total * 100:.0f}%"
         return f"+{total:g}"
 
-    def _cost_text(self, slot_id: str, level: int) -> str:
+    def _slot_lines(self, slot_id: str) -> list[str]:
+        """Строки текста внутри кубика слота (компактно, для узкого кубика)"""
+        slot = ALL_SLOTS[slot_id]
+        if slot_id not in EQUIPMENT_SLOT_IDS:
+            return [slot.short_name, "в разработке"]
+
+        level = self.meta_save.equipment_level(
+            self.selected_character.id, slot_id
+        )
+        if level >= MAX_EQUIPMENT_LEVEL:
+            return [slot.short_name, f"ур.{level} МАКС"]
+
         material_id, count, gold = upgrade_cost(level)
         material = ARMOR_MATERIALS[material_id]
-        return (
-            f"Цена: {count} {material.short_name} + {gold} золота"
-        )
+        gain = f"{self._format_bonus(slot_id, 1)}/ур."
+        return [
+            slot.short_name,
+            f"ур.{level} {gain}",
+            f"{count} {material.short_name}+{gold}з",
+        ]
 
     def draw(self, screen):
         self._draw_background(screen)
-        self._draw_cards(screen)
         for button in self.buttons:
             button.draw(screen, self.font, self.small_font)
+        self._draw_slot_contents(screen)
 
-    def _draw_cards(self, screen):
-        character_id = self.selected_character.id
-        for slot, card in zip(EQUIPMENT_SLOTS, self.card_rects):
-            level = self.meta_save.equipment_level(character_id, slot.id)
-            tier = tier_for_level(level)
+    def _draw_slot_contents(self, screen):
+        for slot_id, x, y, width, height in SLOT_LAYOUT:
+            rect = pygame.Rect(x, y, width, height)
+            button = self._slot_buttons[slot_id]
+            dimmed = button.disabled
+            lines = self._slot_lines(slot_id)
 
-            pygame.draw.rect(screen, (25, 25, 25), card)
-            pygame.draw.rect(screen, tier.color, card, 2)
+            # Иконка предмета в цвете тира - фон кубика
+            if slot_id in EQUIPMENT_SLOT_IDS:
+                level = self.meta_save.equipment_level(
+                    self.selected_character.id, slot_id
+                )
+                icon = get_equipment_icon(slot_id, tier_for_level(level).color)
+                watermark = pygame.transform.scale(icon, (44, 44))
+                watermark.set_alpha(90)
+                screen.blit(
+                    watermark,
+                    (rect.centerx - 22, rect.centery - 22),
+                )
 
-            icon = get_equipment_icon(slot.id, tier.color)
-            screen.blit(icon, (card.x + 14, card.centery - 20))
-
-            title = self.font.render(
-                f"{slot.name} - {tier.name.lower()}, ур. {level}/{MAX_EQUIPMENT_LEVEL}",
-                True,
-                (255, 255, 255),
+            # Имя слота сверху
+            name_color = (120, 120, 120) if dimmed else (255, 255, 255)
+            name = self.slot_font.render(lines[0], True, name_color)
+            screen.blit(
+                name, (rect.centerx - name.get_width() // 2, rect.y + 3)
             )
-            screen.blit(title, (card.x + 66, card.y + 12))
 
-            stat = EQUIPMENT_STATS[slot.id]
-            if level >= MAX_EQUIPMENT_LEVEL:
-                detail = (
-                    f"{stat['name']} {self._format_bonus(slot.id, level)} - МАКС"
+            # Служебные строки у нижнего края: кладём от последней строки
+            # вверх по фактической высоте текста, чтобы ничего не вылезало
+            line_color = (100, 100, 100) if dimmed else (170, 170, 170)
+            rendered = [
+                self.tiny_font.render(line, True, line_color)
+                for line in lines[1:]
+            ]
+            total_height = sum(
+                surface.get_height() for surface in rendered
+            ) + 2 * (len(rendered) - 1)
+            line_y = rect.bottom - 3 - total_height
+            for surface in rendered:
+                screen.blit(
+                    surface,
+                    (rect.centerx - surface.get_width() // 2, line_y),
                 )
-            else:
-                detail = (
-                    f"{stat['name']} {self._format_bonus(slot.id, level)}"
-                    f" | {self._cost_text(slot.id, level)}"
-                )
-            hint = self.small_font.render(detail, True, (150, 150, 150))
-            screen.blit(hint, (card.x + 66, card.y + 42))
+                line_y += surface.get_height() + 2
