@@ -44,8 +44,9 @@ def test_material_pickup_goes_to_player(tmp_path):
     # Над головой игрока всплывает название материала цветом редкости
     texts = game.particle_system.damage_texts
     assert len(texts) == 1
-    assert texts[0].text == "Эпические тряпки"
-    assert texts[0].base_color == (170, 0, 255)
+    assert texts[0].text == "Фиолетовые тряпки"
+    # Цвет осветлён для яркости: (170, 0, 255) + 35% к белому
+    assert texts[0].base_color == (199, 89, 255)
 
 
 def test_run_materials_are_banked(tmp_path):

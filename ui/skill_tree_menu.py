@@ -7,7 +7,7 @@ class SkillTreeMenu(ButtonMenu):
     """Дерево прокачки: покупка улучшений за накопленное золото"""
 
     def __init__(self, meta_save):
-        super().__init__("ДЕРЕВО ПРОКАЧКИ")
+        super().__init__("ДЕРЕВО УЛУЧШЕНИЙ")
         self.meta_save = meta_save
         self._build_buttons()
 

@@ -1,7 +1,12 @@
 import json
 
 from meta.characters import Character
-from meta.equipment import ARMOR_MATERIALS
+from meta.equipment import (
+    ARMOR_MATERIALS,
+    EQUIPMENT_SLOT_IDS,
+    MAX_EQUIPMENT_LEVEL,
+    upgrade_cost,
+)
 from meta.tree import META_UPGRADES
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
 
@@ -59,7 +64,9 @@ class MetaSave:
     def _load_equipment(self, equipment):
         self.equipment = {
             character_id: {
-                slot_id: int(level) for slot_id, level in slots.items()
+                slot_id: int(level)
+                for slot_id, level in slots.items()
+                if slot_id in EQUIPMENT_SLOT_IDS
             }
             for character_id, slots in equipment.items()
         }
@@ -98,6 +105,31 @@ class MetaSave:
             return False
         self.gold -= weapon.cost
         self.owned_weapons.add(weapon.id)
+        return True
+
+    def equipment_level(self, character_id: str, slot_id: str) -> int:
+        return self.equipment.get(character_id, {}).get(slot_id, 0)
+
+    def can_upgrade_equipment(self, character_id: str, slot_id: str) -> bool:
+        """Хватает ли золота и кусков на следующий уровень слота"""
+        level = self.equipment_level(character_id, slot_id)
+        if level >= MAX_EQUIPMENT_LEVEL:
+            return False
+        material_id, count, gold = upgrade_cost(level)
+        return (
+            self.gold >= gold
+            and self.materials.get(material_id, 0) >= count
+        )
+
+    def upgrade_equipment(self, character_id: str, slot_id: str) -> bool:
+        """Проточить слот экипировки героя на следующий уровень"""
+        if not self.can_upgrade_equipment(character_id, slot_id):
+            return False
+        level = self.equipment_level(character_id, slot_id)
+        material_id, count, gold = upgrade_cost(level)
+        self.gold -= gold
+        self.materials[material_id] -= count
+        self.equipment.setdefault(character_id, {})[slot_id] = level + 1
         return True
 
     def meta_level(self, upgrade_id: str) -> int:

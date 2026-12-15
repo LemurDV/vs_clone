@@ -109,7 +109,7 @@ def test_run_uses_selected_weapon_and_meta(tmp_path):
     )
 
     assert "scythe" in game.player.weapons
-    assert game.player.base_damage > 5
+    assert game.player.base_damage > 3
     assert game.player.max_health == 110
 
 

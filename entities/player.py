@@ -8,6 +8,7 @@ from settings import (
     BLUE,
     EXPERIENCE_MULTIPLIER,
     GREEN,
+    LEVEL_UP_HEAL_PERCENT,
     MAGNET_RADIUS,
     PLAYER_HEALTH,
     PLAYER_SPEED,
@@ -42,7 +43,7 @@ class Player(Entity):
         self.experience_needed = BASE_EXPERIENCE
         self.experience_multiplier = EXPERIENCE_MULTIPLIER
         self.level = 1
-        self.base_damage = 5
+        self.base_damage = 2.5
         self.critical_chance = 0.05
         self.critical_damage = 1.5
         self.magnet_radius = MAGNET_RADIUS
@@ -205,8 +206,11 @@ class Player(Entity):
         self.experience_needed = int(
             self.experience_needed * self.experience_multiplier
         )
-        self.max_health += 10
-        self.health = self.max_health
+        # С уровнем HP не растёт, лечение - часть от максимального запаса
+        self.health = min(
+            self.max_health,
+            self.health + int(self.max_health * LEVEL_UP_HEAL_PERCENT),
+        )
         self.waiting_for_upgrade = True
         self.pending_level_up = True
         logger.info(f"Уровень повышен! Текущий уровень: {self.level}")

@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from meta.equipment import EQUIPMENT_SLOT_IDS, EQUIPMENT_STATS
+
 
 @dataclass(frozen=True)
 class MetaUpgrade:
@@ -112,3 +114,26 @@ def apply_meta_upgrades(meta_save, game):
             player.exp_boost += upgrade.per_level * level
         elif upgrade.id == "coin_luck":
             game.loot_manager.drop_chances["coin"] += upgrade.per_level * level
+
+    apply_equipment_stats(meta_save, game)
+
+
+def apply_equipment_stats(meta_save, game):
+    """Применить прокачанную экипировку героя к забегу при старте"""
+    player = game.player
+    character_id = game.character.id
+    for slot_id in EQUIPMENT_SLOT_IDS:
+        level = meta_save.equipment_level(character_id, slot_id)
+        if level <= 0:
+            continue
+
+        stat = EQUIPMENT_STATS[slot_id]
+        bonus = stat["per_level"] * level
+        if slot_id == "body":
+            bonus = int(bonus)
+            player.max_health += bonus
+            player.health += bonus
+        elif slot_id == "gloves":
+            player.critical_chance += bonus
+        elif slot_id == "weapon":
+            player.base_damage += int(bonus)

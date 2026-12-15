@@ -6,6 +6,7 @@ from meta.equipment import ARMOR_MATERIALS
 from meta.save import MetaSave
 from meta.tree import META_UPGRADES, apply_meta_upgrades
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
+from settings import LEVEL_UP_HEAL_PERCENT
 from systems.evolution_manager import WeaponEvolutionManager
 from systems.loot_system import LootSystem
 
@@ -68,7 +69,11 @@ def test_meta_upgrades_apply_to_run(tmp_path):
         "exp_gain": 3,
         "coin_luck": 5,
     }
-    fake_game = SimpleNamespace(player=player, loot_manager=LootSystem())
+    fake_game = SimpleNamespace(
+        player=player,
+        loot_manager=LootSystem(),
+        character=CHARACTERS[0],
+    )
     apply_meta_upgrades(meta, fake_game)
 
     assert player.max_health == base_hp + 20
@@ -84,6 +89,25 @@ def test_meta_upgrades_apply_to_run(tmp_path):
 def test_player_has_no_default_regeneration():
     player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
     assert player.hp_regen == 0
+
+
+def test_level_up_keeps_max_health_and_heals_part():
+    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    max_health = player.max_health
+
+    player.health = 40
+    player.level_up()
+
+    assert player.max_health == max_health  # HP с уровнем не растёт
+    assert player.health == 40 + int(max_health * LEVEL_UP_HEAL_PERCENT)
+
+
+def test_level_up_does_not_overheal():
+    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    player.health = player.max_health
+    player.level_up()
+
+    assert player.health == player.max_health
 
 
 def test_characters_and_legacy_are_separate():

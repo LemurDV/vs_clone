@@ -52,7 +52,15 @@ class ParticleSystem:
     def add_material_text(self, x, y, text, color):
         """Текст о поднятом материале над головой игрока (цвет редкости)"""
         self.damage_texts.append(
-            PopupText(x=x, y=y, text=text, color=color, lifetime=1000, font=24)
+            PopupText(
+                x=x,
+                y=y,
+                text=text,
+                color=color,
+                lifetime=2500,
+                speed=1.2,
+                font=30,
+            )
         )
 
     def update(self):

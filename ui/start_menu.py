@@ -2,7 +2,7 @@ from meta.characters import CHARACTERS
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS
 from settings import SCREEN_WIDTH
 from ui.button_menu import ButtonMenu
-from ui.skill_tree_menu import SkillTreeMenu
+from ui.improvements_menu import ImprovementsMenu
 from ui.weapon_menu import WeaponMenu
 
 
@@ -114,7 +114,7 @@ class StartMenu(ButtonMenu):
         # Ряд 4: действия
         actions = [
             ("В БОЙ", self._start_run),
-            ("Дерево прокачки", self._open_skill_tree),
+            ("Улучшения", self._open_improvements),
             ("Магазин оружий", self._open_weapon_shop),
         ]
         for index, (label, on_click) in enumerate(actions):
@@ -152,8 +152,8 @@ class StartMenu(ButtonMenu):
         )
         self.active = False
 
-    def _open_skill_tree(self):
-        if not SkillTreeMenu(self.meta_save).run():
+    def _open_improvements(self):
+        if not ImprovementsMenu(self.meta_save).run():
             # Крест окна в подменю - закрываем приложение
             self.app_running = False
             self.active = False

@@ -21,7 +21,7 @@ class MaterialDrop(LootItem):
             x=player.x,
             y=player.y - 40,
             text=self.material.name,
-            color=self.material.color,
+            color=_lighten(self.material.color, 0.35),
         )
 
     def draw(self, screen, camera):
