@@ -1,0 +1,23 @@
+game.py
+  s_cfe9d94bd563a1::t_6bab27bd9f7f57 4,11,109-120
+tests/test_fire_element.py
+  s_cfe9d94bd563a1::t_9f68c44187d4fa 1-129
+ui/equipment_menu.py
+  s_cfe9d94bd563a1::t_07f55a9a615f65 3,16-22,44-47,120-128,140-141,144-175,219-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c123611b90683a521052d3877192dbfa55531d06",
+  "prompts": {},
+  "sessions": {
+    "s_cfe9d94bd563a1": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d875d0086ffeu6HZ2PRVCAmpCu",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
