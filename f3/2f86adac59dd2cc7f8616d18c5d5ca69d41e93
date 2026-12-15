@@ -1,0 +1,41 @@
+meta/weapons.py
+  s_3f4bc854696663::t_8a7c21e38d6682 23,32,39,46,53,60,67
+tests/test_meta_flow.py
+  s_3f4bc854696663::t_20b64be6ed19ed 19-20,24-39
+ui/button.py
+  s_cfe9d94bd563a1::t_19c4290b457f13 4-7,25,40,42,44-45,51,56,66
+ui/button_menu.py
+  s_3f4bc854696663::t_4080c004fd54dc 19-20
+ui/character_menu.py
+  s_3f4bc854696663::t_04fab4ad931581 17,21,23-24,30,34
+ui/skill_tree_menu.py
+  s_3f4bc854696663::t_49e09629b1044c 21,25,42,44-45
+ui/start_menu.py
+  s_cfe9d94bd563a1::t_8f7a65658fb100 16-19,22-28,62,71-73,76-78,80,82,90-91,93,105,107,124,126
+ui/weapon_menu.py
+  s_3f4bc854696663::t_0588ba4160827d 18,33,35-36,43,47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f32f86adac59dd2cc7f8616d18c5d5ca69d41e93",
+  "prompts": {},
+  "sessions": {
+    "s_3f4bc854696663": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8bc043c6ffe6ZUkMAbp1zuYQz",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_cfe9d94bd563a1": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d875d0086ffeu6HZ2PRVCAmpCu",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
