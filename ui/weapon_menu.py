@@ -15,7 +15,7 @@ class WeaponMenu(ButtonMenu):
     def _build_buttons(self):
         self.buttons = []
 
-        y = 150
+        y = 140
         for weapon in STARTER_WEAPONS:
             if self.meta_save.is_weapon_owned(weapon.id):
                 label, hint = weapon.name, "Выбрать стартовым"
@@ -30,21 +30,21 @@ class WeaponMenu(ButtonMenu):
 
             self.buttons.append(
                 self.make_button(
-                    SCREEN_WIDTH // 2 - 220,
+                    SCREEN_WIDTH // 2 - 200,
                     y,
-                    440,
-                    48,
+                    400,
+                    40,
                     label,
                     on_click,
                     disabled=disabled,
                     hint=hint,
                 )
             )
-            y += 66
+            y += 52
 
         self.buttons.append(
             self.make_button(
-                SCREEN_WIDTH // 2 - 70, y + 10, 140, 40, "Назад", self.go_back
+                SCREEN_WIDTH // 2 - 70, y + 12, 140, 36, "Назад", self.go_back
             )
         )
         self.gold_label = f"Золото: {self.meta_save.gold}"

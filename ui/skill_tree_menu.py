@@ -18,11 +18,11 @@ class SkillTreeMenu(ButtonMenu):
         y = 135
         for upgrade in META_UPGRADES:
             self.buttons.append(self._make_upgrade_button(upgrade, y))
-            y += 58
+            y += 50
 
         self.buttons.append(
             self.make_button(
-                SCREEN_WIDTH // 2 - 70, y + 8, 140, 36, "Назад", self.go_back
+                SCREEN_WIDTH // 2 - 70, y + 12, 140, 36, "Назад", self.go_back
             )
         )
 
@@ -39,10 +39,10 @@ class SkillTreeMenu(ButtonMenu):
             disabled = not self.meta_save.can_buy(upgrade.id)
 
         return self.make_button(
-            SCREEN_WIDTH // 2 - 230,
+            SCREEN_WIDTH // 2 - 220,
             y,
-            460,
-            48,
+            440,
+            40,
             label,
             lambda upgrade_id=upgrade.id: self._buy(upgrade_id),
             disabled=disabled,

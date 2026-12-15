@@ -13,10 +13,18 @@ DIFFICULTY_OPTIONS = [
     ("Сложная", 3),
 ]
 
-CELL_WIDTH = 240
-CELL_HEIGHT = 56
-CELL_GAP = 20
+# Сетка меню: компактные ячейки с воздухом между рядами
+CELL_WIDTH = 200
+CELL_HEIGHT = 42
+CELL_GAP = 40
 GRID_X = SCREEN_WIDTH // 2 - (3 * CELL_WIDTH + 2 * CELL_GAP) // 2
+
+WEAPON_CELL_WIDTH = 112
+WEAPON_CELL_GAP = 12
+WEAPONS_X = SCREEN_WIDTH // 2 - (
+    len(STARTER_WEAPONS) * WEAPON_CELL_WIDTH
+    + (len(STARTER_WEAPONS) - 1) * WEAPON_CELL_GAP
+) // 2
 
 
 class StartMenu(ButtonMenu):
@@ -42,13 +50,6 @@ class StartMenu(ButtonMenu):
                 return weapon
         return STARTER_WEAPONS[0]
 
-    def _owned_weapons(self):
-        return [
-            weapon
-            for weapon in STARTER_WEAPONS
-            if self.meta_save.is_weapon_owned(weapon.id)
-        ]
-
     def _build_buttons(self):
         self.gold_label = f"Золото: {self.meta_save.gold}"
         self.buttons = []
@@ -58,7 +59,7 @@ class StartMenu(ButtonMenu):
             self.buttons.append(
                 self.make_button(
                     self._cell_x(index),
-                    140,
+                    150,
                     CELL_WIDTH,
                     CELL_HEIGHT,
                     character.name,
@@ -67,16 +68,18 @@ class StartMenu(ButtonMenu):
                 )
             )
 
-        # Ряд 2: купленные стартовые оружия
-        for index, weapon in enumerate(self._owned_weapons()):
+        # Ряд 2: все оружия пула; некупленные серые и заблокированы
+        for index, weapon in enumerate(STARTER_WEAPONS):
+            owned = self.meta_save.is_weapon_owned(weapon.id)
             self.buttons.append(
                 self.make_button(
-                    self._cell_x(index),
-                    210,
-                    CELL_WIDTH,
+                    WEAPONS_X + index * (WEAPON_CELL_WIDTH + WEAPON_CELL_GAP),
+                    222,
+                    WEAPON_CELL_WIDTH,
                     CELL_HEIGHT,
-                    weapon.name,
+                    weapon.short_name,
                     lambda selected=weapon: self._select_weapon(selected),
+                    disabled=not owned,
                     selected=self.selected_weapon is weapon,
                 )
             )
@@ -84,10 +87,10 @@ class StartMenu(ButtonMenu):
         # Подпись сложности (неактивная кнопка вместо текстового лейбла)
         self.buttons.append(
             self.make_button(
-                self._cell_x(0),
-                300,
+                GRID_X,
+                296,
                 3 * CELL_WIDTH + 2 * CELL_GAP,
-                36,
+                26,
                 "СЛОЖНОСТЬ",
                 lambda: None,
                 disabled=True,
@@ -99,9 +102,9 @@ class StartMenu(ButtonMenu):
             self.buttons.append(
                 self.make_button(
                     self._cell_x(index),
-                    350,
+                    334,
                     CELL_WIDTH,
-                    48,
+                    40,
                     name,
                     lambda tier=tier: self._select_difficulty(tier),
                     selected=self.selected_difficulty == tier,
@@ -118,9 +121,9 @@ class StartMenu(ButtonMenu):
             self.buttons.append(
                 self.make_button(
                     self._cell_x(index),
-                    430,
+                    416,
                     CELL_WIDTH,
-                    56,
+                    46,
                     label,
                     on_click,
                 )
