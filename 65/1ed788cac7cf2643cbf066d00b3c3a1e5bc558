@@ -1,0 +1,21 @@
+entities/equipment_art.py
+  s_cfe9d94bd563a1::t_2c8946c86064ce 1-131
+tests/test_equipment.py
+  s_cfe9d94bd563a1::t_241e09563a99ac 1-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "651ed788cac7cf2643cbf066d00b3c3a1e5bc558",
+  "prompts": {},
+  "sessions": {
+    "s_cfe9d94bd563a1": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d875d0086ffeu6HZ2PRVCAmpCu",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
