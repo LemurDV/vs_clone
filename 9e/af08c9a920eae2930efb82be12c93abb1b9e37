@@ -1,0 +1,35 @@
+meta/equipment.py
+  s_3f4bc854696663::t_04e268cda65e09 1-48
+systems/loot_system.py
+  s_3f4bc854696663::t_e6156f24e44214 7-8,68-82
+ui/skill_tree_menu.py
+  s_3f4bc854696663::t_b2d0c07955df3e 18,21,25,32,38,42,44-45
+ui/start_menu.py
+  s_cfe9d94bd563a1::t_c6388ebb1d3677 1-2,6-19,23,28-29,32-34,37-51,53-85,87-115,117-150,157-158,160-161,165-168,171
+ui/weapon_menu.py
+  s_3f4bc854696663::t_2a1c9ab72ca1e7 1-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9eaf08c9a920eae2930efb82be12c93abb1b9e37",
+  "prompts": {},
+  "sessions": {
+    "s_3f4bc854696663": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8bc043c6ffe6ZUkMAbp1zuYQz",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_cfe9d94bd563a1": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d875d0086ffeu6HZ2PRVCAmpCu",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
