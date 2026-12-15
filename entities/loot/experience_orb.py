@@ -1,5 +1,4 @@
-import pygame
-
+from assets.cache import get_image
 from entities.loot.loot_item import LootItem
 
 
@@ -14,13 +13,10 @@ class ExperienceOrb(LootItem):
             height=20,
         )
         self.value = value
-        self.sprite = pygame.image.load(
-            "assets/items/exp_orb.jpg"
-        ).convert_alpha()
-        self.sprite = pygame.transform.scale(self.sprite, (20, 20))
+        self.sprite = get_image("assets/items/exp_orb.jpg", (20, 20))
 
     def apply(self, player, game):
         player.add_experience(self.value)
 
-    def draw(self, screen):
-        screen.blit(self.sprite, self.rect)
+    def draw(self, screen, camera):
+        screen.blit(self.sprite, camera.apply(self.rect))

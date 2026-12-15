@@ -2,12 +2,15 @@ import pygame
 
 from elements.element_manager import ElementManager
 from entities.player import Player
+from meta.characters import CHARACTERS, Character
+from meta.tree import apply_meta_upgrades
 from settings import (
     FPS,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     SPAWN_RATE,
 )
+from systems.camera import Camera
 from systems.collision_system import CollisionSystem
 from systems.enemy_manager import EnemyManager
 from systems.evolution_manager import WeaponEvolutionManager
@@ -17,15 +20,16 @@ from ui.base_hud import BaseHud
 from ui.element_menu import ElementMenu
 from ui.upgrade_menu import UpgradeMenu
 from upgrades.upgrade_manager import UpgradeManager
-from weapons import (
-    ScytheWeapon,
-)
 
 
 class Game:
     """Основной класс игры"""
 
-    def __init__(self):
+    def __init__(
+        self,
+        character: Character | None = None,
+        meta_save=None,
+    ):
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.background = pygame.image.load("assets/maps/map_1.png")
         self.background = pygame.transform.scale(
@@ -33,7 +37,11 @@ class Game:
         )
         self.clock = pygame.time.Clock()
         self.running = True
+        self.quit_app = False
+        self.player_died = False
         self.font = pygame.font.Font(None, 24)
+        self.character = character if character else CHARACTERS[0]
+        self.meta_save = meta_save
 
         # Игровые объекты
         self.player = Player(
@@ -42,6 +50,7 @@ class Game:
             evolution_manager=WeaponEvolutionManager(),
         )
         self.experience_orbs = []
+        self.enemy_projectiles = []
 
         # Лут и предметы
         self.loot_items = []  # TODO: добавить лут систему или манагера?
@@ -60,14 +69,20 @@ class Game:
         self.game_paused = False
 
         # Системы
+        self.camera = Camera()
+        self.camera.follow(self.player.rect)
         self.enemy_manager = EnemyManager()
         self.collision_system = CollisionSystem(self)
         # upgrades
         self.upgrade_manager = UpgradeManager()
-        self.upgrade_menu = UpgradeMenu(self)
+        self.upgrade_menu = UpgradeMenu(
+            self, on_select=self.on_upgrade_selected
+        )
         # elements
         self.element_manager = ElementManager()
-        self.element_menu = ElementMenu(self)
+        self.element_menu = ElementMenu(
+            self, on_select=self.on_upgrade_selected
+        )
 
         self.particle_system = ParticleSystem()
         self.loot_manager = LootSystem()
@@ -77,18 +92,16 @@ class Game:
         self.init_game()
 
     def init_game(self):
-        """Инициализация игры"""
-        # Добавляем стартовое оружие
-        # start_weapon = MagicBulletWeapon()
-        # start_weapon = AuraWeapon()
-        # start_weapon = LightningBallWeapon()
-        start_weapon = ScytheWeapon()
-        # start_weapon = LaserBeamWeapon()
-        self.player.add_weapon(start_weapon)
+        """Инициализация игры: стартовое оружие от персонажа + дерево прокачки"""
+        self.player.add_weapon(self.character.weapon_class())
+        if self.meta_save:
+            apply_meta_upgrades(self.meta_save, self)
 
     def request_upgrade_menu(self):
         self.game_paused = True
-        random_upgrades = self.upgrade_manager.get_random_upgrades(count=3)
+        random_upgrades = self.upgrade_manager.get_random_upgrades(
+            count=3, player=self.player
+        )
         self.upgrade_menu.show(random_upgrades)
 
     def request_element_menu(self):
@@ -108,19 +121,26 @@ class Game:
         self.enemies_killed += 1
 
     def run(self):
-        while self.running:
+        while self.running and self.player.active:
             self.handle_events()
             self.update()
             self.draw()
             self.clock.tick(FPS)
 
+        self.player_died = not self.player.active
+
     def handle_events(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+                self.quit_app = True
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
+                    # Выход в стартовое меню (золото забега сохранится)
                     self.running = False
+
+                if not self.game_paused and event.key == pygame.K_l:
+                    self.request_element_menu()
 
                 # Передаем нажатия клавиш в меню улучшений
                 if self.game_paused and self.upgrade_menu.active:
@@ -156,15 +176,24 @@ class Game:
         # Обновление игрока
         if self.player.active:
             self.player.update(self)
+            self.camera.follow(self.player.rect)
+            if self.player.pending_level_up:
+                self.player.pending_level_up = False
+                self.request_upgrade_menu()
             self.collision_system.update()
 
-        for enemy in self.enemy_manager.enemies:
+        for enemy in self.enemy_manager.enemies[:]:
             if enemy.active:
                 enemy.update(self)
             else:
                 # Враг умер - удаляем из списка
                 self.enemy_manager.enemies.remove(enemy)
                 # enemy_died уже вызван в take_damage, так что не вызываем здесь
+
+        # Пересобираем кэш активных врагов и spatial grid
+        self.enemy_manager.despawn_far(self.player)
+        self.enemy_manager.refresh_active()
+        self.enemy_manager.rebuild_grid()
 
         # Обновление сфер опыта
         for orb in self.experience_orbs[:]:
@@ -179,37 +208,52 @@ class Game:
             if not loot.active:
                 self.loot_items.remove(loot)
 
+        # Обновление снарядов врагов
+        for projectile in self.enemy_projectiles[:]:
+            projectile.update(self)
+            if not projectile.active:
+                self.enemy_projectiles.remove(projectile)
+
         # Обновление системы частиц
         self.particle_system.update()
 
         # Спавн новых врагов
         current_time = pygame.time.get_ticks()
         if current_time - self.last_spawn_time > SPAWN_RATE:
-            self.enemy_manager.spawn_enemy(current_level=self.player.level)
+            self.enemy_manager.spawn_enemy(
+                current_level=self.player.level, player=self.player
+            )
             self.last_spawn_time = current_time
+
+        # Спавн элитных врагов
+        self.enemy_manager.try_spawn_elite(self.player, current_time)
 
     def draw(self):
         """Отрисовка игры"""
-        self.screen.blit(self.background, (0, 0))
+        self.draw_background()
 
         # Отрисовка сфер опыта
         for orb in self.experience_orbs:
-            orb.draw(self.screen)
+            orb.draw(self.screen, self.camera)
 
         # Отрисовка предметов лута
         for loot in self.loot_items:
-            loot.draw(self.screen)
+            loot.draw(self.screen, self.camera)
 
         # Отрисовка врагов
         for enemy in self.enemy_manager.enemies:
-            enemy.draw(self.screen)
+            enemy.draw(self.screen, self.camera)
+
+        # Отрисовка снарядов врагов
+        for projectile in self.enemy_projectiles:
+            projectile.draw(self.screen, self.camera)
 
         # Отрисовка игрока
         if self.player.active:
-            self.player.draw(self.screen)
+            self.player.draw(self.screen, self.camera)
 
         # Отрисовка частиц (тексты урона и эффекты)
-        self.particle_system.draw(self.screen)
+        self.particle_system.draw(self.screen, self.camera)
 
         # Отрисовка интерфейса
         self.hud.draw_ui()
@@ -219,3 +263,17 @@ class Game:
         self.element_menu.draw(self.screen)
 
         pygame.display.flip()
+
+    def draw_background(self):
+        """Тайлинг фона по всей видимой области мира"""
+        tile_w, tile_h = self.background.get_size()
+        offset_x = self.camera.x % tile_w
+        offset_y = self.camera.y % tile_h
+
+        y = -offset_y
+        while y < SCREEN_HEIGHT:
+            x = -offset_x
+            while x < SCREEN_WIDTH:
+                self.screen.blit(self.background, (x, y))
+                x += tile_w
+            y += tile_h

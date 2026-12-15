@@ -67,13 +67,13 @@ class ParticleSystem:
             if not particle.active:
                 self.particles.remove(particle)
 
-    def draw(self, screen):
+    def draw(self, screen, camera):
         """Отрисовать все эффекты"""
         for particle in self.particles:
-            particle.draw(screen)
+            particle.draw(screen, camera)
 
         for text in self.damage_texts:
-            text.draw(screen)
+            text.draw(screen, camera)
 
         for heal_text in self.heal_texts:
-            heal_text.draw(screen)
+            heal_text.draw(screen, camera)

@@ -1,0 +1,49 @@
+# Имена оружий - единый источник имён для оружий, апгрейдов и рецептов эволюции
+WEAPON_SCYTHE = "scythe"
+WEAPON_MAGIC_BULLET = "magic_bullet"
+WEAPON_AURA = "aura"
+WEAPON_LIGHTNING_BALL = "lightning_ball"
+WEAPON_LASER_BEAM = "laser_beam"
+WEAPON_BLOOD_SCYTHE = "blood_scythe"
+WEAPON_DEMONIC_SCYTHE = "demonic_scythe"
+WEAPON_AXE = "axe"
+
+# Иконки оружий для UI (у эволюций - иконка базовой косы)
+WEAPON_ICONS = {
+    WEAPON_SCYTHE: "assets/upgrades/scythe.png",
+    WEAPON_MAGIC_BULLET: "assets/upgrades/magic_bullet.png",
+    WEAPON_AURA: "assets/upgrades/aura.png",
+    WEAPON_LIGHTNING_BALL: "assets/upgrades/ene_ball.png",
+    WEAPON_LASER_BEAM: "assets/upgrades/laser_beam_1.png",
+    WEAPON_BLOOD_SCYTHE: "assets/upgrades/scythe.png",
+    WEAPON_DEMONIC_SCYTHE: "assets/upgrades/scythe.png",
+    WEAPON_AXE: "assets/upgrades/laser_beam_2.png",  # временная иконка
+}
+
+# Настройки уровней оружий
+AURA_MULTIPLIER_DAMAGE = 2
+AURA_MULTIPLIER_RADIUS = 8
+
+MAGIC_BULLET_MULTIPLIER_DAMAGE = 2
+MAGIC_BULLET_MULTIPLIER_COOLDOWN = 30
+MAGIC_BULLET_MULTIPLIER_BULLETS = 1
+
+LIGHTNING_BALL_MULTIPLIER_BULLETS = 1
+LIGHTNING_BALL_MULTIPLIER_COOLDOWN = 50
+LIGHTNING_BALL_MULTIPLIER_DAMAGE = 1
+
+SCYTHE_MULTIPLIER_DAMAGE = 1
+SCYTHE_MULTIPLIER_COOLDOWN = 30
+SCYTHE_MULTIPLIER_RANGE = 10
+SCYTHE_MULTIPLIER_ANGLE = 20
+
+LASER_MULTIPLIER_DAMAGE = 5
+LASER_MULTIPLIER_LENGTH = 50
+LASER_MULTIPLIER_WIDTH = 2
+LASER_MULTIPLIER_COOLDOWN = 50
+LASER_BURN_DAMAGE = 2
+LASER_BURN_DURATION = 3000
+
+AXE_MULTIPLIER_DAMAGE = 3
+AXE_MULTIPLIER_AXES = 1
+AXE_MULTIPLIER_COOLDOWN = 100

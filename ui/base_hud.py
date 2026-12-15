@@ -1,6 +1,15 @@
 import pygame
 
-from settings import SCREEN_HEIGHT, SCREEN_WIDTH, WHITE, YELLOW
+from assets.cache import get_image
+from entities.enemy_rarity import ELITE_RARITIES
+from settings import (
+    SCREEN_HEIGHT,
+    SCREEN_WIDTH,
+    WEAPON_ICONS,
+    WHITE,
+    XP_BAR,
+    YELLOW,
+)
 
 
 class BaseHud:
@@ -8,23 +17,34 @@ class BaseHud:
         self.game = game
         self.screen = game.screen
         self.font = pygame.font.Font(None, 24)
+        self.heart_image = get_image("assets/stats/heart.png", (20, 20))
 
     def draw_ui(self):
         """Отрисовка интерфейса"""
+        self.draw_xp_bar()
         self.draw_player_stats()
         self.draw_enemy_stats()
         self.draw_time()
         self.draw_controls()
-        self.draw_weapon_stats()
+        self.draw_inventory_panel()
+        self.draw_player_attributes()
+        self.draw_elite_bar()
         self.draw_pause_indicator()
+
+    def draw_xp_bar(self):
+        """Полоска опыта во всю ширину экрана в самом верху"""
+        player = self.game.player
+        progress = min(1.0, player.experience / player.experience_needed)
+
+        bar_rect = pygame.Rect(0, 0, SCREEN_WIDTH, 6)
+        pygame.draw.rect(self.screen, (40, 40, 40), bar_rect)
+        if progress > 0:
+            fill_width = int(SCREEN_WIDTH * progress)
+            pygame.draw.rect(self.screen, XP_BAR, (0, 0, fill_width, 6))
 
     def draw_player_stats(self):
         """Отрисовка статистики игрока"""
         # Здоровье
-        self.heart_image = pygame.image.load(
-            "assets/stats/heart.png"
-        ).convert_alpha()
-        self.heart_image = pygame.transform.scale(self.heart_image, (20, 20))
         self.screen.blit(self.heart_image, (10, 10))
         health_text = self.font.render(
             f"{self.game.player.health}/{self.game.player.max_health}",
@@ -36,19 +56,18 @@ class BaseHud:
         coins_text = self.font.render(f"{self.game.player.coins}", True, WHITE)
         self.screen.blit(coins_text, (10, 30))
 
-        exp_needed = self.game.player.experience_needed
-        exp_text = self.font.render(
-            f"Уровень: {self.game.player.level} | Опыт: {self.game.player.experience}/{exp_needed}",
-            True,
-            WHITE,
+        level_text = self.font.render(
+            f"Уровень: {self.game.player.level}", True, WHITE
         )
-        self.screen.blit(exp_text, (10, 40))
+        self.screen.blit(level_text, (10, 40))
 
     def draw_enemy_stats(self):
         """Отрисовка статистики врагов"""
         enemies_len = len(self.game.enemy_manager.enemies)
+        difficulty_tier = self.game.enemy_manager.difficulty_tier
         enemies_text = self.font.render(
-            f"Врагов: {enemies_len} | Убито: {self.game.enemies_killed}",
+            f"Врагов: {enemies_len} | Убито: {self.game.enemies_killed} "
+            f"| Сложность: {difficulty_tier}",
             True,
             WHITE,
         )
@@ -61,7 +80,13 @@ class BaseHud:
         time_text = self.font.render(
             f"Время: {minutes:02d}:{seconds:02d}", True, WHITE
         )
-        self.screen.blit(time_text, (SCREEN_WIDTH - 150, 10))
+        self.screen.blit(
+            time_text,
+            (
+                SCREEN_WIDTH // 2 - time_text.get_width() // 2,
+                SCREEN_HEIGHT - 30,
+            ),
+        )
 
     def draw_controls(self):
         """Отрисовка инструкций управления"""
@@ -71,21 +96,75 @@ class BaseHud:
             )
             self.screen.blit(
                 controls,
-                (
-                    SCREEN_WIDTH // 2 - controls.get_width() // 2,
-                    SCREEN_HEIGHT - 30,
-                ),
+                (10, SCREEN_HEIGHT - 30),
             )
 
-    def draw_weapon_stats(self):
-        """Отрисовка статистики оружия"""
-        y_pos = 100
-        for weapon in self.game.player.weapons.values():
-            weapon_text = self.font.render(
-                f"{weapon.name} (Ур. {weapon.level})", True, WHITE
-            )
-            self.screen.blit(weapon_text, (10, y_pos))
-            y_pos += 25
+    def draw_inventory_panel(self):
+        """Табличка с иконками оружий и пассивок вверху по центру.
+
+        Фиксированная сетка 6x2: первая строка - оружия, вторая -
+        пассивки. Пустые слоты показываются контуром.
+        """
+        icon_size = 24
+        gap = 4
+        padding = 6
+        columns = 6  # слоты: 6 оружий / 6 пассивок
+
+        weapon_icons = [
+            get_image(WEAPON_ICONS[weapon.name], (icon_size, icon_size))
+            for weapon in self.game.player.weapons.values()
+            if weapon.name in WEAPON_ICONS
+        ]
+
+        passive_icons = []
+        seen_types = set()
+        for upgrade in self.game.player.upgrades:
+            is_passive = upgrade.weapon_name is None
+            is_new = type(upgrade) not in seen_types
+            if is_passive and is_new:
+                seen_types.add(type(upgrade))
+                passive_icons.append(
+                    get_image(upgrade.image_path, (icon_size, icon_size))
+                )
+
+        width = columns * (icon_size + gap) - gap + padding * 2
+        height = 2 * (icon_size + gap) - gap + padding * 2
+
+        panel = pygame.Surface((width, height), pygame.SRCALPHA)
+        panel.fill((0, 0, 0, 150))
+        pygame.draw.rect(panel, (255, 255, 255, 60), panel.get_rect(), 1)
+
+        def draw_icon_row(icons, y):
+            for slot in range(columns):
+                x = padding + slot * (icon_size + gap)
+                cell = pygame.Rect(x, y, icon_size, icon_size)
+                if slot < len(icons):
+                    panel.blit(icons[slot], cell)
+                else:
+                    pygame.draw.rect(panel, (255, 255, 255, 30), cell, 1)
+
+        draw_icon_row(weapon_icons, padding)
+        draw_icon_row(passive_icons, padding + icon_size + gap)
+
+        position = ((SCREEN_WIDTH - width) // 2, 8)
+        self.screen.blit(panel, position)
+
+    def draw_player_attributes(self):
+        """Базовые статы игрока в правом верхнем углу"""
+        player = self.game.player
+        attributes = [
+            f"Урон: {player.base_damage}",
+            f"Крит. шанс: {int(player.critical_chance * 100)}%",
+            f"Крит. урон: x{player.critical_damage:.1f}",
+            f"Скорость: {player.speed:.1f}",
+            f"Вампиризм: {player.vampire}",
+        ]
+
+        y = 10
+        for attribute in attributes:
+            text = self.font.render(attribute, True, WHITE)
+            self.screen.blit(text, (SCREEN_WIDTH - 10 - text.get_width(), y))
+            y += 20
 
     def draw_pause_indicator(self):
         """Отрисовка индикатора паузы"""
@@ -97,3 +176,47 @@ class BaseHud:
                 pause_text,
                 (SCREEN_WIDTH // 2 - pause_text.get_width() // 2, 20),
             )
+
+    def draw_elite_bar(self):
+        """Полоска элитного врага сверху по центру (как в Diablo III).
+
+        Показывается, когда элита агрится на игрока: имя цвета
+        редкости + её здоровье.
+        """
+        elite = next(
+            (
+                enemy
+                for enemy in self.game.enemy_manager.enemies
+                if enemy.is_elite and enemy.aggressive
+            ),
+            None,
+        )
+        if elite is None:
+            return
+
+        profile = ELITE_RARITIES[elite.rarity]
+
+        name_text = self.font.render(profile.title, True, profile.color)
+        name_y = 78
+        self.screen.blit(
+            name_text,
+            (SCREEN_WIDTH // 2 - name_text.get_width() // 2, name_y),
+        )
+
+        bar_width = 300
+        bar_height = 10
+        bar_rect = pygame.Rect(
+            SCREEN_WIDTH // 2 - bar_width // 2,
+            name_y + 20,
+            bar_width,
+            bar_height,
+        )
+        pygame.draw.rect(self.screen, (40, 40, 40), bar_rect)
+        fill_width = int(bar_width * max(0, elite.health) / elite.max_health)
+        if fill_width > 0:
+            pygame.draw.rect(
+                self.screen,
+                profile.color,
+                (bar_rect.x, bar_rect.y, fill_width, bar_height),
+            )
+        pygame.draw.rect(self.screen, WHITE, bar_rect, 1)
