@@ -1,0 +1,19 @@
+weapons/types/knife_projectile.py
+  s_cfe9d94bd563a1::t_31a670de28f5bd 1-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "61c07c47399f40bbee4eddf0b939253ac9e2c560",
+  "prompts": {},
+  "sessions": {
+    "s_cfe9d94bd563a1": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d875d0086ffeu6HZ2PRVCAmpCu",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
