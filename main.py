@@ -36,6 +36,7 @@ def main():
         # Золото и материалы забега уходят в общий банк мета-прогрессии
         meta.bank_gold(game.player.coins)
         meta.bank_materials(game.player.materials)
+        meta.bank_gems(game.player.gems)
         meta.save()
 
         if game.player_died:

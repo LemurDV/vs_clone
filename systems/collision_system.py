@@ -1,7 +1,8 @@
 import random
 
+from elements.fire_element import FireElement
 from entities import Enemy
-from systems.effect_manager import EffectManager
+from systems.effect_manager import EffectManager, EffectType
 
 
 class CollisionSystem:
@@ -43,6 +44,28 @@ class CollisionSystem:
             self.deal_damage(enemy=enemy, damage=weapon.get_damage())
             if enemy.active:
                 self.apply_weapon_effects(enemy, weapon)
+                self.apply_element_effects(enemy, weapon)
+
+    def apply_element_effects(self, enemy: Enemy, weapon):
+        """Элементы героя: огонь поджигает негорящего врага с шансом.
+
+        Урон тика горения - доля от урона оружия, нанёсшего удар.
+        Горящего врага элемент повторно не поджигает (не набивает
+        стаки сам себе); собственные шансы оружий работают как раньше.
+        """
+        if EffectType.BURN in enemy.active_effects:
+            return
+
+        for element in self.player.elements:
+            if isinstance(element, FireElement):
+                if random.random() < element.burn_chance:
+                    base_damage = max(
+                        1, int(weapon.get_damage() * element.burn_damage_ratio)
+                    )
+                    effect = self.effect_manager.create_burn_effect(
+                        source_weapon=weapon, base_damage=base_damage
+                    )
+                    enemy.apply_effect(effect)
 
     def deal_damage(self, enemy, damage):
         if not enemy.active:

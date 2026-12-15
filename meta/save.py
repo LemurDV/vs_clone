@@ -9,6 +9,7 @@ from meta.equipment import (
 )
 from meta.tree import META_UPGRADES
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
+from settings import FIRE_MAX_LEVEL, GEM_FIRE, GEM_IDS, gem_upgrade_cost
 
 
 class MetaSave:
@@ -25,6 +26,9 @@ class MetaSave:
         self.meta_levels: dict[str, int] = {}
         self.owned_weapons: set[str] = set()
         self.materials: dict[str, int] = {}
+        self.gems: dict[str, int] = {}
+        # Сокет самоцвета в оружии героя: {character_id: {gem_id: level}}
+        self.sockets: dict[str, dict[str, int]] = {}
         self.equipment: dict[str, dict[str, int]] = {}
         self.load()
 
@@ -40,12 +44,16 @@ class MetaSave:
             }
             self._load_owned_weapons(data.get("owned_weapons", []))
             self._load_materials(data.get("materials", {}))
+            self._load_gems(data.get("gems", {}))
+            self._load_sockets(data.get("sockets", {}))
             self._load_equipment(data.get("equipment", {}))
         except (FileNotFoundError, json.JSONDecodeError):
             self.gold = 0
             self.meta_levels = {upgrade.id: 0 for upgrade in META_UPGRADES}
             self._load_owned_weapons([])
             self.materials = {}
+            self.gems = {}
+            self.sockets = {}
             self.equipment = {}
 
     def _load_owned_weapons(self, owned):
@@ -59,6 +67,23 @@ class MetaSave:
             material_id: int(count)
             for material_id, count in materials.items()
             if material_id in ARMOR_MATERIALS
+        }
+
+    def _load_gems(self, gems):
+        self.gems = {
+            gem_id: int(count)
+            for gem_id, count in gems.items()
+            if gem_id in GEM_IDS
+        }
+
+    def _load_sockets(self, sockets):
+        self.sockets = {
+            character_id: {
+                gem_id: int(level)
+                for gem_id, level in slots.items()
+                if gem_id in GEM_IDS and 1 <= int(level) <= FIRE_MAX_LEVEL
+            }
+            for character_id, slots in sockets.items()
         }
 
     def _load_equipment(self, equipment):
@@ -77,6 +102,8 @@ class MetaSave:
             "meta_levels": self.meta_levels,
             "owned_weapons": sorted(self.owned_weapons),
             "materials": self.materials,
+            "gems": self.gems,
+            "sockets": self.sockets,
             "equipment": self.equipment,
         }
         with open(self.path, "w", encoding="utf-8") as file:
@@ -92,6 +119,12 @@ class MetaSave:
             self.materials[material_id] = (
                 self.materials.get(material_id, 0) + count
             )
+
+    def bank_gems(self, gems: dict[str, int]):
+        """Сбросить собранные за забег самоцветы в общий банк"""
+        for gem_id, count in gems.items():
+            if gem_id in GEM_IDS:
+                self.gems[gem_id] = self.gems.get(gem_id, 0) + count
 
     def is_weapon_owned(self, weapon_id: str) -> bool:
         return weapon_id in self.owned_weapons
@@ -132,6 +165,52 @@ class MetaSave:
         self.gold -= gold
         self.materials[material_id] -= count
         self.equipment.setdefault(character_id, {})[slot_id] = level + 1
+        return True
+
+    def socketed_gem(self, character_id: str) -> tuple[str, int] | None:
+        """Самоцвет в сокете оружия героя: (id самоцвета, уровень) или None"""
+        slots = self.sockets.get(character_id)
+        if not slots:
+            return None
+        gem_id, level = next(iter(slots.items()))
+        return gem_id, level
+
+    def socket_gem(self, character_id: str, gem_id: str) -> bool:
+        """Вставить самоцвет в пустой сокет оружия героя (1 камень)"""
+        if self.socketed_gem(character_id) is not None:
+            return False
+        if gem_id not in GEM_IDS:
+            return False
+        if self.gems.get(gem_id, 0) < 1:
+            return False
+        self.gems[gem_id] -= 1
+        self.sockets[character_id] = {gem_id: 1}
+        return True
+
+    def gem_level(self, character_id: str) -> int:
+        socketed = self.socketed_gem(character_id)
+        return socketed[1] if socketed else 0
+
+    def can_upgrade_gem(self, character_id: str) -> bool:
+        """Хватает ли камней и золота на следующий уровень самоцвета"""
+        socketed = self.socketed_gem(character_id)
+        if not socketed:
+            return False
+        gem_id, level = socketed
+        if level >= FIRE_MAX_LEVEL:
+            return False
+        count, gold = gem_upgrade_cost(level)
+        return self.gems.get(gem_id, 0) >= count and self.gold >= gold
+
+    def upgrade_gem(self, character_id: str) -> bool:
+        """Проточить вставленный самоцвет героя на следующий уровень"""
+        if not self.can_upgrade_gem(character_id):
+            return False
+        gem_id, level = self.socketed_gem(character_id)
+        count, gold = gem_upgrade_cost(level)
+        self.gold -= gold
+        self.gems[gem_id] -= count
+        self.sockets[character_id][gem_id] = level + 1
         return True
 
     def meta_level(self, upgrade_id: str) -> int:

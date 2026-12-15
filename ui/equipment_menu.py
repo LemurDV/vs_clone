@@ -1,5 +1,6 @@
 import pygame
 
+from assets.cache import get_image
 from entities.equipment_art import get_equipment_icon
 from meta.characters import CHARACTERS
 from meta.equipment import (
@@ -12,7 +13,13 @@ from meta.equipment import (
     tier_for_level,
     upgrade_cost,
 )
-from settings import SCREEN_WIDTH
+from settings import (
+    FIRE_MAX_LEVEL,
+    GEM_FIRE,
+    GEM_SPRITES,
+    SCREEN_WIDTH,
+    gem_upgrade_cost,
+)
 from ui.button import Button
 from ui.button_menu import ButtonMenu
 
@@ -33,6 +40,10 @@ SLOT_LAYOUT = [
 ]
 
 ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS + NOT_IMPLEMENTED_SLOTS}
+
+# Кубик сокета самоцвета - под слотом оружия
+SOCKET_RECT = (205, 496, 96, 56)
+GEM_NAMES = {GEM_FIRE: "Огонь"}
 
 
 class EquipmentMenu(ButtonMenu):
@@ -106,6 +117,15 @@ class EquipmentMenu(ButtonMenu):
             self.buttons.append(button)
             self._slot_buttons[slot_id] = button
 
+        # Кубик сокета самоцвета (под оружием): вставка или прокачка
+        self._socket_button = self.make_button(
+            *SOCKET_RECT,
+            "",
+            self._click_socket,
+            disabled=self._socket_disabled(),
+        )
+        self.buttons.append(self._socket_button)
+
         self.buttons.append(
             self.make_button(640, 540, 140, 36, "Назад", self.go_back)
         )
@@ -117,8 +137,41 @@ class EquipmentMenu(ButtonMenu):
         ]
         return (
             f"Золото: {self.meta_save.gold} | Синие: {counts[0]} | "
-            f"Фиолетовые: {counts[1]} | Оранжевые: {counts[2]}"
+            f"Фиолетовые: {counts[1]} | Оранжевые: {counts[2]} | "
+            f"Камни: {self.meta_save.gems.get(GEM_FIRE, 0)}"
         )
+
+    def _socket_disabled(self) -> bool:
+        character_id = self.selected_character.id
+        if self.meta_save.socketed_gem(character_id):
+            return not self.meta_save.can_upgrade_gem(character_id)
+        return self.meta_save.gems.get(GEM_FIRE, 0) < 1
+
+    def _click_socket(self):
+        character_id = self.selected_character.id
+        if self.meta_save.socketed_gem(character_id):
+            changed = self.meta_save.upgrade_gem(character_id)
+        else:
+            changed = self.meta_save.socket_gem(character_id, GEM_FIRE)
+        if changed:
+            self.meta_save.save()
+        self._build_buttons()
+
+    def _socket_lines(self, character_id: str) -> list[str]:
+        """Строки текста внутри кубика сокета"""
+        socketed = self.meta_save.socketed_gem(character_id)
+        if not socketed:
+            return ["Самоцвет", "Пусто"]
+
+        gem_id, level = socketed
+        if level >= FIRE_MAX_LEVEL:
+            return [f"{GEM_NAMES[gem_id]} ур.{level}", "МАКС"]
+
+        count, gold = gem_upgrade_cost(level)
+        return [
+            f"{GEM_NAMES[gem_id]} ур.{level}",
+            f"{count} камней+{gold}з",
+        ]
 
     def _select_character(self, character):
         self.selected_character = character
@@ -163,6 +216,42 @@ class EquipmentMenu(ButtonMenu):
         for button in self.buttons:
             button.draw(screen, self.font, self.small_font)
         self._draw_slot_contents(screen)
+        self._draw_socket_content(screen)
+
+    def _draw_socket_content(self, screen):
+        rect = pygame.Rect(*SOCKET_RECT)
+        character_id = self.selected_character.id
+        socketed = self.meta_save.socketed_gem(character_id)
+        dimmed = self._socket_button.disabled
+        lines = self._socket_lines(character_id)
+
+        if socketed:
+            gem_id, _level = socketed
+            icon = get_image(GEM_SPRITES[gem_id], (32, 32))
+            watermark = pygame.transform.scale(icon, (36, 36))
+            watermark.set_alpha(90)
+            screen.blit(watermark, (rect.centerx - 18, rect.centery - 18))
+
+        name_color = (120, 120, 120) if dimmed else (255, 255, 255)
+        name = self.slot_font.render(lines[0], True, name_color)
+        screen.blit(name, (rect.centerx - name.get_width() // 2, rect.y + 3))
+
+        line_color = (100, 100, 100) if dimmed else (170, 170, 170)
+        rendered = [
+            self.tiny_font.render(line, True, line_color)
+            for line in lines[1:]
+        ]
+        total_height = (
+            sum(surface.get_height() for surface in rendered)
+            + 2 * (len(rendered) - 1)
+        )
+        line_y = rect.bottom - 3 - total_height
+        for surface in rendered:
+            screen.blit(
+                surface,
+                (rect.centerx - surface.get_width() // 2, line_y),
+            )
+            line_y += surface.get_height() + 2
 
     def _draw_slot_contents(self, screen):
         for slot_id, x, y, width, height in SLOT_LAYOUT:

@@ -16,6 +16,10 @@ class MetaUpgrade:
     cost_growth: int  # рост цены за каждый купленный уровень
 
     def format_per_level(self) -> str:
+        if self.id == "gem_hunting":
+            # Шансы дропа самоцветов зависят от редкости элитки -
+            # единая цифра за уровень не показывается
+            return ""
         if self.id in ("crit_chance", "exp_gain", "coin_luck"):
             return f"+{self.per_level * 100:.0f}%"
         return f"+{self.per_level:g}"
@@ -86,6 +90,18 @@ META_UPGRADES = [
         max_level=5,
         base_cost=120,
         cost_growth=60,
+    ),
+    MetaUpgrade(
+        id="gem_hunting",
+        name="Огранка",
+        description=(
+            "Открывает выпадение самоцветов с эпических "
+            "и легендарных элиток"
+        ),
+        per_level=0.01,
+        max_level=5,
+        base_cost=250,
+        cost_growth=150,
     ),
 ]
 

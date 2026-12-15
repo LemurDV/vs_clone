@@ -1,12 +1,14 @@
 import pygame
 
 from elements.element_manager import ElementManager
+from elements.fire_element import FireElement
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
 from meta.tree import apply_meta_upgrades
 from meta.weapons import DEFAULT_WEAPON_ID, get_starter_weapon
 from settings import (
     FPS,
+    GEM_FIRE,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     SPAWN_RATE,
@@ -104,6 +106,18 @@ class Game:
         self.player.add_weapon(self.weapon_class())
         if self.meta_save:
             apply_meta_upgrades(self.meta_save, self)
+            self.apply_socketed_element()
+
+    def apply_socketed_element(self):
+        """Самоцвет, вставленный в оружие героя, действует весь забег"""
+        socketed = self.meta_save.socketed_gem(self.character.id)
+        if not socketed:
+            return
+
+        gem_id, level = socketed
+        if gem_id == GEM_FIRE:
+            # add_element запускает и проверку эволюций
+            self.player.add_element(FireElement(level=level))
 
     def request_upgrade_menu(self):
         self.game_paused = True
