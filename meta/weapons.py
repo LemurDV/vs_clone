@@ -4,6 +4,7 @@ from typing import Type
 from weapons import (
     AuraWeapon,
     AxeWeapon,
+    KnifeWeapon,
     LaserBeamWeapon,
     LightningBallWeapon,
     MagicBulletWeapon,
@@ -53,6 +54,13 @@ STARTER_WEAPONS = [
         short_name="Коса",
         weapon_class=ScytheWeapon,
         cost=250,
+    ),
+    StarterWeapon(
+        id="knives",
+        name="Метательные ножи",
+        short_name="Ножи",
+        weapon_class=KnifeWeapon,
+        cost=150,
     ),
     StarterWeapon(
         id="lightning_ball",

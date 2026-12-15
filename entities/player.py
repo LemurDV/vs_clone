@@ -44,7 +44,8 @@ class Player(Entity):
         self.experience_multiplier = EXPERIENCE_MULTIPLIER
         self.level = 1
         self.base_damage = 2.5
-        self.critical_chance = 0.05
+        # Базовый шанс крита нулевой: крит берётся из прокачки и пассивок
+        self.critical_chance = 0.0
         self.critical_damage = 1.5
         self.magnet_radius = MAGNET_RADIUS
         self.size_multiplier = 1.0
