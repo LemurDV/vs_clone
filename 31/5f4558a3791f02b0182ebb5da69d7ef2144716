@@ -1,0 +1,20 @@
+meta/equipment.py
+  h_2a6cdef8f36f37 10,14-16,21-29
+meta/save.py
+  h_2a6cdef8f36f37 115-116
+tests/test_equipment.py
+  h_2a6cdef8f36f37 156-157,159-165,170-177,180,185-200
+ui/equipment_menu.py
+  h_2a6cdef8f36f37 7,11,16,20-35,39-44,50-55,61,79-104,106-107,110,127-128,131,140-151,154-159,165-185,187-191,194-208,210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "315f4558a3791f02b0182ebb5da69d7ef2144716",
+  "prompts": {},
+  "humans": {
+    "h_2a6cdef8f36f37": {
+      "author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
