@@ -4,10 +4,10 @@ from ui.button_menu import ButtonMenu
 
 
 class CharacterMenu(ButtonMenu):
-    """Выбор персонажа: стартовое оружие зависит от персонажа"""
+    """Начало игры: выбор персонажа, затем стартового оружия"""
 
     def __init__(self):
-        super().__init__("ВЫБОР ПЕРСОНАЖА")
+        super().__init__("НАЧАЛО ИГРЫ")
         self.result = None  # Character | None (None - вернулись назад)
         self._build_buttons()
 

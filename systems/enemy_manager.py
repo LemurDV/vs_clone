@@ -30,7 +30,7 @@ from systems.spatial_grid import SpatialGrid
 
 
 class EnemyManager:
-    def __init__(self):
+    def __init__(self, start_tier: int = 1):
         self.enemies = []
         self._active_enemies = []
         self.spatial_grid = SpatialGrid()
@@ -38,7 +38,8 @@ class EnemyManager:
         self.current_difficulty = 1.0
         self.difficulty_check_time = 0
         self.elapsed_minutes = 0
-        self.difficulty_tier = 1
+        # Стартовый тир выбранной сложности, дальше растёт со временем
+        self.difficulty_tier = start_tier
         self.last_elite_spawn_time = pygame.time.get_ticks()
         self.spawn_counter = 0
 
@@ -46,9 +47,14 @@ class EnemyManager:
         self.difficulty_increase_interval = 60000  # Каждую минуту (60000 мс)
         self.difficulty_increase_amount = 0.2
 
-        # Множители для разных параметров врагов
-        self.health_multiplier = 1.0
-        self.damage_multiplier = 1.0
+        # Множители для разных параметров врагов:
+        # выбранная сложность сразу даёт буст за каждый тир выше первого
+        self.health_multiplier = 1.0 + DIFFICULTY_TIER_HEALTH_BONUS * (
+            start_tier - 1
+        )
+        self.damage_multiplier = 1.0 + DIFFICULTY_TIER_DAMAGE_BONUS * (
+            start_tier - 1
+        )
         self.experience_multiplier = 1.0  # Начинаем с 1.0!
         self.speed_multiplier = 1.0
 

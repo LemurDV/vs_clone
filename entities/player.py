@@ -31,11 +31,13 @@ class Player(Entity):
         self.speed = PLAYER_SPEED
         self.health = PLAYER_HEALTH
         self.max_health = PLAYER_HEALTH
-        self.hp_regen = 2
+        # Регенерация задаётся деревом прокачки, по умолчанию её нет
+        self.hp_regen = 0
         self.vampire = 0
         self.last_regent_time = 0
         self.coins = 0
         self.coin_multiplier = 1.0
+        self.materials: dict[str, int] = {}
         self.experience = 0
         self.experience_needed = BASE_EXPERIENCE
         self.experience_multiplier = EXPERIENCE_MULTIPLIER
@@ -175,6 +177,9 @@ class Player(Entity):
 
     def add_coin(self, value: int):
         self.coins += value
+
+    def add_material(self, material_id: str, amount: int = 1):
+        self.materials[material_id] = self.materials.get(material_id, 0) + amount
 
     def increase_coin_multiplier(self, multiplier: float):
         self.coin_multiplier *= multiplier

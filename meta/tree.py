@@ -59,6 +59,15 @@ META_UPGRADES = [
         cost_growth=30,
     ),
     MetaUpgrade(
+        id="hp_regen",
+        name="Регенерация",
+        description="Восстанавливает здоровье со временем",
+        per_level=1,
+        max_level=5,
+        base_cost=60,
+        cost_growth=30,
+    ),
+    MetaUpgrade(
         id="coin_luck",
         name="Золотоискатель",
         description="Повышает шанс выпадения монет с врагов",
@@ -97,6 +106,8 @@ def apply_meta_upgrades(meta_save, game):
             player.critical_chance += upgrade.per_level * level
         elif upgrade.id == "magnet_radius":
             player.magnet_radius += int(upgrade.per_level * level)
+        elif upgrade.id == "hp_regen":
+            player.hp_regen += int(upgrade.per_level * level)
         elif upgrade.id == "exp_gain":
             player.exp_boost += upgrade.per_level * level
         elif upgrade.id == "coin_luck":

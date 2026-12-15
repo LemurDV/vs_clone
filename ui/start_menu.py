@@ -1,61 +1,174 @@
-from meta.characters import Character
+from meta.characters import CHARACTERS
+from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS
 from settings import SCREEN_WIDTH
 from ui.button_menu import ButtonMenu
-from ui.character_menu import CharacterMenu
 from ui.skill_tree_menu import SkillTreeMenu
+from ui.weapon_menu import WeaponMenu
+
+
+# Варианты сложности: стартовый тир врагов в забеге
+DIFFICULTY_OPTIONS = [
+    ("Лёгкая", 1),
+    ("Обычная", 2),
+    ("Сложная", 3),
+]
+
+CELL_WIDTH = 240
+CELL_HEIGHT = 56
+CELL_GAP = 20
+GRID_X = SCREEN_WIDTH // 2 - (3 * CELL_WIDTH + 2 * CELL_GAP) // 2
 
 
 class StartMenu(ButtonMenu):
-    """Микро-меню перед стартом забега: дерево прокачки и выбор персонажа"""
+    """Начало игры: персонаж, стартовое оружие и сложность в одной сетке"""
 
     def __init__(self, meta_save):
         super().__init__("VAMPIRE SURVIVORS CLONE")
         self.meta_save = meta_save
-        self.result: Character | None = None
+        # Результат: (Character, weapon_class, difficulty_tier) или None
+        self.result = None
         self.app_running = True
         self.gold_label = f"Золото: {meta_save.gold}"
+        self.selected_character = CHARACTERS[0]
+        self.selected_weapon = self._find_owned_weapon(DEFAULT_WEAPON_ID)
+        self.selected_difficulty = 1
         self._build_buttons()
 
-    def _build_buttons(self):
-        center_x = SCREEN_WIDTH // 2
-        self.buttons = [
-            self.make_button(
-                center_x - 110,
-                200,
-                220,
-                44,
-                "1 - Дерево прокачки",
-                self._open_skill_tree,
-            ),
-            self.make_button(
-                center_x - 110,
-                264,
-                220,
-                44,
-                "2 - Выбор персонажа",
-                self._open_character_menu,
-            ),
+    def _find_owned_weapon(self, weapon_id):
+        for weapon in STARTER_WEAPONS:
+            if weapon.id == weapon_id and self.meta_save.is_weapon_owned(
+                weapon.id
+            ):
+                return weapon
+        return STARTER_WEAPONS[0]
+
+    def _owned_weapons(self):
+        return [
+            weapon
+            for weapon in STARTER_WEAPONS
+            if self.meta_save.is_weapon_owned(weapon.id)
         ]
+
+    def _build_buttons(self):
+        self.gold_label = f"Золото: {self.meta_save.gold}"
+        self.buttons = []
+
+        # Ряд 1: персонажи
+        for index, character in enumerate(CHARACTERS):
+            self.buttons.append(
+                self.make_button(
+                    self._cell_x(index),
+                    140,
+                    CELL_WIDTH,
+                    CELL_HEIGHT,
+                    character.name,
+                    lambda selected=character: self._select_character(selected),
+                    selected=self.selected_character is character,
+                )
+            )
+
+        # Ряд 2: купленные стартовые оружия
+        for index, weapon in enumerate(self._owned_weapons()):
+            self.buttons.append(
+                self.make_button(
+                    self._cell_x(index),
+                    210,
+                    CELL_WIDTH,
+                    CELL_HEIGHT,
+                    weapon.name,
+                    lambda selected=weapon: self._select_weapon(selected),
+                    selected=self.selected_weapon is weapon,
+                )
+            )
+
+        # Подпись сложности (неактивная кнопка вместо текстового лейбла)
+        self.buttons.append(
+            self.make_button(
+                self._cell_x(0),
+                300,
+                3 * CELL_WIDTH + 2 * CELL_GAP,
+                36,
+                "СЛОЖНОСТЬ",
+                lambda: None,
+                disabled=True,
+            )
+        )
+
+        # Ряд 3: сложность
+        for index, (name, tier) in enumerate(DIFFICULTY_OPTIONS):
+            self.buttons.append(
+                self.make_button(
+                    self._cell_x(index),
+                    350,
+                    CELL_WIDTH,
+                    48,
+                    name,
+                    lambda tier=tier: self._select_difficulty(tier),
+                    selected=self.selected_difficulty == tier,
+                )
+            )
+
+        # Ряд 4: действия
+        actions = [
+            ("В БОЙ", self._start_run),
+            ("Дерево прокачки", self._open_skill_tree),
+            ("Магазин оружий", self._open_weapon_shop),
+        ]
+        for index, (label, on_click) in enumerate(actions):
+            self.buttons.append(
+                self.make_button(
+                    self._cell_x(index),
+                    430,
+                    CELL_WIDTH,
+                    56,
+                    label,
+                    on_click,
+                )
+            )
+
+    def _cell_x(self, index):
+        return GRID_X + index * (CELL_WIDTH + CELL_GAP)
+
+    def _select_character(self, character):
+        self.selected_character = character
+        self._build_buttons()
+
+    def _select_weapon(self, weapon):
+        self.selected_weapon = weapon
+        self._build_buttons()
+
+    def _select_difficulty(self, tier):
+        self.selected_difficulty = tier
+        self._build_buttons()
+
+    def _start_run(self):
+        self.result = (
+            self.selected_character,
+            self.selected_weapon.weapon_class,
+            self.selected_difficulty,
+        )
+        self.active = False
 
     def _open_skill_tree(self):
         if not SkillTreeMenu(self.meta_save).run():
             # Крест окна в подменю - закрываем приложение
             self.app_running = False
             self.active = False
-        self.gold_label = f"Золото: {self.meta_save.gold}"
+            return
+        self._build_buttons()
 
-    def _open_character_menu(self):
-        menu = CharacterMenu()
-        if not menu.run():
+    def _open_weapon_shop(self):
+        if not WeaponMenu(self.meta_save).run():
             self.app_running = False
             self.active = False
             return
-        self.result = menu.result
-        if self.result is not None:
-            self.active = False
+        self.selected_weapon = self._find_owned_weapon(
+            self.selected_weapon.id
+        )
+        self._build_buttons()
 
     def run(self):
-        """Вернуть выбранного персонажа или None (выход из приложения)"""
+        """Вернуть (персонаж, класс оружия, тир сложности) или None (выход)"""
         super().run()
         return self.result
 

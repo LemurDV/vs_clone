@@ -1,0 +1,73 @@
+from dataclasses import dataclass
+from typing import Type
+
+from weapons import (
+    AuraWeapon,
+    AxeWeapon,
+    LaserBeamWeapon,
+    LightningBallWeapon,
+    MagicBulletWeapon,
+    ScytheWeapon,
+)
+
+
+@dataclass(frozen=True)
+class StarterWeapon:
+    """Стартовое оружие из общего пула: покупается золотом мета-прогрессии.
+
+    cost == 0 - стартовое оружие по умолчанию, доступно изначально.
+    """
+
+    id: str
+    name: str
+    weapon_class: Type
+    cost: int
+
+
+STARTER_WEAPONS = [
+    StarterWeapon(
+        id="magic_bullet",
+        name="Магические пульки",
+        weapon_class=MagicBulletWeapon,
+        cost=0,
+    ),
+    StarterWeapon(
+        id="aura",
+        name="Аура",
+        weapon_class=AuraWeapon,
+        cost=150,
+    ),
+    StarterWeapon(
+        id="axe",
+        name="Метательный топор",
+        weapon_class=AxeWeapon,
+        cost=200,
+    ),
+    StarterWeapon(
+        id="scythe",
+        name="Смертельная коса",
+        weapon_class=ScytheWeapon,
+        cost=250,
+    ),
+    StarterWeapon(
+        id="lightning_ball",
+        name="Шар молний",
+        weapon_class=LightningBallWeapon,
+        cost=300,
+    ),
+    StarterWeapon(
+        id="laser_beam",
+        name="Лазерный луч",
+        weapon_class=LaserBeamWeapon,
+        cost=400,
+    ),
+]
+
+DEFAULT_WEAPON_ID = "magic_bullet"
+
+
+def get_starter_weapon(weapon_id: str) -> StarterWeapon:
+    for weapon in STARTER_WEAPONS:
+        if weapon.id == weapon_id:
+            return weapon
+    raise KeyError(f"Неизвестное стартовое оружие: {weapon_id}")

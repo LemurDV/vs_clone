@@ -11,12 +11,14 @@ class Button:
         on_click,
         disabled: bool = False,
         hint: str = "",
+        selected: bool = False,
     ):
         self.rect = rect
         self.label = label
         self.on_click = on_click
         self.disabled = disabled
         self.hint = hint  # подпись второй строкой (серым)
+        self.selected = selected  # красная рамка у выбранного варианта
         self.hovered = False
 
     def handle_mouse_motion(self, mouse_pos):
@@ -33,7 +35,10 @@ class Button:
     def draw(self, screen, font, small_font):
         border_color = (255, 255, 255, 60)
         label_color = (120, 120, 120)
-        if not self.disabled:
+        if self.selected:
+            border_color = (255, 60, 60)
+            label_color = (255, 255, 255)
+        elif not self.disabled:
             border_color = (255, 255, 0) if self.hovered else (255, 255, 255)
             label_color = (255, 255, 255)
 
