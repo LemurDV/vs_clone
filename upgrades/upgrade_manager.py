@@ -2,8 +2,9 @@ import random
 
 from loguru import logger
 
-from settings import MAX_PASSIVES, MAX_WEAPONS, PASSIVE_MAX_LEVEL
+from settings import MAX_PASSIVES, MAX_WEAPONS
 from upgrades.passives import (
+    CooldownUpgrade,
     CriticalChanceUpgrade,
     CriticalDamageUpgrade,
     DamageUpgrade,
@@ -11,6 +12,7 @@ from upgrades.passives import (
     HealthUpgrade,
     HPRegenUpgrade,
     MagnetRadiusUpgrade,
+    ProjectileUpgrade,
     SizeUpgrade,
     SpeedUpgrade,
     VampireUpgrade,
@@ -52,6 +54,8 @@ class UpgradeManager:
                 CriticalDamageUpgrade(),
                 VampireUpgrade(),
                 SizeUpgrade(),
+                CooldownUpgrade(),
+                ProjectileUpgrade(),
             ]
         )
 
@@ -102,7 +106,7 @@ class UpgradeManager:
                 if level == 0:
                     if len(owned_passives) < MAX_PASSIVES:
                         available.append(upgrade)
-                elif level < PASSIVE_MAX_LEVEL:
+                elif level < upgrade.max_level:
                     available.append(upgrade)
 
         logger.trace(f"Пул улучшений: {[u.name for u in available]}")

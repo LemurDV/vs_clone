@@ -7,8 +7,9 @@ EXP_ORB_SPEED = 5
 # Опыт элиты уже учтён в её experience_value; задел под будущий лут -
 # новые ключи (materials, gear и т.д.) добавляются сюда без правки логики.
 # scraps - тряпки для прокачки брони, качество совпадает с редкостью элитки.
+# Шанс и количество тряпок одинаковы для всех редкостей.
 ELITE_DROP_TABLE = {
-    "rare": {"coins": (3, 5), "potion": 1.0, "scraps": (1, 2)},
-    "epic": {"coins": (8, 12), "potion": 1.0, "scraps": (3, 4)},
-    "legendary": {"coins": (20, 30), "potion": 1.0, "scraps": (5, 8)},
+    "rare": {"coins": (3, 5), "potion": 1.0, "scraps": (1, 2), "scraps_chance": 0.7},
+    "epic": {"coins": (8, 12), "potion": 1.0, "scraps": (1, 2), "scraps_chance": 0.7},
+    "legendary": {"coins": (20, 30), "potion": 1.0, "scraps": (1, 2), "scraps_chance": 0.7},
 }

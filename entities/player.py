@@ -50,6 +50,10 @@ class Player(Entity):
         self.critical_damage = 1.5
         self.magnet_radius = MAGNET_RADIUS
         self.size_multiplier = 1.0
+        # Снижение кулдаунов оружия (шлем): 1.0 - без снижения
+        self.cooldown_multiplier = 1.0
+        # Бонусные снаряды оружию (поножи): +1 каждые 5 уровней прокачки
+        self.bonus_projectiles = 0
         self.exp_boost = 1
         self.damage_multiplier = 1.0
         self.weapons = {}

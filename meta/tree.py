@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from meta.equipment import EQUIPMENT_SLOT_IDS, EQUIPMENT_STATS
+from settings.equipment import PROJECTILE_BONUS_EVERY_LEVELS
 
 
 @dataclass(frozen=True)
@@ -153,3 +154,18 @@ def apply_equipment_stats(meta_save, game):
             player.critical_chance += bonus
         elif slot_id == "weapon":
             player.base_damage += int(bonus)
+        elif slot_id == "shoulders":
+            # Размер атак - множитель: прибавляем к 1.0 базе
+            player.increase_weapon_size(1 + bonus)
+        elif slot_id == "bracers":
+            player.critical_damage += bonus
+        elif slot_id == "boots":
+            player.speed += bonus
+        elif slot_id == "helmet":
+            # per_level отрицательный: множитель кулдаунов снижается
+            player.cooldown_multiplier += bonus
+        elif slot_id == "legs":
+            # +1 снаряд за каждые PROJECTILE_BONUS_EVERY_LEVELS уровней
+            player.bonus_projectiles += (
+                level // PROJECTILE_BONUS_EVERY_LEVELS * stat["per_level"]
+            )

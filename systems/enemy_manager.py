@@ -12,6 +12,12 @@ from entities.enemy_rarity import (
 )
 from settings import (
     DESPAWN_DISTANCE,
+    DIFFICULTY_DAMAGE_PER_MINUTE,
+    DIFFICULTY_EXP_PER_MINUTE,
+    DIFFICULTY_HEALTH_PER_MINUTE,
+    DIFFICULTY_INCREASE_AMOUNT,
+    DIFFICULTY_INCREASE_INTERVAL,
+    DIFFICULTY_SPEED_PER_MINUTE,
     DIFFICULTY_TIER_DAMAGE_BONUS,
     DIFFICULTY_TIER_HEALTH_BONUS,
     DIFFICULTY_TIER_INTERVAL,
@@ -19,14 +25,23 @@ from settings import (
     ELITE_EPIC_WEIGHT_RISE,
     ELITE_LEGENDARY_WEIGHT_RISE,
     ELITE_MAX_ON_MAP,
+    ELITE_PACK_MAX,
+    ELITE_PACK_MIN,
+    ELITE_PACK_SPREAD,
     ELITE_RARE_WEIGHT_DROP,
+    ELITE_RARE_WEIGHT_FLOOR,
     ELITE_SPAWN_INTERVAL,
+    ENEMY_TYPES,
+    MAX_ENEMIES_EXTRA_PER_LEVEL,
     MAX_ENEMIES_ON_SCREEN,
-    RANGED_ENEMY_EVERY,
     SPAWN_MAX_DISTANCE,
     SPAWN_MIN_DISTANCE,
 )
 from systems.spatial_grid import SpatialGrid
+
+
+# Пул обычных спавнов; веса берутся из ENEMY_TYPES[type_key].spawn_weight
+ENEMY_POOL = (SlimeEnemy, BigSlimeEnemy, BatEnemy, CasterEnemy)
 
 
 class EnemyManager:
@@ -41,11 +56,10 @@ class EnemyManager:
         # Стартовый тир выбранной сложности, дальше растёт со временем
         self.difficulty_tier = start_tier
         self.last_elite_spawn_time = pygame.time.get_ticks()
-        self.spawn_counter = 0
 
         # Настройки прогрессии сложности
-        self.difficulty_increase_interval = 60000  # Каждую минуту (60000 мс)
-        self.difficulty_increase_amount = 0.2
+        self.difficulty_increase_interval = DIFFICULTY_INCREASE_INTERVAL
+        self.difficulty_increase_amount = DIFFICULTY_INCREASE_AMOUNT
 
         # Множители для разных параметров врагов:
         # выбранная сложность сразу даёт буст за каждый тир выше первого
@@ -59,10 +73,10 @@ class EnemyManager:
         self.speed_multiplier = 1.0
 
         # На сколько увеличивать каждый множитель за минуту
-        self.health_increase_per_minute = 0.25  # +25% здоровья в минуту
-        self.damage_increase_per_minute = 0.12  # +12% урона в минуту
-        self.exp_increase_per_minute = 20.0
-        self.speed_increase_per_minute = 0.05  # +5% скорости в минуту
+        self.health_increase_per_minute = DIFFICULTY_HEALTH_PER_MINUTE
+        self.damage_increase_per_minute = DIFFICULTY_DAMAGE_PER_MINUTE
+        self.exp_increase_per_minute = DIFFICULTY_EXP_PER_MINUTE
+        self.speed_increase_per_minute = DIFFICULTY_SPEED_PER_MINUTE
 
     @property
     def active_enemies(self):
@@ -91,7 +105,9 @@ class EnemyManager:
     def update_difficulty(self, player):
         """Обновляем сложность с течением времени"""
         current_time = pygame.time.get_ticks()
-        new_elapsed_minutes = (current_time - self.start_time) // 60000
+        new_elapsed_minutes = (
+            current_time - self.start_time
+        ) // DIFFICULTY_INCREASE_INTERVAL
 
         if new_elapsed_minutes > self.elapsed_minutes:
             self.elapsed_minutes = new_elapsed_minutes
@@ -151,6 +167,27 @@ class EnemyManager:
             f"аффиксы: {[affix.name for affix in base_enemy.affixes]}"
         )
         self.enemies.append(base_enemy)
+        self.spawn_minion_pack(base_enemy, rarity)
+
+    def spawn_minion_pack(self, leader, rarity):
+        """Свита элиты в стиле Diablo: 2-4 усиленных миньона того же типа.
+
+        Миньоны жирнее обычных мобов, но без аффиксов и элитного дропа -
+        ресурсы падают только с предводителя.
+        """
+        base_type = type(leader)
+        count = random.randint(ELITE_PACK_MIN, ELITE_PACK_MAX)
+        for _ in range(count):
+            mx = leader.x + random.randint(-ELITE_PACK_SPREAD, ELITE_PACK_SPREAD)
+            my = leader.y + random.randint(-ELITE_PACK_SPREAD, ELITE_PACK_SPREAD)
+            minion = base_type(mx, my)
+            self.apply_difficulty_modifiers(minion)
+            minion.apply_minion(rarity)
+            minion.escort_color = ELITE_RARITIES[rarity].color
+            minion.pack_leader = leader
+            self.enemies.append(minion)
+
+        logger.info(f"Свита элиты: {count} миньонов ({base_type.__name__})")
 
     def randomize_x_y(self, player):
         """Точка на кольце вокруг игрока за пределами экрана"""
@@ -169,7 +206,7 @@ class EnemyManager:
         """
         tier_shift = self.difficulty_tier - 1
         return [
-            max(10, 70 - ELITE_RARE_WEIGHT_DROP * tier_shift),
+            max(ELITE_RARE_WEIGHT_FLOOR, 70 - ELITE_RARE_WEIGHT_DROP * tier_shift),
             25 + ELITE_EPIC_WEIGHT_RISE * tier_shift,
             5 + ELITE_LEGENDARY_WEIGHT_RISE * tier_shift,
         ]
@@ -178,7 +215,9 @@ class EnemyManager:
         """Создание нового врага с учетом сложности"""
         self.update_difficulty(player)
 
-        max_enemies = MAX_ENEMIES_ON_SCREEN + (current_level * 5)
+        max_enemies = MAX_ENEMIES_ON_SCREEN + (
+            current_level * MAX_ENEMIES_EXTRA_PER_LEVEL
+        )
         if len(self.enemies) >= max_enemies:
             return
 
@@ -190,17 +229,13 @@ class EnemyManager:
         self.enemies.append(base_enemy)
 
     def pick_enemy_type(self, x, y):
-        """Каждый N-й спавн - дальнобойный, остальные - взвешенный пул"""
-        self.spawn_counter += 1
-        if self.spawn_counter % RANGED_ENEMY_EVERY == 0:
-            return CasterEnemy(x, y)
-
-        roll = random.random()
-        if roll < 0.5:
-            return SlimeEnemy(x, y)
-        elif roll < 0.85:
-            return BatEnemy(x, y)
-        return BigSlimeEnemy(x, y)
+        """Взвешенный выбор моба: веса в реестре ENEMY_TYPES.spawn_weight"""
+        weights = [
+            ENEMY_TYPES[enemy_class.type_key].spawn_weight
+            for enemy_class in ENEMY_POOL
+        ]
+        enemy_class = random.choices(ENEMY_POOL, weights=weights)[0]
+        return enemy_class(x, y)
 
     def apply_difficulty_modifiers(self, enemy):
         """Применяем модификаторы сложности к врагу"""

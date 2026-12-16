@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pygame
 
 from entities.enemies import BatEnemy, BigSlimeEnemy, CasterEnemy, SlimeEnemy
@@ -6,9 +8,10 @@ from entities.enemy_rarity import Rarity
 from game import Game
 from settings import (
     ENEMY_PROJECTILE_MAX_DISTANCE,
-    RANGED_ENEMY_EVERY,
+    ENEMY_TYPES,
     RANGED_SHOOT_RANGE,
 )
+from systems.enemy_manager import ENEMY_POOL
 
 
 def test_projectile_flies_straight_and_hits_player():
@@ -92,15 +95,28 @@ def test_caster_keeps_contact_damage():
     assert game.player.health < health_before
 
 
-def test_every_tenth_spawn_is_ranged():
+def test_ranged_spawn_follows_registry_weights():
     game = Game()
     manager = game.enemy_manager
 
-    for _ in range(RANGED_ENEMY_EVERY):
-        manager.spawn_enemy(current_level=game.player.level, player=game.player)
+    # Выбор класса идёт через random.choices с весами из реестра:
+    # подменяем его и проверяем, что вернулся кастер
+    with patch(
+        "systems.enemy_manager.random.choices", return_value=[CasterEnemy]
+    ) as choices_mock:
+        for _ in range(3):
+            manager.spawn_enemy(
+                current_level=game.player.level, player=game.player
+            )
 
-    casters = [e for e in manager.enemies if isinstance(e, CasterEnemy)]
-    assert len(casters) == 1
+    assert all(
+        isinstance(enemy, CasterEnemy) for enemy in manager.enemies
+    )
+    weights = choices_mock.call_args.kwargs["weights"]
+    assert weights == [
+        ENEMY_TYPES[enemy_class.type_key].spawn_weight
+        for enemy_class in ENEMY_POOL
+    ]
 
 
 def test_big_slime_is_stronger_regular_mob():

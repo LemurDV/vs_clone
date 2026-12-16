@@ -3,6 +3,7 @@ from entities.player import Player
 from systems.evolution_manager import WeaponEvolutionManager
 from upgrades import (
     AuraUpgrade,
+    CooldownUpgrade,
     CriticalChanceUpgrade,
     CriticalDamageUpgrade,
     DamageUpgrade,
@@ -12,6 +13,7 @@ from upgrades import (
     LaserBeamUpgrade,
     LightningBallUpgrade,
     MagnetRadiusUpgrade,
+    ProjectileUpgrade,
     ScytheUpgrade,
     SizeUpgrade,
     SpeedUpgrade,
@@ -40,7 +42,7 @@ def test_full_pool_for_fresh_player():
     player = fresh_player()
 
     pool = manager.available_upgrades(player)
-    assert len(pool) == 17, names(pool)
+    assert len(pool) == 19, names(pool)
     assert all(not isinstance(u, CoinUpgrade) for u in pool)
     assert len(manager.get_random_upgrades(count=3, player=player)) == 3
 
@@ -58,7 +60,7 @@ def test_weapon_slots_full_only_owned_weapons(monkeypatch):
         "scythe",
         "magic_bullet",
     }
-    assert len(pool) == 12  # 2 оружия + 10 пассивок
+    assert len(pool) == 14  # 2 оружия + 12 пассивок
 
 
 def test_all_weapons_owned_pool_contains_everything(monkeypatch):
@@ -76,7 +78,7 @@ def test_all_weapons_owned_pool_contains_everything(monkeypatch):
     monkeypatch.setattr(upgrade_manager_module, "MAX_WEAPONS", 6)
 
     pool = manager.available_upgrades(player)
-    assert len(pool) == 16, names(pool)
+    assert len(pool) == 18, names(pool)
 
 
 def test_everything_maxed_gives_coin_upgrade(monkeypatch):
@@ -105,6 +107,9 @@ def test_everything_maxed_gives_coin_upgrade(monkeypatch):
         player.add_upgrade(CriticalDamageUpgrade())
         player.add_upgrade(VampireUpgrade())
         player.add_upgrade(SizeUpgrade())
+        player.add_upgrade(CooldownUpgrade())
+    for _ in range(2):
+        player.add_upgrade(ProjectileUpgrade())
 
     pool = manager.available_upgrades(player)
     assert len(pool) == 1 and isinstance(pool[0], CoinUpgrade)
@@ -143,3 +148,29 @@ def test_scythe_evolution_via_blood_element():
     assert "scythe" not in player.weapons
     assert player.weapons["blood_scythe"].level == scythe.level
     assert not player.evolution_manager.check_evolutions(player)
+
+
+def test_cooldown_passive_reduces_weapon_cooldowns():
+    player = fresh_player()
+    base = player.cooldown_multiplier
+
+    player.add_upgrade(CooldownUpgrade())
+    player.add_upgrade(CooldownUpgrade())
+
+    assert abs(player.cooldown_multiplier - (base - 0.06)) < 1e-9
+
+
+def test_projectile_passive_caps_at_two_levels():
+    player = fresh_player()
+
+    player.add_upgrade(ProjectileUpgrade())
+    player.add_upgrade(ProjectileUpgrade())
+    assert player.bonus_projectiles == 2
+
+    # Третий уровень не предлагается пулом - максимум 2
+    pool = UpgradeManager().available_upgrades(player)
+    assert not any(isinstance(u, ProjectileUpgrade) for u in pool)
+
+
+def test_default_passive_max_level_stays_five():
+    assert CooldownUpgrade().max_level == 5

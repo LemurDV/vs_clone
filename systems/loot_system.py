@@ -71,9 +71,10 @@ class LootSystem:
         if random.random() < table.get("potion", 0.0):
             game.add_loot_item(HealthPotion(x, y))
 
-        # Тряпки для прокачки брони: качество совпадает с редкостью элитки
+        # Тряпки для прокачки брони: качество совпадает с редкостью элитки,
+        # шанс и количество одинаковы для всех редкостей
         scraps_range = table.get("scraps")
-        if scraps_range:
+        if scraps_range and random.random() < table.get("scraps_chance", 1.0):
             material_id = RARITY_MATERIALS[
                 ELITE_RARITIES[enemy.rarity].drop_key
             ]

@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Type
 
 from assets.cache import get_image
+from settings import PASSIVE_MAX_LEVEL
 
 
 class Upgrade(ABC):
@@ -14,6 +15,7 @@ class Upgrade(ABC):
         image_path=None,
         weapon_name: str | None = None,
         weapon_class: Type | None = None,
+        max_level: int = PASSIVE_MAX_LEVEL,
     ):
         self.name = name
         self.description = description
@@ -21,6 +23,8 @@ class Upgrade(ABC):
         # Для апгрейдов оружия: имя оружия, к которому относится апгрейд
         self.weapon_name = weapon_name
         self.weapon_class = weapon_class
+        # Максимум уровней пассивки (у оружия свой max_level)
+        self.max_level = max_level
         self.image = None
         self.load_image()
 

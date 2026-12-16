@@ -17,6 +17,7 @@ from settings import (
     FIRE_MAX_LEVEL,
     GEM_FIRE,
     GEM_SPRITES,
+    PROJECTILE_BONUS_EVERY_LEVELS,
     SCREEN_WIDTH,
     gem_upgrade_cost,
 )
@@ -51,7 +52,8 @@ class EquipmentMenu(ButtonMenu):
 
     Вся информация слота - внутри его кубика: имя, уровень,
     цена следующей проточки и прирост стата. Иконка предмета
-    в цвете тира - фоном кубика.
+    в цвете тира - фоном кубика, рамка кубика - тоже в цвете тира:
+    редкость видна сразу.
     """
 
     def __init__(self, meta_save):
@@ -183,12 +185,26 @@ class EquipmentMenu(ButtonMenu):
             self.meta_save.save()
         self._build_buttons()
 
-    def _format_bonus(self, slot_id: str, level: int) -> str:
-        per_level = EQUIPMENT_STATS[slot_id]["per_level"]
-        total = per_level * level
-        if per_level < 1:
-            return f"+{total * 100:.0f}%"
-        return f"+{total:g}"
+    def _stat_value(self, slot_id: str, level: int) -> str:
+        """Текущий показатель стата - что даёт эта экипировка сейчас"""
+        stat = EQUIPMENT_STATS[slot_id]
+        unit = stat.get("unit")
+        if unit == "projectiles":
+            count = stat["per_level"] * (
+                level // PROJECTILE_BONUS_EVERY_LEVELS
+            )
+            if count == 1:
+                word = "снаряд"
+            elif 2 <= count <= 4:
+                word = "снаряда"
+            else:
+                word = "снарядов"
+            return f"+{count:g} {word}"
+
+        total = stat["per_level"] * level
+        if unit == "percent":
+            return f"{total * 100:g}% {stat['short']}"
+        return f"+{total:g} {stat['short']}"
 
     def _slot_lines(self, slot_id: str) -> list[str]:
         """Строки текста внутри кубика слота (компактно, для узкого кубика)"""
@@ -199,15 +215,15 @@ class EquipmentMenu(ButtonMenu):
         level = self.meta_save.equipment_level(
             self.selected_character.id, slot_id
         )
+        stat_line = self._stat_value(slot_id, level)
         if level >= MAX_EQUIPMENT_LEVEL:
-            return [slot.short_name, f"ур.{level} МАКС"]
+            return [slot.short_name, stat_line, "МАКС"]
 
         material_id, count, gold = upgrade_cost(level)
         material = ARMOR_MATERIALS[material_id]
-        gain = f"{self._format_bonus(slot_id, 1)}/ур."
         return [
             slot.short_name,
-            f"ур.{level} {gain}",
+            stat_line,
             f"{count} {material.short_name}+{gold}з",
         ]
 
@@ -265,13 +281,21 @@ class EquipmentMenu(ButtonMenu):
                 level = self.meta_save.equipment_level(
                     self.selected_character.id, slot_id
                 )
-                icon = get_equipment_icon(slot_id, tier_for_level(level).color)
+                tier = tier_for_level(level)
+                icon = get_equipment_icon(slot_id, tier.color)
                 watermark = pygame.transform.scale(icon, (44, 44))
                 watermark.set_alpha(90)
                 screen.blit(
                     watermark,
                     (rect.centerx - 22, rect.centery - 22),
                 )
+
+                # Рамка кубика - цветом тира редкости: толще при
+                # наведении/выборе, чтобы фидбек не терялся
+                border_width = 4 if button.selected else (
+                    3 if button.hovered else 2
+                )
+                pygame.draw.rect(screen, tier.color, rect, border_width)
 
             # Имя слота сверху
             name_color = (120, 120, 120) if dimmed else (255, 255, 255)

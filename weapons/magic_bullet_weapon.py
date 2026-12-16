@@ -57,7 +57,10 @@ class MagicBulletWeapon(Weapon):
             return
 
         # Сколько пуль можем выпустить
-        bullets_to_shoot = self.max_projectiles - len(self.projectiles)
+        bullets_to_shoot = (
+            self.max_projectiles + self.projectile_bonus()
+            - len(self.projectiles)
+        )
 
         if bullets_to_shoot <= 0:
             return

@@ -134,9 +134,11 @@ class LaserBeamWeapon(Weapon):
     def _create_beams(self, player_center):
         self.active_beams.clear()
 
-        for i in range(self.beam_count):
+        # Бонусные снаряды владельца (поножи) добавляют лучи
+        total_beams = self.beam_count + self.projectile_bonus()
+        for i in range(total_beams):
             # Равномерно распределяем лучи по кругу
-            angle_offset = (i / self.beam_count) * 2 * math.pi
+            angle_offset = (i / total_beams) * 2 * math.pi
 
             self.active_beams.append(
                 {
