@@ -15,6 +15,19 @@ from settings.colors import (
     XP_BAR,
     YELLOW,
 )
+from settings.elements import (
+    FIRE_EFFECT_STEP,
+    FIRE_MAX_LEVEL,
+    GEM_DROP_CHANCES,
+    GEM_DROP_MAX_LEVEL,
+    GEM_FIRE,
+    GEM_IDS,
+    GEM_SPRITES,
+    GEM_UPGRADE_GOLD_BASE,
+    fire_burn_chance,
+    fire_burn_damage_ratio,
+    gem_upgrade_cost,
+)
 from settings.enemies import (
     BASE_ENEMIES_NUMBER,
     DESPAWN_DISTANCE,

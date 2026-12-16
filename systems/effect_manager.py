@@ -53,8 +53,7 @@ class EffectManager:
         )
 
     @staticmethod
-    def create_burn_effect(source_weapon):
-        base_damage = 1
+    def create_burn_effect(source_weapon, base_damage: int = 1):
         return StatusEffect(
             effect_type=EffectType.BURN,
             damage_per_tick=base_damage,

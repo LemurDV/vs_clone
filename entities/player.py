@@ -39,6 +39,7 @@ class Player(Entity):
         self.coins = 0
         self.coin_multiplier = 1.0
         self.materials: dict[str, int] = {}
+        self.gems: dict[str, int] = {}
         self.experience = 0
         self.experience_needed = BASE_EXPERIENCE
         self.experience_multiplier = EXPERIENCE_MULTIPLIER
@@ -182,6 +183,9 @@ class Player(Entity):
 
     def add_material(self, material_id: str, amount: int = 1):
         self.materials[material_id] = self.materials.get(material_id, 0) + amount
+
+    def add_gem(self, gem_id: str, amount: int = 1):
+        self.gems[gem_id] = self.gems.get(gem_id, 0) + amount
 
     def increase_coin_multiplier(self, multiplier: float):
         self.coin_multiplier *= multiplier

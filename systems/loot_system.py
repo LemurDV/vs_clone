@@ -3,10 +3,16 @@ import random
 from entities.enemy_rarity import ELITE_RARITIES
 from entities.loot.coin import Coin
 from entities.loot.experience_orb import ExperienceOrb
+from entities.loot.gem_drop import GemDrop
 from entities.loot.health_potion import HealthPotion
 from entities.loot.material_drop import MaterialDrop
 from meta.equipment import RARITY_MATERIALS
-from settings import ELITE_COIN_BONUS_PER_TIER, ELITE_DROP_TABLE
+from settings import (
+    ELITE_COIN_BONUS_PER_TIER,
+    ELITE_DROP_TABLE,
+    GEM_DROP_CHANCES,
+    GEM_FIRE,
+)
 
 
 class LootSystem:
@@ -80,7 +86,24 @@ class LootSystem:
                     )
                 )
 
+        self.try_drop_gem(game, enemy, x, y)
+
         # Задел под будущий лут: ключи таблицы расширяются без правки логики
+
+    def try_drop_gem(self, game, enemy, x, y):
+        """Самоцвет с эпической/легендарной элитки, если открыта "Огранка"."""
+        meta_save = getattr(game, "meta_save", None)
+        gem_level = meta_save.meta_level("gem_hunting") if meta_save else 0
+        if gem_level <= 0:
+            return
+
+        drop_key = ELITE_RARITIES[enemy.rarity].drop_key
+        chances = GEM_DROP_CHANCES.get(drop_key)
+        if not chances:
+            return
+
+        if random.random() < chances[gem_level - 1]:
+            game.add_loot_item(GemDrop(x, y, GEM_FIRE))
 
     def create_loot(self, loot_type, x, y, game):
         """Создать конкретный лут"""

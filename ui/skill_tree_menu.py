@@ -30,6 +30,8 @@ class SkillTreeMenu(ButtonMenu):
         level = self.meta_save.meta_level(upgrade.id)
         label = f"{upgrade.name}: ур. {level}/{upgrade.max_level}"
         hint = upgrade.description
+        if upgrade.format_per_level():
+            hint += f" ({upgrade.format_per_level()})"
 
         if level >= upgrade.max_level:
             label += " - МАКС"
