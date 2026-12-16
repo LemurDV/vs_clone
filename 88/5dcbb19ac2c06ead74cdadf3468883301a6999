@@ -1,0 +1,21 @@
+tests/test_affixes.py
+  s_444b78f4aa32c3::t_576aba3f8dcac7 1-232
+tests/test_ranged.py
+  s_444b78f4aa32c3::t_fc8a142dbe332c 1-2,11,14,98,102-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "885dcbb19ac2c06ead74cdadf3468883301a6999",
+  "prompts": {},
+  "sessions": {
+    "s_444b78f4aa32c3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8288346dffeaFaFTKjwsttZVU",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
