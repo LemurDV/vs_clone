@@ -4,6 +4,7 @@ from elements.element_manager import ElementManager
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
 from meta.tree import apply_meta_upgrades
+from meta.weapons import DEFAULT_WEAPON_ID, get_starter_weapon
 from settings import (
     FPS,
     SCREEN_HEIGHT,
@@ -28,6 +29,8 @@ class Game:
     def __init__(
         self,
         character: Character | None = None,
+        weapon_class: type | None = None,
+        difficulty_tier: int = 1,
         meta_save=None,
     ):
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
@@ -41,6 +44,11 @@ class Game:
         self.player_died = False
         self.font = pygame.font.Font(None, 24)
         self.character = character if character else CHARACTERS[0]
+        self.weapon_class = (
+            weapon_class
+            if weapon_class
+            else get_starter_weapon(DEFAULT_WEAPON_ID).weapon_class
+        )
         self.meta_save = meta_save
 
         # Игровые объекты
@@ -71,7 +79,7 @@ class Game:
         # Системы
         self.camera = Camera()
         self.camera.follow(self.player.rect)
-        self.enemy_manager = EnemyManager()
+        self.enemy_manager = EnemyManager(start_tier=difficulty_tier)
         self.collision_system = CollisionSystem(self)
         # upgrades
         self.upgrade_manager = UpgradeManager()
@@ -92,8 +100,8 @@ class Game:
         self.init_game()
 
     def init_game(self):
-        """Инициализация игры: стартовое оружие от персонажа + дерево прокачки"""
-        self.player.add_weapon(self.character.weapon_class())
+        """Инициализация игры: выбранное стартовое оружие + дерево прокачки"""
+        self.player.add_weapon(self.weapon_class())
         if self.meta_save:
             apply_meta_upgrades(self.meta_save, self)
 

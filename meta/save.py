@@ -1,20 +1,31 @@
 import json
 
 from meta.characters import Character
+from meta.equipment import (
+    ARMOR_MATERIALS,
+    EQUIPMENT_SLOT_IDS,
+    MAX_EQUIPMENT_LEVEL,
+    upgrade_cost,
+)
 from meta.tree import META_UPGRADES
+from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
 
 
 class MetaSave:
     """Текстовая (JSON) мини-бд мета-прогрессии.
 
     Единственная точка чтения/записи данных между забегами:
-    накопленное золото и уровни улучшений дерева прокачки.
+    накопленное золото, уровни улучшений дерева прокачки,
+    купленные стартовые оружия, материалы и экипировка героев.
     """
 
     def __init__(self, path: str = "meta_save.json"):
         self.path = path
         self.gold = 0
         self.meta_levels: dict[str, int] = {}
+        self.owned_weapons: set[str] = set()
+        self.materials: dict[str, int] = {}
+        self.equipment: dict[str, dict[str, int]] = {}
         self.load()
 
     def load(self):
@@ -27,18 +38,101 @@ class MetaSave:
                 upgrade.id: int(levels.get(upgrade.id, 0))
                 for upgrade in META_UPGRADES
             }
+            self._load_owned_weapons(data.get("owned_weapons", []))
+            self._load_materials(data.get("materials", {}))
+            self._load_equipment(data.get("equipment", {}))
         except (FileNotFoundError, json.JSONDecodeError):
             self.gold = 0
             self.meta_levels = {upgrade.id: 0 for upgrade in META_UPGRADES}
+            self._load_owned_weapons([])
+            self.materials = {}
+            self.equipment = {}
+
+    def _load_owned_weapons(self, owned):
+        weapon_ids = {weapon.id for weapon in STARTER_WEAPONS}
+        self.owned_weapons = {w for w in owned if w in weapon_ids}
+        # Стартовое оружие по умолчанию доступно всегда
+        self.owned_weapons.add(DEFAULT_WEAPON_ID)
+
+    def _load_materials(self, materials):
+        self.materials = {
+            material_id: int(count)
+            for material_id, count in materials.items()
+            if material_id in ARMOR_MATERIALS
+        }
+
+    def _load_equipment(self, equipment):
+        self.equipment = {
+            character_id: {
+                slot_id: int(level)
+                for slot_id, level in slots.items()
+                if slot_id in EQUIPMENT_SLOT_IDS
+            }
+            for character_id, slots in equipment.items()
+        }
 
     def save(self):
-        data = {"gold": self.gold, "meta_levels": self.meta_levels}
+        data = {
+            "gold": self.gold,
+            "meta_levels": self.meta_levels,
+            "owned_weapons": sorted(self.owned_weapons),
+            "materials": self.materials,
+            "equipment": self.equipment,
+        }
         with open(self.path, "w", encoding="utf-8") as file:
             json.dump(data, file, ensure_ascii=False, indent=2)
 
     def bank_gold(self, amount: int):
         """Сбросить золото забега в общий банк"""
         self.gold += amount
+
+    def bank_materials(self, materials: dict[str, int]):
+        """Сбросить собранные за забег материалы в общий банк"""
+        for material_id, count in materials.items():
+            self.materials[material_id] = (
+                self.materials.get(material_id, 0) + count
+            )
+
+    def is_weapon_owned(self, weapon_id: str) -> bool:
+        return weapon_id in self.owned_weapons
+
+    def buy_weapon(self, weapon_id: str) -> bool:
+        """Купить стартовое оружие за золото мета-прогрессии"""
+        weapon = get_starter_weapon(weapon_id)
+        if self.is_weapon_owned(weapon.id):
+            return False
+        if self.gold < weapon.cost:
+            return False
+        self.gold -= weapon.cost
+        self.owned_weapons.add(weapon.id)
+        return True
+
+    def equipment_level(self, character_id: str, slot_id: str) -> int:
+        return self.equipment.get(character_id, {}).get(slot_id, 0)
+
+    def can_upgrade_equipment(self, character_id: str, slot_id: str) -> bool:
+        """Хватает ли золота и кусков на следующий уровень слота"""
+        if slot_id not in EQUIPMENT_SLOT_IDS:
+            return False
+        level = self.equipment_level(character_id, slot_id)
+        if level >= MAX_EQUIPMENT_LEVEL:
+            return False
+        material_id, count, gold = upgrade_cost(level)
+        return (
+            self.gold >= gold
+            and self.materials.get(material_id, 0) >= count
+        )
+
+    def upgrade_equipment(self, character_id: str, slot_id: str) -> bool:
+        """Проточить слот экипировки героя на следующий уровень"""
+        if not self.can_upgrade_equipment(character_id, slot_id):
+            return False
+        level = self.equipment_level(character_id, slot_id)
+        material_id, count, gold = upgrade_cost(level)
+        self.gold -= gold
+        self.materials[material_id] -= count
+        self.equipment.setdefault(character_id, {})[slot_id] = level + 1
+        return True
 
     def meta_level(self, upgrade_id: str) -> int:
         return self.meta_levels.get(upgrade_id, 0)

@@ -2,6 +2,7 @@ import pygame
 
 from entities.enemies import BatEnemy
 from game import Game
+from settings import AXE_MULTIPLIER_RANGE
 from upgrades.weapons import AxeUpgrade
 from weapons.axe_weapon import AxeWeapon
 
@@ -13,7 +14,7 @@ def make_arena_with_row_of_enemies(game):
 
     enemies = []
     for i in range(5):
-        enemy = BatEnemy(x=460 + i * 40, y=300)
+        enemy = BatEnemy(x=460 + i * 30, y=300)
         enemy.health = 10
         enemy.max_health = 10
         game.enemy_manager.enemies.append(enemy)
@@ -76,9 +77,11 @@ def test_axe_level_up():
     game = Game()
     axe, _ = make_arena_with_row_of_enemies(game)
     axes_before = axe.max_projectiles
+    distance_before = axe.max_distance
 
     axe.level_up()
-    assert axe.damage == 12 + 3
+    assert axe.damage == 6 + 3
+    assert axe.max_distance == distance_before + AXE_MULTIPLIER_RANGE
     if axe.level % 2 == 0:
         assert axe.max_projectiles == axes_before + 1
 

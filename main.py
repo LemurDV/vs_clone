@@ -18,17 +18,24 @@ def main():
     app_running = True
 
     while app_running:
-        # Микро-меню перед стартом: дерево прокачки / выбор персонажа
-        character = StartMenu(meta).run()
-        if character is None:
+        # Микро-меню перед стартом: дерево прокачки / начало игры
+        loadout = StartMenu(meta).run()
+        if loadout is None:
             break
+        character, weapon_class, difficulty_tier = loadout
 
         # Забег: до смерти игрока или выхода в меню по ESC
-        game = Game(character=character, meta_save=meta)
+        game = Game(
+            character=character,
+            weapon_class=weapon_class,
+            difficulty_tier=difficulty_tier,
+            meta_save=meta,
+        )
         game.run()
 
-        # Золото забега уходит в общий банк мета-прогрессии
+        # Золото и материалы забега уходят в общий банк мета-прогрессии
         meta.bank_gold(game.player.coins)
+        meta.bank_materials(game.player.materials)
         meta.save()
 
         if game.player_died:

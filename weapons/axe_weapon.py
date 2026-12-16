@@ -2,6 +2,7 @@ from settings import (
     AXE_MULTIPLIER_AXES,
     AXE_MULTIPLIER_COOLDOWN,
     AXE_MULTIPLIER_DAMAGE,
+    AXE_MULTIPLIER_RANGE,
     WEAPON_AXE,
 )
 from weapons.types.axe_projectile import AXE_RADIUS, AxeProjectile
@@ -16,7 +17,7 @@ class AxeWeapon(Weapon):
         self,
         name=WEAPON_AXE,
         name_ui="Метательный топор",
-        damage=12,
+        damage=6,
         cooldown=2000,
         weapon_type=WeaponTypes.PROJECTILE,
         causes_bleeding_chance: float = 0.0,
@@ -36,7 +37,7 @@ class AxeWeapon(Weapon):
         self.projectiles = []
         self.max_projectiles = 1
         self.throw_speed = 6.0
-        self.max_distance = 250
+        self.max_distance = 125
 
     def update(self, game):
         """По кулдауну метаем топоры, каждый кадр двигаем их и ищем попадания"""
@@ -101,6 +102,7 @@ class AxeWeapon(Weapon):
             parts.append(
                 f"топоров {self.max_projectiles + AXE_MULTIPLIER_AXES}"
             )
+        parts.append(f"дальность {self.max_distance + AXE_MULTIPLIER_RANGE}")
         parts.append(
             f"откат "
             f"{max(1200, self.cooldown - AXE_MULTIPLIER_COOLDOWN) / 1000:.1f}с"
@@ -113,5 +115,6 @@ class AxeWeapon(Weapon):
         self.damage += AXE_MULTIPLIER_DAMAGE
         if self.level % 2 == 0:
             self.max_projectiles += AXE_MULTIPLIER_AXES
+        self.max_distance += AXE_MULTIPLIER_RANGE
         self.cooldown = max(1200, self.cooldown - AXE_MULTIPLIER_COOLDOWN)
         return True

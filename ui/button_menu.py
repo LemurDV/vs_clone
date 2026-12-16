@@ -16,8 +16,8 @@ class ButtonMenu:
         self.title = title
         self.buttons: list[Button] = []
         self.active = True
-        self.font = pygame.font.Font(None, 30)
-        self.small_font = pygame.font.Font(None, 20)
+        self.font = pygame.font.Font(None, 26)
+        self.small_font = pygame.font.Font(None, 17)
         self.gold_label = ""
 
     def run(self) -> bool:
@@ -78,7 +78,7 @@ class ButtonMenu:
 
     @staticmethod
     def make_button(
-        x, y, width, height, label, on_click, disabled=False, hint=""
+        x, y, width, height, label, on_click, disabled=False, hint="", selected=False
     ):
         return Button(
             pygame.Rect(x, y, width, height),
@@ -86,4 +86,5 @@ class ButtonMenu:
             on_click,
             disabled=disabled,
             hint=hint,
+            selected=selected,
         )

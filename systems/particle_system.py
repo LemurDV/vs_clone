@@ -2,6 +2,7 @@ import random
 
 from entities.damage_text import DamageText
 from entities.heal_text import HealText
+from entities.popup_text import PopupText
 from settings import RED
 
 
@@ -47,6 +48,20 @@ class ParticleSystem:
 
         text = HealText(x=x + offset_x, y=y + offset_y, heal=heal)
         self.heal_texts.append(text)
+
+    def add_material_text(self, x, y, text, color):
+        """Текст о поднятом материале над головой игрока (цвет редкости)"""
+        self.damage_texts.append(
+            PopupText(
+                x=x,
+                y=y,
+                text=text,
+                color=color,
+                lifetime=2500,
+                speed=1.2,
+                font=30,
+            )
+        )
 
     def update(self):
         """Обновить все эффекты"""

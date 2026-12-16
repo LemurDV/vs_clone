@@ -8,6 +8,7 @@ from settings import (
     BLUE,
     EXPERIENCE_MULTIPLIER,
     GREEN,
+    LEVEL_UP_HEAL_PERCENT,
     MAGNET_RADIUS,
     PLAYER_HEALTH,
     PLAYER_SPEED,
@@ -31,17 +32,20 @@ class Player(Entity):
         self.speed = PLAYER_SPEED
         self.health = PLAYER_HEALTH
         self.max_health = PLAYER_HEALTH
-        self.hp_regen = 2
+        # Регенерация задаётся деревом прокачки, по умолчанию её нет
+        self.hp_regen = 0
         self.vampire = 0
         self.last_regent_time = 0
         self.coins = 0
         self.coin_multiplier = 1.0
+        self.materials: dict[str, int] = {}
         self.experience = 0
         self.experience_needed = BASE_EXPERIENCE
         self.experience_multiplier = EXPERIENCE_MULTIPLIER
         self.level = 1
-        self.base_damage = 5
-        self.critical_chance = 0.05
+        self.base_damage = 2.5
+        # Базовый шанс крита нулевой: крит берётся из прокачки и пассивок
+        self.critical_chance = 0.0
         self.critical_damage = 1.5
         self.magnet_radius = MAGNET_RADIUS
         self.size_multiplier = 1.0
@@ -176,6 +180,9 @@ class Player(Entity):
     def add_coin(self, value: int):
         self.coins += value
 
+    def add_material(self, material_id: str, amount: int = 1):
+        self.materials[material_id] = self.materials.get(material_id, 0) + amount
+
     def increase_coin_multiplier(self, multiplier: float):
         self.coin_multiplier *= multiplier
 
@@ -200,8 +207,11 @@ class Player(Entity):
         self.experience_needed = int(
             self.experience_needed * self.experience_multiplier
         )
-        self.max_health += 10
-        self.health = self.max_health
+        # С уровнем HP не растёт, лечение - часть от максимального запаса
+        self.health = min(
+            self.max_health,
+            self.health + int(self.max_health * LEVEL_UP_HEAL_PERCENT),
+        )
         self.waiting_for_upgrade = True
         self.pending_level_up = True
         logger.info(f"Уровень повышен! Текущий уровень: {self.level}")

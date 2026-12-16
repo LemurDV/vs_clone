@@ -40,7 +40,7 @@ def test_full_pool_for_fresh_player():
     player = fresh_player()
 
     pool = manager.available_upgrades(player)
-    assert len(pool) == 16, names(pool)
+    assert len(pool) == 17, names(pool)
     assert all(not isinstance(u, CoinUpgrade) for u in pool)
     assert len(manager.get_random_upgrades(count=3, player=player)) == 3
 
@@ -124,9 +124,9 @@ def test_vampire_and_crits_are_passives():
     player.add_upgrade(VampireUpgrade())
     assert player.vampire == 1
 
-    assert player.critical_chance == 0.05
+    assert player.critical_chance == 0.0  # базового крита больше нет
     player.add_upgrade(CriticalChanceUpgrade())
-    assert abs(player.critical_chance - 0.10) < 1e-9
+    assert abs(player.critical_chance - 0.05) < 1e-9
 
     assert player.critical_damage == 1.5
     player.add_upgrade(CriticalDamageUpgrade())

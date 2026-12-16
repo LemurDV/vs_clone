@@ -4,6 +4,8 @@ from entities.enemy_rarity import ELITE_RARITIES
 from entities.loot.coin import Coin
 from entities.loot.experience_orb import ExperienceOrb
 from entities.loot.health_potion import HealthPotion
+from entities.loot.material_drop import MaterialDrop
+from meta.equipment import RARITY_MATERIALS
 from settings import ELITE_COIN_BONUS_PER_TIER, ELITE_DROP_TABLE
 
 
@@ -62,6 +64,21 @@ class LootSystem:
 
         if random.random() < table.get("potion", 0.0):
             game.add_loot_item(HealthPotion(x, y))
+
+        # Тряпки для прокачки брони: качество совпадает с редкостью элитки
+        scraps_range = table.get("scraps")
+        if scraps_range:
+            material_id = RARITY_MATERIALS[
+                ELITE_RARITIES[enemy.rarity].drop_key
+            ]
+            for _ in range(random.randint(*scraps_range)):
+                game.add_loot_item(
+                    MaterialDrop(
+                        x + random.randint(-20, 20),
+                        y + random.randint(-20, 20),
+                        material_id,
+                    )
+                )
 
         # Задел под будущий лут: ключи таблицы расширяются без правки логики
 

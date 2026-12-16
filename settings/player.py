@@ -1,6 +1,6 @@
 # Настройки игрока
 PLAYER_SPEED = 2
-MAGNET_RADIUS = 100
+MAGNET_RADIUS = 50
 PLAYER_HEALTH = 100
 MAGNET_RADIUS_MULTIPLIER = 50
 CRITICAL_CHANCE_MULTIPLIER = 0.05  # прибавка к шансу крита за апгрейд
@@ -11,6 +11,8 @@ VAMPIRE_MULTIPLIER = 1  # прибавка к вампиризму за апгр
 EXP_BOOST_MULTIPLIER = 1.0
 BASE_EXPERIENCE = 100
 EXPERIENCE_MULTIPLIER = 1.15
+# Доля максимального HP, восстанавливаемая при повышении уровня
+LEVEL_UP_HEAL_PERCENT = 0.25
 WEAPON_SIZE_MULTIPLIER = 1.15  # прибавка размера оружия за апгрейд (+15%)
 
 # Слоты прокачки (всегда 6/6)

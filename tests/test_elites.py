@@ -136,7 +136,7 @@ def test_difficulty_tier_scales_mobs_weights_and_gold():
     assert epic == 25 + 4 * ELITE_EPIC_WEIGHT_RISE
     assert legendary == 5 + 4 * ELITE_LEGENDARY_WEIGHT_RISE
 
-    # Золото с элитки растёт с тиром: редкий 3-5 * (1 + 0.25*4) = 7-11
+    # Золото с элитки растёт с тиром: редкий 3-5 * (1 + 0.25*4) = 6-10
     manager.enemies.clear()
     slime = SlimeEnemy(400, 300)
     slime.apply_elite(Rarity.RARE)
@@ -144,7 +144,7 @@ def test_difficulty_tier_scales_mobs_weights_and_gold():
     coins = [
         item for item in game.loot_items if item.__class__.__name__ == "Coin"
     ]
-    assert 7 <= len(coins) <= 11
+    assert 6 <= len(coins) <= 10
 
 
 def test_elite_stands_until_aggro_then_chases():
