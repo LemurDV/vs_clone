@@ -16,8 +16,8 @@ def test_start_menu_builds_and_draws(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    # 3 персонажа + 7 оружий пула + подпись + 3 сложности + 3 действия
-    assert len(menu.buttons) == 17
+    # 4 персонажа + 7 оружий пула + подпись + 3 сложности + 3 действия
+    assert len(menu.buttons) == 18
     menu.draw(pygame.display.get_surface())
 
 
@@ -25,8 +25,8 @@ def test_start_menu_locks_unowned_weapons(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    # Ряд оружий: индексы 3..9, куплен только дефолт (пульки)
-    weapon_buttons = menu.buttons[3:10]
+    # Ряд оружий: индексы 4..10, куплен только дефолт (пульки)
+    weapon_buttons = menu.buttons[4:11]
     assert not weapon_buttons[0].disabled  # пульки куплены
     assert all(button.disabled for button in weapon_buttons[1:])
 
@@ -34,7 +34,7 @@ def test_start_menu_locks_unowned_weapons(tmp_path):
     meta.bank_gold(1000)
     meta.buy_weapon("aura")
     menu._build_buttons()
-    assert not menu.buttons[4].disabled  # аура
+    assert not menu.buttons[5].disabled  # аура
 
 
 def test_skill_tree_buys_and_disables(tmp_path, monkeypatch):

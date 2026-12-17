@@ -1,30 +1,73 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
 class Character:
-    """Играбельный персонаж: стартовое оружие выбирается отдельно"""
+    """Играбельный персонаж: стартовое оружие выбирается отдельно.
+
+    Врождённые особенности героя (innate_bonuses) применяются в начале
+    забега (game.apply_character_bonuses) и действуют весь забег:
+    ключи - имена атрибутов Player, значения - прибавка к атрибуту.
+    "health" идёт в паре с "max_health": герой входит в забег полным.
+    """
 
     id: str
     name: str
     description: str
+    sprite_path: str = "assets/characters/wizard.jpg"  # фолбэк-спрайт
+    innate_bonuses: dict[str, float] = field(default_factory=dict)
 
 
 CHARACTERS = [
     Character(
         id="barbarian",
         name="Варвар",
-        description="Особенности: в разработке",
+        description="Бьёт сильнее и живуч, но неповоротлив",
+        sprite_path="assets/characters/barbarian.png",
+        innate_bonuses={
+            "base_damage": 1.0,  # 2.5 -> 3.5
+            "critical_damage": 0.3,  # 1.5 -> 1.8
+            "max_health": 15,  # 100 -> 115
+            "health": 15,  # входит в забег с полным запасом
+            "hp_regen": 1,  # регенерация, которой по умолчанию нет
+            "speed": -0.2,  # 2 -> 1.8: тяжёлый
+        },
     ),
     Character(
         id="wizard",
         name="Волшебник",
-        description="Особенности: в разработке",
+        description="Быстрые откаты, быстрый рост, крупнее заклинания",
+        sprite_path="assets/characters/wizard.png",
+        innate_bonuses={
+            "cooldown_multiplier": -0.1,  # 1.0 -> 0.9
+            "exp_boost": 0.2,  # 1 -> 1.2: +20% опыта
+            "size_multiplier": 0.1,  # 1 -> 1.1: заклинания крупнее
+        },
     ),
     Character(
         id="rogue",
         name="Разбойник",
-        description="Особенности: в разработке",
+        description="Критует чаще и лечится критами",
+        sprite_path="assets/characters/rogue.png",
+        innate_bonuses={
+            "critical_chance": 0.1,  # 0 -> 10%
+            "crit_vampire": 1,  # крит лечит 1 HP
+            "speed": 0.4,  # 2 -> 2.4
+            "magnet_radius": 25,  # 50 -> 75
+            "coin_multiplier": 0.1,  # 1.0 -> 1.1
+        },
+    ),
+    Character(
+        id="necromancer",
+        name="Некромант",
+        description="Живёт за счёт убитых, но хрупок",
+        sprite_path="assets/characters/reaper.png",
+        innate_bonuses={
+            "vampire": 1,  # лечение за каждого поражённого врага
+            "max_health": -10,  # 100 -> 90
+            "health": -10,  # входит в забег с 90 HP
+            "magnet_radius": 15,  # 50 -> 65: души тянутся к хозяину
+        },
     ),
 ]
 

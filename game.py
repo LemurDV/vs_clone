@@ -59,6 +59,7 @@ class Game:
             x=SCREEN_WIDTH // 2,
             y=SCREEN_HEIGHT // 2,
             evolution_manager=WeaponEvolutionManager(),
+            sprite_path=self.character.sprite_path,
         )
         self.experience_orbs = []
         self.enemy_projectiles = []
@@ -107,9 +108,20 @@ class Game:
     def init_game(self):
         """Инициализация игры: выбранное стартовое оружие + дерево прокачки"""
         self.player.add_weapon(self.weapon_class())
+        self.apply_character_bonuses()
         if self.meta_save:
             apply_meta_upgrades(self.meta_save, self)
             self.apply_socketed_element()
+
+    def apply_character_bonuses(self):
+        """Врождённые особенности героя: действуют весь забег.
+
+        Применяются до экипировки и мета-прокачки, бонусы складываются.
+        Ключи innate_bonuses - атрибуты Player, значения - прибавка.
+        """
+        for attribute, value in self.character.innate_bonuses.items():
+            current = getattr(self.player, attribute)
+            setattr(self.player, attribute, current + value)
 
     def apply_socketed_element(self):
         """Самоцвет, вставленный в оружие героя, действует весь забег"""

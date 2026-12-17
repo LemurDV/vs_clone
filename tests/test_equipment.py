@@ -178,8 +178,8 @@ def test_equipment_menu_builds_draws_and_upgrades(tmp_path):
     menu = EquipmentMenu(meta)
     menu.draw(pygame.display.get_surface())
 
-    # 3 героя + 8 слотов манекена + сокет самоцвета + "Назад"
-    assert len(menu.buttons) == 13
+    # 4 героя + 8 слотов манекена + сокет самоцвета + "Назад"
+    assert len(menu.buttons) == 14
 
     # Все слоты манекена реализованы и прокачиваются
     for slot_id in ("body", "gloves", "weapon", "shoulders", "bracers",

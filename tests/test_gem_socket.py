@@ -155,8 +155,8 @@ def test_socket_click_sockets_then_upgrades(tmp_path):
     menu = EquipmentMenu(meta)
     menu.draw(pygame.display.get_surface())
 
-    # 3 героя + 8 слотов + сокет + "Назад"
-    assert len(menu.buttons) == 13
+    # 4 героя + 8 слотов + сокет + "Назад"
+    assert len(menu.buttons) == 14
 
     menu._click_socket()
     assert meta.socketed_gem("barbarian") == (GEM_FIRE, 1)

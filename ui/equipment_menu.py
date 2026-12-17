@@ -73,15 +73,17 @@ class EquipmentMenu(ButtonMenu):
         self.buttons = []
         self._slot_buttons = {}
 
-        # Ряд выбора героя
-        cell_width, cell_gap = 200, 40
-        grid_x = SCREEN_WIDTH // 2 - (3 * cell_width + 2 * cell_gap) // 2
+        # Ряд выбора героя: 4 узких ячейки, чтобы герои влезли в экран
+        hero_cell_width, hero_cell_gap = 170, 25
+        grid_x = SCREEN_WIDTH // 2 - (
+            4 * hero_cell_width + 3 * hero_cell_gap
+        ) // 2
         for index, character in enumerate(CHARACTERS):
             self.buttons.append(
                 self.make_button(
-                    grid_x + index * (cell_width + cell_gap),
+                    grid_x + index * (hero_cell_width + hero_cell_gap),
                     140,
-                    cell_width,
+                    hero_cell_width,
                     40,
                     character.name,
                     lambda selected=character: self._select_character(selected),

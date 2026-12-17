@@ -6,7 +6,10 @@ SELECTED_FILL = (35, 55, 100)
 
 
 class Button:
-    """Кликабельная кнопка меню: прямоугольник, подпись, колбэк"""
+    """Кликабельная кнопка меню: прямоугольник, подпись, колбэк.
+
+    Опциональная иконка рисуется слева, подпись сдвигается вправо.
+    """
 
     def __init__(
         self,
@@ -16,6 +19,7 @@ class Button:
         disabled: bool = False,
         hint: str = "",
         selected: bool = False,
+        icon: pygame.Surface | None = None,
     ):
         self.rect = rect
         self.label = label
@@ -23,6 +27,7 @@ class Button:
         self.disabled = disabled
         self.hint = hint  # подпись второй строкой (серым)
         self.selected = selected  # спокойный синий у выбранного варианта
+        self.icon = icon
         self.hovered = False
 
     def handle_mouse_motion(self, mouse_pos):
@@ -51,6 +56,18 @@ class Button:
         pygame.draw.rect(screen, fill_color, self.rect)
         pygame.draw.rect(screen, border_color, self.rect, 2)
 
+        # Иконка слева, подпись сдвигается в оставшееся место
+        icon_offset = 0
+        if self.icon:
+            icon_offset = self.icon.get_width() + 6
+            screen.blit(
+                self.icon,
+                (
+                    self.rect.x + 4,
+                    self.rect.centery - self.icon.get_height() // 2,
+                ),
+            )
+
         label = font.render(self.label, True, label_color)
         label_y = (
             self.rect.y + 5
@@ -62,14 +79,16 @@ class Button:
             screen.blit(
                 hint,
                 (
-                    self.rect.centerx - hint.get_width() // 2,
+                    self.rect.centerx + icon_offset // 2
+                    - hint.get_width() // 2,
                     self.rect.y + 22,
                 ),
             )
         screen.blit(
             label,
             (
-                self.rect.centerx - label.get_width() // 2,
+                self.rect.centerx + icon_offset // 2
+                - label.get_width() // 2,
                 label_y,
             ),
         )

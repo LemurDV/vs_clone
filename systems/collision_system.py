@@ -74,6 +74,14 @@ class CollisionSystem:
         is_critical = random.random() < self.player.critical_chance
         if is_critical:
             damage *= self.player.critical_damage
+            if self.player.crit_vampire:
+                # Вампиризм от критов: лечение за каждый критический удар
+                self.player.heal(self.player.crit_vampire)
+                self.game.particle_system.add_heal_text(
+                    x=self.player.x,
+                    y=self.player.y,
+                    heal=self.player.crit_vampire,
+                )
 
         enemy.take_damage(int(damage), self.game, is_critical)
 

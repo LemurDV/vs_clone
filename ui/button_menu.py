@@ -78,7 +78,16 @@ class ButtonMenu:
 
     @staticmethod
     def make_button(
-        x, y, width, height, label, on_click, disabled=False, hint="", selected=False
+        x,
+        y,
+        width,
+        height,
+        label,
+        on_click,
+        disabled=False,
+        hint="",
+        selected=False,
+        icon=None,
     ):
         return Button(
             pygame.Rect(x, y, width, height),
@@ -87,4 +96,5 @@ class ButtonMenu:
             disabled=disabled,
             hint=hint,
             selected=selected,
+            icon=icon,
         )
