@@ -8,6 +8,22 @@ def _lighten(color, factor: float) -> tuple:
     return tuple(min(255, int(channel + (255 - channel) * factor)) for channel in color)
 
 
+def _material_icon(color) -> pygame.Surface:
+    """Иконка материала для лут-фида: ромб, как у дропа на карте"""
+    icon = pygame.Surface((20, 20), pygame.SRCALPHA)
+    pygame.draw.polygon(
+        icon,
+        _lighten(color, 0.6),
+        [(10, 2), (18, 10), (10, 18), (2, 10)],
+    )
+    pygame.draw.polygon(
+        icon,
+        color,
+        [(10, 4), (16, 10), (10, 16), (4, 10)],
+    )
+    return icon
+
+
 class MaterialDrop(LootItem):
     """Тряпки для прокачки брони, падают с элиток по их редкости"""
 
@@ -17,6 +33,11 @@ class MaterialDrop(LootItem):
 
     def apply(self, player, game):
         player.add_material(self.material.id)
+        game.add_loot_notification(
+            icon=_material_icon(self.material.color),
+            text=self.material.name,
+            color=self.material.color,
+        )
         game.particle_system.add_material_text(
             x=player.x,
             y=player.y - 40,

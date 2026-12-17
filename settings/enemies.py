@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from settings.colors import GREEN, RED
+from settings.colors import BLUE, DARK_GREEN, GREEN, ORANGE, PURPLE, RED, WHITE
 
 
 # Враги и спавн
@@ -82,6 +82,79 @@ ENEMY_TYPES = {
         spawn_weight=10,
         title="Летучая мышь",
     ),
+    "zombie": EnemyType(
+        sprite="assets/enemies/zombie.png",
+        color=DARK_GREEN,
+        width=26,
+        height=26,
+        health=90,
+        damage=10,
+        experience=3,
+        speed=0.3,
+        spawn_weight=40,
+        title="Зомби",
+    ),
+    "skeleton": EnemyType(
+        sprite="assets/enemies/skeleton.png",
+        color=WHITE,
+        width=22,
+        height=22,
+        health=45,
+        damage=9,
+        experience=4,
+        speed=0.6,
+        spawn_weight=35,
+        title="Скелет",
+    ),
+    # Дальнобойный скелет: поведение лучника в классе (наследует кастер-мышь)
+    "skeleton_archer": EnemyType(
+        sprite="assets/enemies/skeleton_archer.png",
+        color=WHITE,
+        width=22,
+        height=22,
+        health=55,
+        damage=8,
+        experience=8,
+        speed=0.7,
+        spawn_weight=8,
+        title="Скелет-лучник",
+    ),
+    "skeleton_knight": EnemyType(
+        sprite="assets/enemies/skeleton_knight.png",
+        color=BLUE,
+        width=28,
+        height=28,
+        health=160,
+        damage=16,
+        experience=12,
+        speed=0.45,
+        spawn_weight=10,
+        title="Скелет-рыцарь",
+    ),
+    "ghost": EnemyType(
+        sprite="assets/enemies/ghoste.png",
+        color=PURPLE,
+        width=20,
+        height=20,
+        health=35,
+        damage=7,
+        experience=6,
+        speed=1.1,
+        spawn_weight=20,
+        title="Призрак",
+    ),
+    "mimic_chest": EnemyType(
+        sprite="assets/enemies/mimic_chest.png",
+        color=ORANGE,
+        width=30,
+        height=30,
+        health=220,
+        damage=20,
+        experience=40,
+        speed=0.35,
+        spawn_weight=4,
+        title="Мимик",
+    ),
 }
 
 # Аффиксы элитных врагов (в стиле Diablo III)
@@ -126,6 +199,7 @@ ELITE_PACK_SPREAD = 60  # разброс миньонов вокруг пред�
 MINION_HEALTH_RATIO = 0.5  # доля множителей редкости у миньона
 MINION_DAMAGE_RATIO = 0.5
 MINION_SIZE_RATIO = 0.8  # миньон мельче обычного моба того же типа
+ELITE_SIZE_RATIO = 1.4  # элита крупнее обычного моба того же типа
 
 # Дальнобойные враги (стреляют только кастер - мышь с behavior в классе)
 RANGED_SHOOT_RANGE = 250  # дистанция стрельбы

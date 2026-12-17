@@ -43,7 +43,6 @@ class CasterEnemy(BatEnemy):
     бьёт как обычная мышь"""
 
     type_key = "caster"
-
     def __init__(self, x, y):
         super().__init__(x, y)
         self.shoot_range = RANGED_SHOOT_RANGE
@@ -107,3 +106,55 @@ class CasterEnemy(BatEnemy):
             1,
         )
         super().draw(screen, camera)
+
+
+class ZombieEnemy(Enemy):
+    """Медленный танк: идёт неспешно, но бьёт больно и держит удар"""
+
+    type_key = "zombie"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class SkeletonEnemy(Enemy):
+    type_key = "skeleton"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class SkeletonArcherEnemy(CasterEnemy):
+    """Дальнобойный скелет: поведение лучника наследует от кастер-мыши"""
+
+    type_key = "skeleton_archer"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class SkeletonKnightEnemy(Enemy):
+    """Бронированный скелет: жирнее зомби и бьёт заметно больнее"""
+
+    type_key = "skeleton_knight"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class GhostEnemy(Enemy):
+    """Быстрый, но хрупкий: догоняет игрока и норовит укусить"""
+
+    type_key = "ghost"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class MimicChestEnemy(Enemy):
+    """Редкий жирный моб: медленный сундук-обманка с большим опытом"""
+
+    type_key = "mimic_chest"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)

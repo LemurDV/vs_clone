@@ -3,6 +3,7 @@ from settings.colors import (
     BLEED,
     BLUE,
     BURN,
+    CRIT,
     DARK_GREEN,
     GREEN,
     LASER_BEAM,
@@ -65,6 +66,7 @@ from settings.enemies import (
     ELITE_PACK_SPREAD,
     ELITE_RARE_WEIGHT_DROP,
     ELITE_RARE_WEIGHT_FLOOR,
+    ELITE_SIZE_RATIO,
     ELITE_SPAWN_INTERVAL,
     ENEMY_HALF_SIZE_MARGIN,
     ENEMY_PROJECTILE_LIFETIME,
@@ -94,6 +96,8 @@ from settings.loot import (
     EXP_ORB_RADIUS,
     EXP_ORB_SPEED,
     EXPERIENCE_ORB_LIFETIME,
+    LOOT_NOTIFICATION_LIFETIME,
+    LOOT_NOTIFICATION_MAX,
 )
 from settings.player import (
     BASE_EXPERIENCE,

@@ -1,6 +1,9 @@
 from assets.cache import get_image
 from entities.loot.loot_item import LootItem
-from settings import GEM_SPRITES
+from settings import GEM_FIRE, GEM_SPRITES, GREEN
+
+
+GEM_NAMES = {GEM_FIRE: "Огненный самоцвет"}
 
 
 class GemDrop(LootItem):
@@ -13,6 +16,11 @@ class GemDrop(LootItem):
 
     def apply(self, player, game):
         player.add_gem(self.gem_id)
+        game.add_loot_notification(
+            icon=self.image,
+            text=GEM_NAMES.get(self.gem_id, "Самоцвет"),
+            color=GREEN,
+        )
 
     def draw(self, screen, camera):
         if self.active:

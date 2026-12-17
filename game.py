@@ -2,6 +2,7 @@ import pygame
 
 from elements.element_manager import ElementManager
 from elements.fire_element import FireElement
+from entities.loot_notification import LootNotification
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
 from meta.tree import apply_meta_upgrades
@@ -64,6 +65,8 @@ class Game:
 
         # Лут и предметы
         self.loot_items = []  # TODO: добавить лут систему или манагера?
+        # Лут-фид в HUD: иконки и названия поднятого лута
+        self.loot_notifications = []
 
         # Время
         self.start_time = pygame.time.get_ticks()
@@ -137,6 +140,12 @@ class Game:
 
     def add_loot_item(self, item):
         self.loot_items.append(item)
+
+    def add_loot_notification(self, icon, text, color):
+        """Записать поднятый лут в фид HUD (иконка + название)"""
+        if icon.get_size() != (20, 20):
+            icon = pygame.transform.scale(icon, (20, 20))
+        self.loot_notifications.append(LootNotification(icon, text, color))
 
     def enemy_died(self, enemy):
         self.loot_manager.drop_from_enemy(enemy, self)
@@ -238,6 +247,14 @@ class Game:
 
         # Обновление системы частиц
         self.particle_system.update()
+
+        # Просроченные строки лут-фида в HUD
+        current_time = pygame.time.get_ticks()
+        self.loot_notifications = [
+            notification
+            for notification in self.loot_notifications
+            if notification.is_alive(current_time)
+        ]
 
         # Спавн новых врагов
         current_time = pygame.time.get_ticks()

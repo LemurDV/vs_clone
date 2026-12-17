@@ -8,6 +8,7 @@ from settings import (
     DEBUG_ELITE_ARROW,
     DEBUG_ELITE_ARROW_RADIUS,
     DEBUG_ELITE_ARROW_SIZE,
+    LOOT_NOTIFICATION_MAX,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     WEAPON_ICONS,
@@ -29,6 +30,7 @@ class BaseHud:
         self.draw_xp_bar()
         self.draw_player_stats()
         self.draw_enemy_stats()
+        self.draw_loot_notifications()
         self.draw_time()
         self.draw_controls()
         self.draw_inventory_panel()
@@ -123,6 +125,28 @@ class BaseHud:
             WHITE,
         )
         self.screen.blit(enemies_text, (10, 70))
+
+    def draw_loot_notifications(self):
+        """Лут-фид слева чуть ниже статов: иконка и название предмета.
+
+        Каждая поднятая вещь горит вдвое дольше всплывающего текста
+        над головой и затухает в последнюю секунду.
+        """
+        current_time = pygame.time.get_ticks()
+        notifications = self.game.loot_notifications[-LOOT_NOTIFICATION_MAX:]
+
+        y = 95
+        for notification in notifications:
+            text = self.font.render(notification.text, True, notification.color)
+            width = 4 + 20 + 6 + text.get_width() + 8
+            row = pygame.Surface((width, 24), pygame.SRCALPHA)
+            row.fill((0, 0, 0, 150))
+            pygame.draw.rect(row, (255, 255, 255, 60), row.get_rect(), 1)
+            row.blit(notification.icon, (4, 2))
+            row.blit(text, (4 + 20 + 6, 5))
+            row.set_alpha(notification.alpha(current_time))
+            self.screen.blit(row, (10, y))
+            y += 28
 
     def draw_time(self):
         """Отрисовка времени игры"""

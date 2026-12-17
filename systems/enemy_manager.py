@@ -4,7 +4,18 @@ import random
 from loguru import logger
 import pygame
 
-from entities.enemies import BatEnemy, BigSlimeEnemy, CasterEnemy, SlimeEnemy
+from entities.enemies import (
+    BatEnemy,
+    BigSlimeEnemy,
+    CasterEnemy,
+    GhostEnemy,
+    MimicChestEnemy,
+    SkeletonArcherEnemy,
+    SkeletonEnemy,
+    SkeletonKnightEnemy,
+    SlimeEnemy,
+    ZombieEnemy,
+)
 from entities.enemy_affixes import pick_affixes
 from entities.enemy_rarity import (
     ELITE_RARITIES,
@@ -41,7 +52,18 @@ from systems.spatial_grid import SpatialGrid
 
 
 # Пул обычных спавнов; веса берутся из ENEMY_TYPES[type_key].spawn_weight
-ENEMY_POOL = (SlimeEnemy, BigSlimeEnemy, BatEnemy, CasterEnemy)
+ENEMY_POOL = (
+    SlimeEnemy,
+    BigSlimeEnemy,
+    BatEnemy,
+    CasterEnemy,
+    ZombieEnemy,
+    SkeletonEnemy,
+    SkeletonArcherEnemy,
+    SkeletonKnightEnemy,
+    GhostEnemy,
+    MimicChestEnemy,
+)
 
 
 class EnemyManager:

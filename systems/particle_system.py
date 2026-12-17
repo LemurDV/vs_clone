@@ -3,7 +3,7 @@ import random
 from entities.damage_text import DamageText
 from entities.heal_text import HealText
 from entities.popup_text import PopupText
-from settings import RED
+from settings import RED, YELLOW
 
 
 class ParticleSystem:
@@ -13,11 +13,15 @@ class ParticleSystem:
         self.damage_texts = []
         self.particles = []
         self.heal_texts = []
+        # Стакающееся золото над головой игрока: одна строка на подборы
+        self.gold_text = None
+        self.gold_text_value = 0
 
         # Разный разброс для разных типов
         self.text_spread = 25
         self.heal_spread = 30
-        self.critical_spread = 35
+        # Криты летят кучно у точки попадания, чтобы не терялись
+        self.critical_spread = 15
 
     def add_damage_text(self, x, y, damage, color=RED, is_critical=False):
         """Добавить текст урона со случайным смещением"""
@@ -63,6 +67,29 @@ class ParticleSystem:
             )
         )
 
+    def add_gold_text(self, x, y, value):
+        """Золото над головой игрока: подборы стакаются в одну строку.
+
+        Пока строчка не погасла, новые монеты прибавляются к сумме,
+        строка пересоздаётся над игроком и всплывает заново.
+        """
+        if self.gold_text and self.gold_text.active:
+            total = self.gold_text_value + value
+        else:
+            total = value
+        self.gold_text_value = total
+        if self.gold_text:
+            self.gold_text.active = False
+        self.gold_text = PopupText(
+            x=x,
+            y=y,
+            text=f"+{total}",
+            color=YELLOW,
+            lifetime=2000,
+            speed=1.2,
+            font=30,
+        )
+
     def update(self):
         """Обновить все эффекты"""
         # Обновляем тексты урона
@@ -75,6 +102,12 @@ class ParticleSystem:
             heal_text.update()
             if not heal_text.active:
                 self.heal_texts.remove(heal_text)
+
+        if self.gold_text:
+            self.gold_text.update()
+            if not self.gold_text.active:
+                self.gold_text = None
+                self.gold_text_value = 0
 
         # Обновляем частицы
         for particle in self.particles[:]:
@@ -92,3 +125,6 @@ class ParticleSystem:
 
         for heal_text in self.heal_texts:
             heal_text.draw(screen, camera)
+
+        if self.gold_text:
+            self.gold_text.draw(screen, camera)

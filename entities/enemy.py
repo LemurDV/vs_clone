@@ -5,6 +5,7 @@ from entities.enemy_rarity import ELITE_RARITIES
 from entities.entity import Entity
 from settings import (
     ELITE_AGGRO_RADIUS,
+    ELITE_SIZE_RATIO,
     ENEMY_TYPES,
     GREEN,
     MINION_DAMAGE_RATIO,
@@ -76,6 +77,19 @@ class Enemy(Entity):
         self.experience_value = int(
             self.experience_value * profile.experience_multiplier
         )
+        # Элита визуально крупнее обычного моба
+        self._scale_size(ELITE_SIZE_RATIO)
+
+    def _scale_size(self, ratio):
+        """Изменить размер спрайта и хитбокса, сохранив центр"""
+        new_size = (
+            max(1, int(self.rect.width * ratio)),
+            max(1, int(self.rect.height * ratio)),
+        )
+        center = self.rect.center
+        self.rect.size = new_size
+        self.rect.center = center
+        self.sprite = pygame.transform.scale(self.sprite, new_size)
 
     def apply_minion(self, rarity):
         """Миньон свиты элиты: часть множителей редкости, без элитности.
@@ -99,14 +113,10 @@ class Enemy(Entity):
             * MINION_HEALTH_RATIO
         )
 
-        new_size = (
-            max(1, int(self.rect.width * MINION_SIZE_RATIO)),
-            max(1, int(self.rect.height * MINION_SIZE_RATIO)),
-        )
-        center = self.rect.center
-        self.rect.size = new_size
-        self.rect.center = center
-        self.sprite = pygame.transform.scale(self.sprite, new_size)
+        # Миньон пропорционален подросшей элите: сначала элитный размер,
+        # затем уменьшение до размера свиты
+        self._scale_size(ELITE_SIZE_RATIO)
+        self._scale_size(MINION_SIZE_RATIO)
 
     def update(self, game):
         """Обновление врага"""

@@ -3,6 +3,11 @@ EXPERIENCE_ORB_LIFETIME = 5000  # ms
 EXP_ORB_RADIUS = 5
 EXP_ORB_SPEED = 5
 
+# Лут-фид в HUD (слева под статами): живёт вдвое дольше всплывающего
+# текста над головой (2500 мс), чтобы успеть рассмотреть, что выпало
+LOOT_NOTIFICATION_LIFETIME = 5000  # ms
+LOOT_NOTIFICATION_MAX = 5  # максимум строк фида на экране
+
 # Дроп элитных врагов: ключи совпадают с RarityProfile.drop_key.
 # Опыт элиты уже учтён в её experience_value; задел под будущий лут -
 # новые ключи (materials, gear и т.д.) добавляются сюда без правки логики.

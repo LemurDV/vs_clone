@@ -1,6 +1,6 @@
 import pygame
 
-from settings import RED, YELLOW
+from settings import CRIT, RED
 
 
 # Общий кэш шрифтов: один экземпляр на размер
@@ -31,7 +31,6 @@ class PopupText:
         self.x = x
         self.y = y
         self.text = str(text)
-        self.base_color = color
         self.lifetime = lifetime
         self.creation_time = pygame.time.get_ticks()
         self.speed = speed
@@ -39,9 +38,11 @@ class PopupText:
         self.is_critical = is_critical
         self.alpha = 255
 
-        font_size = font if not is_critical else 36
+        # Крит заметно крупнее и светлее обычного урона, чтобы не терялся
+        font_size = font if not is_critical else 40
         if is_critical:
-            color = YELLOW
+            color = CRIT
+        self.base_color = color
 
         # Рендерим текст один раз при создании
         self.surface = _get_font(font_size).render(self.text, True, color)
