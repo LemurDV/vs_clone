@@ -1,0 +1,19 @@
+entities/loot/gem_drop.py
+  s_2afb035eeef322::t_858ab7255f0668 3-6,19-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3581773f307c8e41b8ddd0838df5981a8153c4d0",
+  "prompts": {},
+  "sessions": {
+    "s_2afb035eeef322": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7db32afbffeSmPhFjhCEywqeA",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
