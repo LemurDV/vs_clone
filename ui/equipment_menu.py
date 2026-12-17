@@ -15,8 +15,9 @@ from meta.equipment import (
 )
 from settings import (
     FIRE_MAX_LEVEL,
-    GEM_FIRE,
+    GEM_IDS,
     GEM_SPRITES,
+    GEM_UI_NAMES,
     PROJECTILE_BONUS_EVERY_LEVELS,
     SCREEN_WIDTH,
     gem_upgrade_cost,
@@ -44,7 +45,11 @@ ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS + NOT_IMPLEMENTED_SLOTS}
 
 # Кубик сокета самоцвета - под слотом оружия
 SOCKET_RECT = (205, 496, 96, 56)
-GEM_NAMES = {GEM_FIRE: "Огонь"}
+
+# Ряд выбора камня: клетки под сокетом, когда камней несколько типов
+GEM_CHOICE_CELL_WIDTH = 104
+GEM_CHOICE_CELL_HEIGHT = 40
+GEM_CHOICE_Y = 446
 
 
 class EquipmentMenu(ButtonMenu):
@@ -62,6 +67,8 @@ class EquipmentMenu(ButtonMenu):
         self.selected_character = CHARACTERS[0]
         # Выбор появляется после клика: по умолчанию ничего не подсвечено
         self.selected_slot = None
+        # Выбор типа камня для пустого сокета (несколько типов камней)
+        self.choosing_gem = False
         # Шрифты кубиков: имя покрупнее, служебные строки мелкие
         self.slot_font = pygame.font.Font(None, 22)
         self.tiny_font = pygame.font.Font(None, 14)
@@ -130,34 +137,76 @@ class EquipmentMenu(ButtonMenu):
         )
         self.buttons.append(self._socket_button)
 
+        # Ряд выбора камня: типы камней в наличии, клик вставляет выбранный
+        if self.choosing_gem:
+            for index, gem_id in enumerate(sorted(self._owned_gem_ids())):
+                self.buttons.append(
+                    self.make_button(
+                        SOCKET_RECT[0] + index * GEM_CHOICE_CELL_WIDTH,
+                        GEM_CHOICE_Y,
+                        GEM_CHOICE_CELL_WIDTH - 8,
+                        GEM_CHOICE_CELL_HEIGHT,
+                        f"{GEM_UI_NAMES[gem_id]} "
+                        f"x{self.meta_save.gems[gem_id]}",
+                        lambda picked=gem_id: self._pick_gem(picked),
+                    )
+                )
+
         self.buttons.append(
             self.make_button(640, 540, 140, 36, "Назад", self.go_back)
         )
+
+    def _owned_gem_ids(self) -> list[str]:
+        """Типы камней в наличии, по возрастанию имени"""
+        return [
+            gem_id
+            for gem_id in sorted(GEM_IDS)
+            if self.meta_save.gems.get(gem_id, 0) > 0
+        ]
 
     def _materials_label(self) -> str:
         counts = [
             self.meta_save.materials.get(material.id, 0)
             for material in ARMOR_MATERIALS.values()
         ]
+        total_gems = sum(self.meta_save.gems.values())
         return (
             f"Золото: {self.meta_save.gold} | Синие: {counts[0]} | "
             f"Фиолетовые: {counts[1]} | Оранжевые: {counts[2]} | "
-            f"Камни: {self.meta_save.gems.get(GEM_FIRE, 0)}"
+            f"Камни: {total_gems}"
         )
 
     def _socket_disabled(self) -> bool:
         character_id = self.selected_character.id
         if self.meta_save.socketed_gem(character_id):
             return not self.meta_save.can_upgrade_gem(character_id)
-        return self.meta_save.gems.get(GEM_FIRE, 0) < 1
+        return sum(self.meta_save.gems.values()) < 1
 
     def _click_socket(self):
         character_id = self.selected_character.id
         if self.meta_save.socketed_gem(character_id):
             changed = self.meta_save.upgrade_gem(character_id)
+        elif self.choosing_gem:
+            # Повторный клик по сокету отменяет выбор камня
+            self.choosing_gem = False
+            changed = False
         else:
-            changed = self.meta_save.socket_gem(character_id, GEM_FIRE)
+            owned = self._owned_gem_ids()
+            if len(owned) == 1:
+                # Один тип камней - вставляем сразу
+                changed = self.meta_save.socket_gem(character_id, owned[0])
+            else:
+                # Несколько типов - открываем выбор камня
+                self.choosing_gem = True
+                changed = False
         if changed:
+            self.meta_save.save()
+        self._build_buttons()
+
+    def _pick_gem(self, gem_id: str):
+        """Вставить выбранный в ряду выбора камень в сокет героя"""
+        self.choosing_gem = False
+        if self.meta_save.socket_gem(self.selected_character.id, gem_id):
             self.meta_save.save()
         self._build_buttons()
 
@@ -165,20 +214,23 @@ class EquipmentMenu(ButtonMenu):
         """Строки текста внутри кубика сокета"""
         socketed = self.meta_save.socketed_gem(character_id)
         if not socketed:
+            if self.choosing_gem:
+                return ["Самоцвет", "Выберите камень"]
             return ["Самоцвет", "Пусто"]
 
         gem_id, level = socketed
         if level >= FIRE_MAX_LEVEL:
-            return [f"{GEM_NAMES[gem_id]} ур.{level}", "МАКС"]
+            return [f"{GEM_UI_NAMES[gem_id]} ур.{level}", "МАКС"]
 
         count, gold = gem_upgrade_cost(level)
         return [
-            f"{GEM_NAMES[gem_id]} ур.{level}",
+            f"{GEM_UI_NAMES[gem_id]} ур.{level}",
             f"{count} камней+{gold}з",
         ]
 
     def _select_character(self, character):
         self.selected_character = character
+        self.choosing_gem = False
         self._build_buttons()
 
     def _click_slot(self, slot_id: str):

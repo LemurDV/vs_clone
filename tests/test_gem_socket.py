@@ -2,12 +2,12 @@ from unittest.mock import patch
 
 import pygame
 
-from elements import BloodElement, FireElement
+from elements import BloodElement, FireElement, ToxicElement
 from entities.enemies import SlimeEnemy
 from game import Game
 from meta.characters import CHARACTERS
 from meta.save import MetaSave
-from settings import GEM_FIRE
+from settings import GEM_FIRE, GEM_TOXIC
 from systems.effect_manager import EffectType
 from ui.equipment_menu import EquipmentMenu
 from weapons import AxeWeapon, ScytheWeapon
@@ -148,6 +148,54 @@ def test_socketed_fire_enables_evolution(tmp_path):
     game.player.add_element(BloodElement())
     assert "blood_scythe" in game.player.weapons
     assert "scythe" not in game.player.weapons
+
+
+def test_socketed_toxic_applies_to_run(tmp_path):
+    meta = make_meta(tmp_path, gems=0)
+    meta.gems[GEM_TOXIC] = 5
+    meta.socket_gem("barbarian", GEM_TOXIC)
+
+    game = Game(character=BARBARIAN, meta_save=meta)
+
+    toxics = [e for e in game.player.elements if isinstance(e, ToxicElement)]
+    assert len(toxics) == 1
+    assert toxics[0].level == 1
+    assert abs(toxics[0].poison_chance - 0.15) < 1e-9
+
+
+def test_socket_opens_gem_choice_for_multiple_types(tmp_path):
+    meta = make_meta(tmp_path, gems=2)
+    meta.gems[GEM_TOXIC] = 1
+    menu = EquipmentMenu(meta)
+
+    # Несколько типов камней - первый клик открывает выбор, не вставляет
+    menu._click_socket()
+    assert menu.choosing_gem
+    assert meta.socketed_gem("barbarian") is None
+
+    # В ряду выбора только типы камней в наличии, с их количеством
+    labels = [button.label for button in menu.buttons]
+    assert "Огонь x2" in labels
+    assert "Яд x1" in labels
+
+    # Выбор камня вставляет именно его
+    menu._pick_gem(GEM_TOXIC)
+    assert meta.socketed_gem("barbarian") == (GEM_TOXIC, 1)
+    assert meta.gems[GEM_TOXIC] == 0
+    assert not menu.choosing_gem
+
+
+def test_socket_choice_cancels_on_second_socket_click(tmp_path):
+    meta = make_meta(tmp_path, gems=2)
+    meta.gems[GEM_TOXIC] = 1
+    menu = EquipmentMenu(meta)
+
+    menu._click_socket()  # открыли выбор
+    menu._click_socket()  # повторный клик по сокету - отмена
+
+    assert not menu.choosing_gem
+    assert meta.socketed_gem("barbarian") is None
+    assert meta.gems[GEM_FIRE] == 2  # камни не потрачены
 
 
 def test_socket_click_sockets_then_upgrades(tmp_path):

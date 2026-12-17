@@ -1,6 +1,8 @@
 import random
 
+from elements.blood_element import BloodElement
 from elements.fire_element import FireElement
+from elements.toxic_element import ToxicElement
 from entities import Enemy
 from systems.effect_manager import EffectManager, EffectType
 
@@ -47,25 +49,67 @@ class CollisionSystem:
                 self.apply_element_effects(enemy, weapon)
 
     def apply_element_effects(self, enemy: Enemy, weapon):
-        """Элементы героя: огонь поджигает негорящего врага с шансом.
+        """Элементы героя: эффекты за попадание оружием.
 
-        Урон тика горения - доля от урона оружия, нанёсшего удар.
-        Горящего врага элемент повторно не поджигает (не набивает
-        стаки сам себе); собственные шансы оружий работают как раньше.
+        Огонь поджигает, токсик отравляет, кровь вызывает
+        кровотечение и лечит долю урона удара. Статусный элемент
+        не набивает стаки сам себе: горящего/отравленного/
+        кровоточащего врага повторно не обрабатывает этим же
+        элементом. Собственные шансы оружий работают как раньше.
         """
+        for element in self.player.elements:
+            if isinstance(element, FireElement):
+                self._apply_fire_element(enemy, weapon, element)
+            elif isinstance(element, ToxicElement):
+                self._apply_toxic_element(enemy, weapon, element)
+            elif isinstance(element, BloodElement):
+                self._apply_blood_element(enemy, weapon, element)
+
+    def _apply_fire_element(self, enemy: Enemy, weapon, element):
         if EffectType.BURN in enemy.active_effects:
             return
 
-        for element in self.player.elements:
-            if isinstance(element, FireElement):
-                if random.random() < element.burn_chance:
-                    base_damage = max(
-                        1, int(weapon.get_damage() * element.burn_damage_ratio)
-                    )
-                    effect = self.effect_manager.create_burn_effect(
-                        source_weapon=weapon, base_damage=base_damage
-                    )
-                    enemy.apply_effect(effect)
+        if random.random() < element.burn_chance:
+            base_damage = max(
+                1, int(weapon.get_damage() * element.burn_damage_ratio)
+            )
+            effect = self.effect_manager.create_burn_effect(
+                source_weapon=weapon, base_damage=base_damage
+            )
+            enemy.apply_effect(effect)
+
+    def _apply_toxic_element(self, enemy: Enemy, weapon, element):
+        if EffectType.POISON in enemy.active_effects:
+            return
+
+        if random.random() < element.poison_chance:
+            damage_per_tick = max(
+                1, int(weapon.get_damage() * element.poison_damage_ratio)
+            )
+            effect = self.effect_manager.create_poison_effect(
+                source_weapon=weapon, damage_per_tick=damage_per_tick
+            )
+            enemy.apply_effect(effect)
+
+    def _apply_blood_element(self, enemy: Enemy, weapon, element):
+        if EffectType.BLEED not in enemy.active_effects:
+            if random.random() < element.bleed_chance:
+                damage_per_tick = max(
+                    1, int(weapon.get_damage() * element.bleed_damage_ratio)
+                )
+                effect = self.effect_manager.create_bleed_effect(
+                    source_weapon=weapon, damage_per_tick=damage_per_tick
+                )
+                enemy.apply_effect(effect)
+
+        # Лечение за каждое попадание: доля урона удара, минимум 1 HP
+        heal = max(1, int(weapon.get_damage() * element.heal_ratio))
+        self.player.heal(heal)
+        self.game.particle_system.add_heal_text(
+            x=self.player.x,
+            y=self.player.y,
+            heal=heal,
+        )
 
     def deal_damage(self, enemy, damage):
         if not enemy.active:

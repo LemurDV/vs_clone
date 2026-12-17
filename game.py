@@ -1,7 +1,11 @@
 import pygame
 
+from elements.blood_element import BloodElement
 from elements.element_manager import ElementManager
 from elements.fire_element import FireElement
+from elements.toxic_element import ToxicElement
+from elements.water_element import WaterElement
+from elements.wind_element import WindElement
 from entities.loot_notification import LootNotification
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
@@ -9,7 +13,11 @@ from meta.tree import apply_meta_upgrades
 from meta.weapons import DEFAULT_WEAPON_ID, get_starter_weapon
 from settings import (
     FPS,
+    GEM_BLOOD,
     GEM_FIRE,
+    GEM_TOXIC,
+    GEM_WATER,
+    GEM_WIND,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     SPAWN_RATE,
@@ -24,6 +32,16 @@ from ui.base_hud import BaseHud
 from ui.element_menu import ElementMenu
 from ui.upgrade_menu import UpgradeMenu
 from upgrades.upgrade_manager import UpgradeManager
+
+
+# Камень -> элемент забега: самоцвет в сокете оружия даёт свой элемент
+GEM_ELEMENTS = {
+    GEM_FIRE: FireElement,
+    GEM_TOXIC: ToxicElement,
+    GEM_BLOOD: BloodElement,
+    GEM_WATER: WaterElement,
+    GEM_WIND: WindElement,
+}
 
 
 class Game:
@@ -130,9 +148,10 @@ class Game:
             return
 
         gem_id, level = socketed
-        if gem_id == GEM_FIRE:
+        element_class = GEM_ELEMENTS.get(gem_id)
+        if element_class:
             # add_element запускает и проверку эволюций
-            self.player.add_element(FireElement(level=level))
+            self.player.add_element(element_class(level=level))
 
     def request_upgrade_menu(self):
         self.game_paused = True

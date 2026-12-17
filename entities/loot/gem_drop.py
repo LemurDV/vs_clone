@@ -1,9 +1,37 @@
 from assets.cache import get_image
 from entities.loot.loot_item import LootItem
-from settings import GEM_FIRE, GEM_SPRITES, GREEN
+from settings import (
+    BLEED,
+    BURN,
+    GEM_BLOOD,
+    GEM_FIRE,
+    GEM_SPRITES,
+    GEM_TOXIC,
+    GEM_WATER,
+    GEM_WIND,
+    GREEN,
+    LIGHT_BLUE,
+    POISON,
+    WHITE,
+)
 
 
-GEM_NAMES = {GEM_FIRE: "Огненный самоцвет"}
+# Имена для лут-фида и цвета по элементу камня
+GEM_NAMES = {
+    GEM_FIRE: "Огненный самоцвет",
+    GEM_TOXIC: "Ядовитый самоцвет",
+    GEM_BLOOD: "Кровавый самоцвет",
+    GEM_WATER: "Водяной самоцвет",
+    GEM_WIND: "Ветряной самоцвет",
+}
+
+GEM_COLORS = {
+    GEM_FIRE: BURN,
+    GEM_TOXIC: POISON,
+    GEM_BLOOD: BLEED,
+    GEM_WATER: LIGHT_BLUE,
+    GEM_WIND: WHITE,
+}
 
 
 class GemDrop(LootItem):
@@ -19,7 +47,7 @@ class GemDrop(LootItem):
         game.add_loot_notification(
             icon=self.image,
             text=GEM_NAMES.get(self.gem_id, "Самоцвет"),
-            color=GREEN,
+            color=GEM_COLORS.get(self.gem_id, GREEN),
         )
 
     def draw(self, screen, camera):

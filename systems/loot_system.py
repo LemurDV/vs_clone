@@ -11,7 +11,7 @@ from settings import (
     ELITE_COIN_BONUS_PER_TIER,
     ELITE_DROP_TABLE,
     GEM_DROP_CHANCES,
-    GEM_FIRE,
+    GEM_IDS,
 )
 
 
@@ -104,7 +104,7 @@ class LootSystem:
             return
 
         if random.random() < chances[gem_level - 1]:
-            game.add_loot_item(GemDrop(x, y, GEM_FIRE))
+            game.add_loot_item(GemDrop(x, y, random.choice(sorted(GEM_IDS))))
 
     def create_loot(self, loot_type, x, y, game):
         """Создать конкретный лут"""

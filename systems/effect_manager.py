@@ -27,12 +27,18 @@ class StatusEffect:
 
 class EffectManager:
     @staticmethod
-    def create_bleed_effect(source_weapon):
-        base_damage = source_weapon.bleed_damage
+    def create_bleed_effect(source_weapon, damage_per_tick: int | None = None):
+        """Кровотечение: тик каждые 2с, 14с, до 3 стаков.
+
+        Без параметра - оружие (bleed_damage x2), с параметром -
+        явный урон тика (элемент Крови: доля урона оружия).
+        """
+        if damage_per_tick is None:
+            damage_per_tick = source_weapon.bleed_damage * 2
         return StatusEffect(
             effect_type=EffectType.BLEED,
-            damage_per_tick=base_damage * 2,
-            max_damage_per_tick=base_damage * 6,
+            damage_per_tick=damage_per_tick,
+            max_damage_per_tick=damage_per_tick * 3,
             max_stack_count=3,
             tick_interval=2_000,
             duration=14_000,
@@ -40,12 +46,18 @@ class EffectManager:
         )
 
     @staticmethod
-    def create_poison_effect(source_weapon):
-        base_damage = source_weapon.poison_damage
+    def create_poison_effect(source_weapon, damage_per_tick: int | None = None):
+        """Яд: тик каждую 1с, 10с, до 5 стаков.
+
+        Без параметра - оружие (poison_damage), с параметром -
+        явный урон тика (элемент Токсика: доля урона оружия).
+        """
+        if damage_per_tick is None:
+            damage_per_tick = source_weapon.poison_damage
         return StatusEffect(
             effect_type=EffectType.POISON,
-            damage_per_tick=base_damage,
-            max_damage_per_tick=base_damage * 5,
+            damage_per_tick=damage_per_tick,
+            max_damage_per_tick=damage_per_tick * 5,
             max_stack_count=5,
             tick_interval=1_000,
             duration=10_000,
