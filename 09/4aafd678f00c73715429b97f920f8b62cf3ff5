@@ -1,0 +1,35 @@
+elements/blood_element.py
+  s_2afb035eeef322::t_4d1851f3ccde95 2-6,10-14,18,21-24,27-28
+entities/loot/gem_drop.py
+  s_2afb035eeef322::t_2d1ae20fadbd6d 3-16,19-34,50
+game.py
+  s_2afb035eeef322::t_2c68c533f286ff 3,6-8,16,18-20,37-46,151-152,154
+systems/collision_system.py
+  s_681b9c2c0bfabb::t_593d800b791bd1 3,5,52,54-58,60-68,72-112
+systems/effect_manager.py
+  s_681b9c2c0bfabb::t_94cce1c61c9de0 30-37,40-41,49-56,59-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "094aafd678f00c73715429b97f920f8b62cf3ff5",
+  "prompts": {},
+  "sessions": {
+    "s_2afb035eeef322": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7db32afbffeSmPhFjhCEywqeA",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_681b9c2c0bfabb": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7d0ff680ffeo4J5y7TzRaSrZg",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
