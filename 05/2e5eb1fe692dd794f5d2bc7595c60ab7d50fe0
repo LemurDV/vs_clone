@@ -1,0 +1,29 @@
+tests/test_gem_socket.py
+  s_402f5ba3a7b23c::t_dcfe15a5d6a13e 158-159
+tests/test_meta_flow.py
+  s_da1879d7f0cc2b::t_83481b3486e427 19-20,28-29,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "052e5eb1fe692dd794f5d2bc7595c60ab7d50fe0",
+  "prompts": {},
+  "sessions": {
+    "s_402f5ba3a7b23c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7d318d75ffeQgQNkS7Lch8fmW",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_da1879d7f0cc2b": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7d33daabffeTfUpr32vy8NI6a",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
