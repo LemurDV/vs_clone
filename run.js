@@ -8,8 +8,9 @@ import {
   multipliersAt, spawnStats, randInt, pickRarity, potionDrop, weaponDamage, xpLevelUp,
   rollChoices, applyUpgrade, pointSegmentDist, angleDiffDeg,
   STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
-} from './logic.js?v=5'
-import { applyMetaTree, applyCharacterBonuses, applyEquipment, GEM_NAMES, MATERIALS } from './meta.js?v=3'
+  CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS,
+} from './logic.js?v=6'
+import { applyMetaTree, applyCharacterBonuses, applyEquipment, GEM_NAMES, MATERIALS } from './meta.js?v=4'
 
 const OVERLAP_PLAYER_ORB = { x: (PLAYER_BASE.spriteW + 20) / 2, y: (PLAYER_BASE.spriteH + 20) / 2 }
 const OVERLAP_PLAYER_COIN = { x: (PLAYER_BASE.spriteW + 10) / 2, y: (PLAYER_BASE.spriteH + 10) / 2 }
@@ -21,6 +22,7 @@ const OVERLAP_PLAYER_MAT = { x: (PLAYER_BASE.spriteW + MATERIAL_SIZE) / 2, y: (P
 const FEED_MS = 5000
 const FEED_ROWS = 5
 const POP_MS = 900
+const GOLD_POP_MS = 2000
 
 // tier — сложность, tree — метадерево, characterId — герой, equipment — уровни
 // слотов героя, gem — сокет-самоцвет героя, owned — купленное стартовое оружие
@@ -230,12 +232,25 @@ function damageEnemy(state, e, rawDamage) {
   const crit = state.rand() < p.critChance
   if (crit) dmg = Math.trunc(dmg * p.critDamage)
   e.hp -= dmg
+  pushDamagePop(state, e, dmg, crit)
   // crit_vampire лечит за крит (§15.4)
   if (crit && p.critVampire > 0) {
     p.hp = Math.min(p.maxHp, p.hp + p.critVampire)
     state.pops.push({ id: state.nextId++, x: p.x, y: p.y - 26, text: `+${p.critVampire}`, until: state.t + POP_MS })
   }
   if (e.hp <= 0) killEnemy(state, e)
+}
+
+// Цифра урона над врагом: крит — «30!» крупным кремово-золотым и кучнее
+// у точки попадания, обычный — шире рассыпан (§15.10, entities/damage_text.py)
+function pushDamagePop(state, e, dmg, crit) {
+  const spread = crit ? CRIT_SPREAD : DAMAGE_SPREAD
+  const offset = () => Math.trunc((state.rand() * 2 - 1) * spread)
+  state.pops.push({
+    id: state.nextId++, x: e.x + offset(), y: e.y + offset(),
+    text: crit ? `${dmg}!` : String(dmg),
+    color: crit ? CRIT_COLOR : DAMAGE_COLOR, big: crit, until: state.t + POP_MS,
+  })
 }
 
 // Волна оружия: снаряды до count + bonus − живых, цели — ближайшие враги
@@ -326,8 +341,9 @@ function applyWeaponStatus(state, weapon, enemy) {
   if (spec.burnChance && state.rand() < spec.burnChance) applyStatus(enemy, createStatus('BURN', 1), state.t)
 }
 
-// Элементы на попадании (§15.1): кровь лечит на каждом ударе; если у врага уже
-// есть эффект этого элемента — кубик не бросается (самозаряд-защита)
+// Элементы на попадании (§15.1): кровь лечит на каждом ударе; статусные
+// (огонь/яд/кровь) не бросают кубик, если у врага уже есть их эффект
+// (самозаряд-защита); вода всплеском бьёт соседей, ветер вихрем отбрасывает
 function applyElements(state, enemy, rawDamage) {
   const p = state.player
   for (const [elId, level] of Object.entries(p.elements)) {
@@ -338,10 +354,47 @@ function applyElements(state, enemy, rawDamage) {
       p.hp = Math.min(p.maxHp, p.hp + heal)
       state.pops.push({ id: state.nextId++, x: p.x, y: p.y - 26, text: `+${heal}`, until: state.t + POP_MS })
     }
+    if (el.splash && state.rand() < el.chance(level)) {
+      applySplash(state, enemy, el.splash(rawDamage))
+      continue
+    }
+    if (el.whirl && state.rand() < el.chance(level)) {
+      applyWhirl(state, enemy, el.whirl(rawDamage))
+      continue
+    }
     if (!el.effect || enemy.effects?.[el.effect]) continue
     if (state.rand() < el.chance(level)) {
       applyStatus(enemy, createStatus(el.effect, el.dot(rawDamage, level)), state.t)
     }
+  }
+}
+
+// Всплеск: урон соседям в радиусе от цели (сама цель удар уже получила);
+// урон напрямую, без крита — это не удар оружием (collision_system.py)
+function applySplash(state, target, damage) {
+  for (const e of state.enemies) {
+    if (e.hp <= 0 || e === target) continue
+    if (dist(e, target) <= ELEMENTS.water.splashRadius) {
+      e.hp -= damage
+      if (e.hp <= 0) killEnemy(state, e)
+    }
+  }
+}
+
+// Вихрь: всех врагов вокруг точки попадания отбрасывает от игрока
+// на knockback px и наносит урон (цель тоже — она в эпицентре)
+function applyWhirl(state, target, damage) {
+  const p = state.player
+  for (const e of state.enemies) {
+    if (e.hp <= 0) continue
+    if (dist(e, target) > ELEMENTS.wind.whirlRadius) continue
+    const dx = e.x - p.x
+    const dy = e.y - p.y
+    const len = Math.hypot(dx, dy) || 0.1
+    e.x += (dx / len) * ELEMENTS.wind.knockback
+    e.y += (dy / len) * ELEMENTS.wind.knockback
+    e.hp -= damage
+    if (e.hp <= 0) killEnemy(state, e)
   }
 }
 
@@ -588,6 +641,19 @@ function feedPush(state, entry) {
   if (state.feed.length > FEED_ROWS) state.feed.splice(0, state.feed.length - FEED_ROWS)
 }
 
+// Золото над головой игрока: подборы стакаются в одну жёлтую строку «+N»
+// на 2000 мс, строка пересоздаётся над игроком (systems/particle_system.py)
+function pushGoldPop(state, value) {
+  const p = state.player
+  const prev = state.pops.find((f) => f.kind === 'gold')
+  if (prev) prev.until = state.t   // старую строку убираем в этой же кадре
+  const amount = (prev?.amount || 0) + value
+  state.pops.push({
+    id: state.nextId++, kind: 'gold', amount, color: [255, 215, 0],
+    x: p.x, y: p.y - 26, text: `+${amount}`, until: state.t + GOLD_POP_MS,
+  })
+}
+
 function updatePickups(state) {
   const p = state.player
   for (const orb of state.orbs) {
@@ -601,6 +667,7 @@ function updatePickups(state) {
   for (const coin of state.coinsArr) {
     if (Math.abs(coin.x - p.x) < OVERLAP_PLAYER_COIN.x && Math.abs(coin.y - p.y) < OVERLAP_PLAYER_COIN.y) {
       coin.dead = true
+      pushGoldPop(state, Math.round(coin.value * (1 + p.coinMult)))
       state.coinsCollected += Math.round(coin.value * (1 + p.coinMult))
     }
   }
@@ -621,7 +688,7 @@ function updatePickups(state) {
     if (Math.abs(gem.x - p.x) < OVERLAP_PLAYER_GEM.x && Math.abs(gem.y - p.y) < OVERLAP_PLAYER_GEM.y) {
       gem.dead = true
       state.gemsCollected[gem.gemId] = (state.gemsCollected[gem.gemId] || 0) + 1
-      feedPush(state, { kind: 'gem', id: gem.id, gemId: gem.gemId, text: GEM_NAMES[gem.gemId] })
+      feedPush(state, { kind: 'gem', id: gem.id, gemId: gem.gemId, text: GEM_NAMES[gem.gemId], color: GEM_COLORS[gem.gemId] })
     }
   }
   state.gemsArr = state.gemsArr.filter((g) => !g.dead)
@@ -631,7 +698,7 @@ function updatePickups(state) {
     if (Math.abs(mat.x - p.x) < OVERLAP_PLAYER_MAT.x && Math.abs(mat.y - p.y) < OVERLAP_PLAYER_MAT.y) {
       mat.dead = true
       state.materialsCollected[mat.matId] = (state.materialsCollected[mat.matId] || 0) + mat.count
-      feedPush(state, { kind: 'mat', id: mat.id, matId: mat.matId, text: `${MATERIALS[mat.matId].name} +${mat.count}` })
+      feedPush(state, { kind: 'mat', id: mat.id, matId: mat.matId, text: MATERIALS[mat.matId].name, color: MATERIALS[mat.matId].color })
       state.pops.push({ id: mat.id, x: p.x, y: p.y - 40, text: `+${mat.count}`, color: MATERIALS[mat.matId].color, until: state.t + POP_MS })
     }
   }
