@@ -213,6 +213,21 @@ class MetaSave:
         self.sockets[character_id][gem_id] = level + 1
         return True
 
+    def unsocket_gem(self, character_id: str) -> bool:
+        """Снять самоцвет с героя, вернув вложенные камни.
+
+        Возврат: 1 камень за вставку + по стоимости каждой прокачки
+        (1+2+3+4 за уровни 2-5). Золото прокачки не возвращается.
+        """
+        socketed = self.socketed_gem(character_id)
+        if not socketed:
+            return False
+        gem_id, level = socketed
+        refund = 1 + sum(gem_upgrade_cost(step)[0] for step in range(1, level))
+        self.gems[gem_id] = self.gems.get(gem_id, 0) + refund
+        del self.sockets[character_id]
+        return True
+
     def meta_level(self, upgrade_id: str) -> int:
         return self.meta_levels.get(upgrade_id, 0)
 

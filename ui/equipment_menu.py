@@ -137,6 +137,18 @@ class EquipmentMenu(ButtonMenu):
         )
         self.buttons.append(self._socket_button)
 
+        # Кнопка смены вставленного камня: снять с возвратом и выбрать новый
+        if self.meta_save.socketed_gem(self.selected_character.id):
+            self._replace_button = self.make_button(
+                SOCKET_RECT[0],
+                GEM_CHOICE_Y,
+                SOCKET_RECT[2],
+                GEM_CHOICE_CELL_HEIGHT,
+                "Сменить",
+                self._click_replace,
+            )
+            self.buttons.append(self._replace_button)
+
         # Ряд выбора камня: типы камней в наличии, клик вставляет выбранный
         if self.choosing_gem:
             for index, gem_id in enumerate(sorted(self._owned_gem_ids())):
@@ -208,6 +220,14 @@ class EquipmentMenu(ButtonMenu):
         self.choosing_gem = False
         if self.meta_save.socket_gem(self.selected_character.id, gem_id):
             self.meta_save.save()
+        self._build_buttons()
+
+    def _click_replace(self):
+        """Снять вставленный камень (с возвратом) и открыть выбор нового"""
+        if not self.meta_save.unsocket_gem(self.selected_character.id):
+            return
+        self.choosing_gem = True
+        self.meta_save.save()
         self._build_buttons()
 
     def _socket_lines(self, character_id: str) -> list[str]:

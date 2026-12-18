@@ -17,7 +17,17 @@
   .bar i { display: block; height: 100%; border-radius: 4px; width: 0; }
   #hp i { background: #e04040; }
   #xp i { background: #64c8ff; }
-  #feed { margin-top: 6px; font-size: 12px; opacity: .85; white-space: pre-line; }
+  #feed { margin-top: 6px; font-size: 12px; opacity: .85; }
+  #feed .feed-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  #feed .feed-icon { display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; flex: none; }
+  #feed .feed-icon img { width: 20px; height: 20px; display: block; }
+  #feed .feed-icon.mat { width: 12px; height: 12px; margin: 4px; transform: rotate(45deg); }
+  #heroes { display: flex; gap: 10px; }
+  #heroes button { display: flex; align-items: center; gap: 8px; }
+  #heroes button img { width: 30px; height: 38px; display: block; }
+  #heroes button.sel { border-color: #5a8cdc; background: #233764; }
+  #hero-desc { font-size: 12px; opacity: .75; }
   #stick { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px;
     border: 2px solid rgba(255,255,255,.35); border-radius: 50%; pointer-events: none; }
   #knob { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px;
@@ -47,23 +57,63 @@
 <div id="over" class="overlay" hidden></div>
 <div id="start" class="overlay">
   <div>Выживач · стенд vs_clone</div>
+  <div id="heroes"></div>
+  <div id="hero-desc"></div>
   <button id="go">В бой</button>
 </div>
 <script src="/libs/phaser.min.js"></script>
 <script type="module">
 import { createVs } from './scene.js'
-import { migrateBlob, socketOf } from './meta.js'
+import { migrateBlob, socketOf, CHARACTERS } from './meta.js'
 import { WEAPONS, UPGRADE_BY_KEY } from './logic.js'
 
 const el = (id) => document.getElementById(id)
+const cssColor = (rgb) => `rgb(${rgb ? rgb.join(',') : '255,255,255'})`
 const save = migrateBlob(undefined)
+
+// Выбор героя: портрет + имя, описание особенностей под рядом (§15.4)
+let selectedCharacter = CHARACTERS[0]
+function buildHeroes() {
+  el('heroes').replaceChildren(...CHARACTERS.map((c) => {
+    const b = document.createElement('button')
+    b.className = c === selectedCharacter ? 'sel' : ''
+    const img = document.createElement('img')
+    img.src = `/game/vs/assets/${c.sprite}`
+    img.alt = ''
+    b.append(img, document.createElement('b'), document.createTextNode(c.name))
+    b.querySelector('b').textContent = c.name
+    b.onclick = () => { selectedCharacter = c; buildHeroes() }
+    return b
+  }))
+  el('hero-desc').textContent = selectedCharacter.delta
+}
+buildHeroes()
 
 const world = createVs(el('scene'), {
   onHud(s) {
     el('hp').firstElementChild.style.width = Math.max(0, Math.round(100 * s.hp / s.maxHp)) + '%'
     el('xp').firstElementChild.style.width = Math.min(100, Math.round(100 * s.xp / s.needed)) + '%'
     el('line').textContent = `Ур. ${s.level} · ${s.time} · монеты ${s.coins} · убито ${s.kills}`
-    el('feed').textContent = s.feed.map((f) => f.text).join('\n')
+    // Лут-лента: иконка + название цветом предмета, затухание в последнюю секунду
+    el('feed').replaceChildren(...s.feed.map((f) => {
+      const row = document.createElement('div')
+      row.className = 'feed-row'
+      row.style.opacity = f.msLeft < 1000 ? Math.max(0, f.msLeft / 1000).toFixed(2) : '1'
+      const icon = document.createElement('i')
+      if (f.kind === 'gem') {
+        const img = document.createElement('img')
+        img.src = `/game/vs/assets/elem_${f.gemId}.png`
+        icon.append(img)
+      } else {
+        icon.className = 'feed-icon mat'
+        icon.style.background = cssColor(f.color)
+      }
+      const text = document.createElement('span')
+      text.textContent = f.text
+      text.style.color = cssColor(f.color)
+      row.append(icon, text)
+      return row
+    }))
   },
   onPending(p) {
     const box = el('pending')
@@ -105,12 +155,13 @@ resize()
 function startRun() {
   el('start').hidden = true
   // Как VsView.startRun: тир, дерево, герой, снаряжение и сокет из сейва (spec §12–§13)
+  const heroId = selectedCharacter.id
   world.start({
     tier: save.tier,
     tree: save.tree,
-    characterId: 'barbarian',
-    equipment: save.equipment.barbarian || {},
-    gem: socketOf(save, 'barbarian'),
+    characterId: heroId,
+    equipment: save.equipment[heroId] || {},
+    gem: socketOf(save, heroId),
     owned: save.owned_weapons,
   })
 }
