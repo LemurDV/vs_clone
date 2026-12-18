@@ -3,10 +3,10 @@
 // Джойстик плавающий: тап по сцене ставит базу, тяга задаёт направление.
 // Фон — тайл map_1 как 800×600; HUD, джойстик и оверлеи — DOM во вью.
 
-import { FixedStepper } from './fixedStep.js'
-import { FRAME_MS, POTION } from './logic.js'
-import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js'
-import { MATERIALS } from './meta.js'
+import { FixedStepper } from './fixedStep.js?v=1'
+import { FRAME_MS, POTION } from './logic.js?v=5'
+import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=7'
+import { MATERIALS } from './meta.js?v=3'
 
 const ASSETS = [
   ['wizard', 'wizard.png'], ['barbarian', 'barbarian.png'], ['rogue', 'rogue.png'],
