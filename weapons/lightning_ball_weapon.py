@@ -38,10 +38,11 @@ class LightningBallWeapon(Weapon):
         )
         self.projectiles = []
         self.lightning_effects = []
-        self.max_projectiles = 2
+        self.max_projectiles = 1
+        self.max_shots = 2  # потолок шаров даже после прокачки
         self.ball_speed: float = 3.0
         self.chain_range = 150
-        self.max_chain_targets = 4
+        self.max_chain_targets = 3
         self.chain_damage_reduction = 0.7
 
     def update(self, game):
@@ -214,10 +215,11 @@ class LightningBallWeapon(Weapon):
         )
 
     def get_level_up_description(self) -> str:
-        parts = [
-            f"Урон {self.damage + LIGHTNING_BALL_MULTIPLIER_DAMAGE}",
-            f"шаров {self.max_projectiles + LIGHTNING_BALL_MULTIPLIER_BULLETS}",
-        ]
+        parts = [f"Урон {self.damage + LIGHTNING_BALL_MULTIPLIER_DAMAGE}"]
+        if self.max_projectiles < self.max_shots:
+            parts.append(
+                f"шаров {self.max_projectiles + LIGHTNING_BALL_MULTIPLIER_BULLETS}"
+            )
         if (self.level + 1) % 2 == 0:
             parts.append(f"цепь до {self.max_chain_targets + 1} врагов")
         if (self.level + 1) % 5 == 0:
@@ -231,7 +233,8 @@ class LightningBallWeapon(Weapon):
     def level_up(self):
         self.level += 1
 
-        self.max_projectiles += LIGHTNING_BALL_MULTIPLIER_BULLETS
+        if self.max_projectiles < self.max_shots:
+            self.max_projectiles += LIGHTNING_BALL_MULTIPLIER_BULLETS
 
         self.damage += LIGHTNING_BALL_MULTIPLIER_DAMAGE
 

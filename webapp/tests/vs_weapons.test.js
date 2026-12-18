@@ -49,7 +49,7 @@ describe('Таблица оружия §14.1', () => {
       maxLevel: 10, level1: { damage: 3, cooldown: 2200, count: 1, length: 75, width: 6, sweepMs: 3000, gateMs: 500 },
     })
     expect(WEAPONS.lightning_ball).toMatchObject({
-      maxLevel: 5, level1: { damage: 2, cooldown: 800, count: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 4 },
+      maxLevel: 5, level1: { damage: 2, cooldown: 800, count: 1, maxCount: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
     })
     expect(WEAPONS.scythe).toMatchObject({ maxLevel: 6, level1: { damage: 5, cooldown: 1200, range: 80, angle: 60, swingMs: 300 } })
   })
@@ -78,11 +78,11 @@ describe('Прокачка §14.2', () => {
     expect(w.count).toBe(1)
   })
 
-  it('шаровая молния: +1 шар, +1 урона, −50 мс (пол 700); чётный +1 цепь, 5-й +30 радиуса цепи', () => {
+  it('шаровая молния: +1 шар до потолка 2, +1 урона, −50 мс (пол 700); чётный +1 цепь, 5-й +30 радиуса цепи', () => {
     const p = freshPlayer()
     for (let i = 0; i < 5; i++) applyUpgrade(p, 'lightning_ball')
     expect(p.weapons.lightning_ball).toMatchObject({
-      level: 5, damage: 6, cooldown: 700, count: 6, chainHops: 6, chainRange: 180,
+      level: 5, damage: 6, cooldown: 700, count: 2, chainHops: 5, chainRange: 180,
     })
   })
 
@@ -251,12 +251,12 @@ describe('Шаровая молния в забеге', () => {
     w.count = 1
     w.damage = 100   // урон с запасом, чтобы упереться в лимит прыжков
     const p = run.player
-    const chain = [30, 70, 90, 110, 130, 150].map((dx, i) => enemyAt(run, p.x + dx, p.y + (i > 1 ? 5 : 0)))
+    const chain = [30, 70, 90, 110, 130].map((dx, i) => enemyAt(run, p.x + dx, p.y + (i > 1 ? 5 : 0)))
     stepRun(run, 12)
     const hits = chain.map((e) => 9999 - e.hp)
     expect(hits[0]).toBe(101)   // всплеск
-    expect(hits.slice(1, 5)).toEqual([70, 49, 34, 23])   // 4 прыжка — потолок
-    expect(hits[5]).toBe(0)     // 5-й прыжок запрещён
+    expect(hits.slice(1, 4)).toEqual([70, 49, 34])   // 3 прыжка — потолок
+    expect(hits[4]).toBe(0)     // 4-й прыжок запрещён
   })
 })
 

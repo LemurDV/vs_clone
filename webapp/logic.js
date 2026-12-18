@@ -111,9 +111,9 @@ export const WEAPONS = {
   // §14.1: самонаводящийся шар, на всплеске — цепная молния
   lightning_ball: {
     name: 'Шаровая молния', unit: 'шар', maxLevel: 5,
-    level1: { damage: 2, cooldown: 800, count: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 4 },
+    level1: { damage: 2, cooldown: 800, count: 1, maxCount: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
     levelUp(w) {
-      w.count += 1
+      if (w.count < w.maxCount) w.count += 1
       w.damage += 1
       if (w.level % 2 === 0) w.chainHops += 1
       if (w.level % 5 === 0) w.chainRange += 30
