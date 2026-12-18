@@ -1,0 +1,29 @@
+webapp/fixedStep.js
+  s_6f644bda1d3e47::t_c611f294022feb 1-47
+webapp/logic.js
+  s_6f644bda1d3e47::t_5242e4e3563eec 1-447
+webapp/meta.js
+  s_6f644bda1d3e47::t_08d9ebc4819901 1-271
+webapp/package-lock.json
+  s_6f644bda1d3e47::t_3a4f8affec2556 1-1686
+webapp/run.js
+  s_6f644bda1d3e47::t_32f7e87a092ace 1-705
+webapp/scene.js
+  s_6f644bda1d3e47::t_4a896223c2629b 1-430
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ed8fe1016258bfcbed43bba9f70a9b754e37398",
+  "prompts": {},
+  "sessions": {
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
