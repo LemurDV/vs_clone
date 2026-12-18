@@ -1,0 +1,19 @@
+webapp/scene.js
+  s_209092848b99ee::t_d84a16d0c6560d 6-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "94a093c4382220f83c3a29d27a4c0827c164fc95",
+  "prompts": {},
+  "sessions": {
+    "s_209092848b99ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7743be21ffeVQferglisVZ1EN",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
