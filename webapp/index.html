@@ -1,0 +1,120 @@
+<!doctype html>
+<!-- Стенд «Выживача»: голая страница вместо VsView. Canvas сцены, HUD-заглушка,
+     джойстик-ивенты и оверлеи прокачки/смерти. Дев-хук ?dev=1 → window.__vsRun
+     живёт в самой сцене (scene.js). Запуск: npm run stand. -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Выживач — стенд</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1117; color: #e8e8f0;
+    font-family: sans-serif; overflow: hidden; }
+  #scene { position: absolute; inset: 0; }
+  #hud { position: absolute; top: 0; left: 0; right: 0; padding: 8px 12px;
+    pointer-events: none; text-shadow: 0 1px 2px #000; }
+  .bar { height: 8px; background: #22252e; border-radius: 4px; margin-bottom: 4px; max-width: 420px; }
+  .bar i { display: block; height: 100%; border-radius: 4px; width: 0; }
+  #hp i { background: #e04040; }
+  #xp i { background: #64c8ff; }
+  #feed { margin-top: 6px; font-size: 12px; opacity: .85; white-space: pre-line; }
+  #stick { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px;
+    border: 2px solid rgba(255,255,255,.35); border-radius: 50%; pointer-events: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px;
+    margin: -20px 0 0 -20px; background: rgba(255,255,255,.45); border-radius: 50%; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; flex-direction: column; gap: 12px;
+    background: rgba(15,17,23,.8); }
+  .overlay button, .cards button { pointer-events: auto; padding: 10px 18px; font-size: 15px;
+    background: #2a2e3a; color: #e8e8f0; border: 1px solid #4a4e5a; border-radius: 8px; cursor: pointer; }
+  .cards { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; gap: 12px; background: rgba(15,17,23,.8); flex-wrap: wrap; }
+  .cards b { display: block; }
+  .cards span { font-size: 12px; opacity: .75; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="hud">
+  <div class="bar" id="hp"><i></i></div>
+  <div class="bar" id="xp"><i></i></div>
+  <div id="line">Ур. 1 · 00:00 · монеты 0 · убито 0</div>
+  <div id="feed"></div>
+</div>
+<div id="stick" hidden><i id="knob"></i></div>
+<div id="pending" class="cards" hidden></div>
+<div id="over" class="overlay" hidden></div>
+<div id="start" class="overlay">
+  <div>Выживач · стенд vs_clone</div>
+  <button id="go">В бой</button>
+</div>
+<script src="/libs/phaser.min.js"></script>
+<script type="module">
+import { createVs } from './scene.js'
+import { migrateBlob, socketOf } from './meta.js'
+import { WEAPONS, UPGRADE_BY_KEY } from './logic.js'
+
+const el = (id) => document.getElementById(id)
+const save = migrateBlob(undefined)
+
+const world = createVs(el('scene'), {
+  onHud(s) {
+    el('hp').firstElementChild.style.width = Math.max(0, Math.round(100 * s.hp / s.maxHp)) + '%'
+    el('xp').firstElementChild.style.width = Math.min(100, Math.round(100 * s.xp / s.needed)) + '%'
+    el('line').textContent = `Ур. ${s.level} · ${s.time} · монеты ${s.coins} · убито ${s.kills}`
+    el('feed').textContent = s.feed.map((f) => f.text).join('\n')
+  },
+  onPending(p) {
+    const box = el('pending')
+    box.hidden = !p
+    if (!p) return
+    box.replaceChildren(...p.map((key) => {
+      const b = document.createElement('button')
+      const name = WEAPONS[key]?.name || UPGRADE_BY_KEY[key]?.name || key
+      b.innerHTML = `<b>${name}</b>`
+      b.onclick = () => { box.hidden = true; world.choose(key) }
+      return b
+    }))
+  },
+  onOver(stats) {
+    const box = el('over')
+    box.innerHTML = `<div>${stats.time} · убито ${stats.kills} · ур. ${stats.level} · монет ${stats.coins}</div>`
+    const again = document.createElement('button')
+    again.textContent = 'Ещё раз'
+    again.onclick = () => { box.hidden = true; startRun() }
+    box.append(again)
+    box.hidden = false
+  },
+  onStick(st) {
+    el('stick').hidden = !st.active
+    if (!st.active) return
+    el('stick').style.left = st.ox + 'px'
+    el('stick').style.top = st.oy + 'px'
+    const len = Math.hypot(st.dx, st.dy) || 1
+    const clamp = Math.min(len, 44)
+    el('knob').style.transform =
+      `translate(${(st.dx / len) * clamp}px, ${(st.dy / len) * clamp}px)`
+  },
+})
+
+const resize = () => world.resize(innerWidth, innerHeight)
+addEventListener('resize', resize)
+resize()
+
+function startRun() {
+  el('start').hidden = true
+  // Как VsView.startRun: тир, дерево, герой, снаряжение и сокет из сейва (spec §12–§13)
+  world.start({
+    tier: save.tier,
+    tree: save.tree,
+    characterId: 'barbarian',
+    equipment: save.equipment.barbarian || {},
+    gem: socketOf(save, 'barbarian'),
+    owned: save.owned_weapons,
+  })
+}
+el('go').onclick = startRun
+</script>
+</body>
+</html>
