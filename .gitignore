@@ -16,3 +16,5 @@ __pycache__/
 
 # Мета-прогрессия (сейв игрока)
 meta_save.json
+# Webapp (���-������ ���������, subtree ��� ����)
+webapp/node_modules/
