@@ -23,7 +23,6 @@ def make_meta(tmp_path, gold: int = 1000, gems: int = 10):
     meta.gems[GEM_FIRE] = gems
     return meta
 
-
 def test_socket_gem_consumes_gem_and_persists(tmp_path):
     path = str(tmp_path / "meta_save.json")
     meta = make_meta(tmp_path)
@@ -196,6 +195,66 @@ def test_socket_choice_cancels_on_second_socket_click(tmp_path):
     assert not menu.choosing_gem
     assert meta.socketed_gem("barbarian") is None
     assert meta.gems[GEM_FIRE] == 2  # камни не потрачены
+
+
+def test_unsocket_returns_invested_gems(tmp_path):
+    meta = make_meta(tmp_path)
+    meta.socket_gem("barbarian", GEM_FIRE)  # -1 камень, уровень 1
+    meta.gold = 10_000
+    meta.gems[GEM_FIRE] = 6
+    meta.upgrade_gem("barbarian")  # 1 -> 2: -1 (осталось 5)
+    meta.upgrade_gem("barbarian")  # 2 -> 3: -2 (осталось 3)
+
+    # Вложено: 1 за вставку + 1 + 2 за прокачки = 4 камня
+    assert meta.unsocket_gem("barbarian")
+    assert meta.socketed_gem("barbarian") is None
+    assert meta.gems[GEM_FIRE] == 3 + 4
+
+    # Повторное снятие невозможно
+    assert not meta.unsocket_gem("barbarian")
+
+
+def test_unsocketed_run_has_no_element(tmp_path):
+    meta = make_meta(tmp_path)
+    meta.socket_gem("barbarian", GEM_FIRE)
+    meta.unsocket_gem("barbarian")
+
+    game = Game(character=BARBARIAN, meta_save=meta)
+    assert game.player.elements == []
+
+
+def test_replace_button_swaps_socketed_gem(tmp_path):
+    meta = make_meta(tmp_path, gems=2)
+    meta.gems[GEM_TOXIC] = 1
+    meta.socket_gem("barbarian", GEM_FIRE)
+    menu = EquipmentMenu(meta)
+
+    # У вставленного камня есть кнопка смены
+    labels = [button.label for button in menu.buttons]
+    assert "Сменить" in labels
+
+    # Смена: камень снят с возвратом, открыт выбор нового
+    menu._click_replace()
+    assert meta.socketed_gem("barbarian") is None
+    assert menu.choosing_gem
+    assert meta.gems[GEM_FIRE] == 2  # 2 - 1 за вставку + 1 возврат
+
+    menu._pick_gem(GEM_TOXIC)
+    assert meta.socketed_gem("barbarian") == (GEM_TOXIC, 1)
+    assert not menu.choosing_gem
+
+
+def test_replace_persists_after_save(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    meta.gems[GEM_TOXIC] = 1
+    meta.socket_gem("barbarian", GEM_FIRE)
+    meta.unsocket_gem("barbarian")
+    meta.socket_gem("barbarian", GEM_TOXIC)
+    meta.save()
+
+    loaded = MetaSave(path)
+    assert loaded.socketed_gem("barbarian") == (GEM_TOXIC, 1)
 
 
 def test_socket_click_sockets_then_upgrades(tmp_path):

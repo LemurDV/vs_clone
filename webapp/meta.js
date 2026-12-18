@@ -187,7 +187,8 @@ export function socketOf(blob, characterId) {
   return gemId ? { gemId, level: socket[gemId] } : null
 }
 
-// Один сокет на персонажа, никогда не опустошается; вставка тратит 1 камень → уровень 1
+// Один сокет на персонажа; вставка тратит 1 камень → уровень 1.
+// Сменить камень можно через unsocketGemOp (возврат вложенных камней)
 export function canSocketGem(blob, characterId, gemId) {
   return !blob.sockets[characterId] && (blob.gems[gemId] || 0) >= 1
 }
@@ -196,6 +197,18 @@ export function socketGemOp(blob, characterId, gemId) {
   if (!canSocketGem(blob, characterId, gemId)) return false
   blob.gems[gemId] -= 1
   blob.sockets[characterId] = { [gemId]: 1 }
+  return true
+}
+
+// Смена камня: сокет можно опустошить с возвратом вложенных камней
+// (вставка + прокачки: 1+2+3+4 на уровни 2–5), золото прокачки не возвращается
+export function unsocketGemOp(blob, characterId) {
+  const socket = socketOf(blob, characterId)
+  if (!socket) return false
+  let refund = 1
+  for (let step = 1; step < socket.level; step++) refund += step
+  blob.gems[socket.gemId] = (blob.gems[socket.gemId] || 0) + refund
+  delete blob.sockets[characterId]
   return true
 }
 

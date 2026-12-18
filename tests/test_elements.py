@@ -1,16 +1,22 @@
 from unittest.mock import patch
 
-from elements import BloodElement, ToxicElement
+from elements import BloodElement, ToxicElement, WaterElement, WindElement
 from entities.enemies import BatEnemy
 from game import Game
 from settings import (
     BLOOD_MAX_LEVEL,
     TOXIC_MAX_LEVEL,
+    WATER_CHANCE_STEP,
+    WATER_MAX_LEVEL,
+    WIND_CHANCE_STEP,
+    WIND_MAX_LEVEL,
     blood_bleed_chance,
     blood_bleed_damage_ratio,
     blood_heal_ratio,
     toxic_poison_chance,
     toxic_poison_damage_ratio,
+    water_splash_chance,
+    wind_whirl_chance,
 )
 from systems.effect_manager import EffectType
 from weapons import AxeWeapon, DemonicScytheWeapon
@@ -211,3 +217,103 @@ def test_blood_heal_scales_with_level():
 
     expected_heal = max(1, int(axe.get_damage() * 0.25))
     assert game.player.health == health_before + expected_heal
+
+
+# --- Вода ---
+
+
+def test_water_splash_chance_is_scaled_by_level():
+    for level in range(1, WATER_MAX_LEVEL + 1):
+        assert water_splash_chance(level) == level * WATER_CHANCE_STEP
+    assert water_splash_chance(5) == 0.5
+
+
+def test_water_splash_damages_neighbors_but_not_far_enemies():
+    game = make_game_with_element(WaterElement(level=5))
+    enemy = make_living_enemy()
+    neighbor = make_living_enemy()
+    neighbor.move(50, 0)  # в радиусе всплеска (50px)
+    far = make_living_enemy()
+    far.move(300, 0)  # вне радиуса
+    axe = AxeWeapon()
+    game.player.add_weapon(axe)
+    game.enemy_manager.enemies.extend([enemy, neighbor, far])
+    game.enemy_manager.rebuild_grid()
+
+    neighbor_health_before = neighbor.health
+    far_health_before = far.health
+
+    with patch("random.random", return_value=0.0):  # всплеск всегда
+        hit_enemy(game, enemy, axe)
+
+    splash_damage = max(1, int(axe.get_damage() * 0.5))
+    assert neighbor.health == neighbor_health_before - splash_damage
+    assert far.health == far_health_before
+
+
+def test_water_splash_chance_misses():
+    game = make_game_with_element(WaterElement(level=1))  # шанс 10%
+    enemy = make_living_enemy()
+    neighbor = make_living_enemy()
+    neighbor.move(40, 0)
+    axe = AxeWeapon()
+    game.player.add_weapon(axe)
+    game.enemy_manager.enemies.extend([enemy, neighbor])
+    game.enemy_manager.rebuild_grid()
+
+    neighbor_health_before = neighbor.health
+
+    # Бросок 0.9 выше шанса 10% - всплеска нет
+    with patch("random.random", return_value=0.9):
+        hit_enemy(game, enemy, axe)
+
+    assert neighbor.health == neighbor_health_before
+
+
+# --- Ветер ---
+
+
+def test_wind_whirl_chance_is_scaled_by_level():
+    for level in range(1, WIND_MAX_LEVEL + 1):
+        assert wind_whirl_chance(level) == level * WIND_CHANCE_STEP
+    assert wind_whirl_chance(5) == 0.75
+
+
+def test_wind_whirl_knocks_back_and_damages_nearby_enemies():
+    game = make_game_with_element(WindElement(level=5))
+    enemy = make_living_enemy()
+    target = make_living_enemy()
+    target.move(60, 0)  # в радиусе вихря (80px), справа от игрока
+    far = make_living_enemy()
+    far.move(300, 0)
+    axe = AxeWeapon()
+    game.player.add_weapon(axe)
+    game.enemy_manager.enemies.extend([enemy, target, far])
+    game.enemy_manager.rebuild_grid()
+
+    target_health_before = target.health
+    far_center_before = far.rect.center
+    center_before = target.rect.center
+    distance_before = (
+        (center_before[0] - game.player.rect.centerx) ** 2
+        + (center_before[1] - game.player.rect.centery) ** 2
+    ) ** 0.5
+
+    with patch("random.random", return_value=0.0):  # вихрь всегда
+        hit_enemy(game, enemy, axe)
+
+    # Отброс ровно на 50px от игрока по тому же направлению
+    center_after = target.rect.center
+    distance_after = (
+        (center_after[0] - game.player.rect.centerx) ** 2
+        + (center_after[1] - game.player.rect.centery) ** 2
+    ) ** 0.5
+    assert distance_after > distance_before  # отодвинут от игрока
+    assert abs(distance_after - distance_before - 50) < 1.0
+    assert center_after[0] > center_before[0]  # цель была справа
+
+    whirl_damage = max(1, int(axe.get_damage() * 0.2))
+    assert target.health == target_health_before - whirl_damage
+    # Далёкий враг не тронут
+    assert far.rect.center == far_center_before
+    assert far.health == 1_000_000

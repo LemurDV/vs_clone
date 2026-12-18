@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   STATUS_SPEC, STATUS_COLORS, createStatus, applyStatus,
-  ELEMENTS, GEM_IDS, GEM_DROP_CHANCES,
+  ELEMENTS, GEM_IDS, GEM_DROP_CHANCES, CRIT_COLOR, DAMAGE_COLOR,
   WEAPONS, EVOLUTIONS, checkEvolutions,
   availableUpgrades, rollScraps, rollGemDrop,
 } from '../logic.js'
@@ -14,7 +14,7 @@ import {
   META_TREE, TREE_BY_ID, migrateBlob, CHARACTERS, applyCharacterBonuses,
   EQUIPMENT_SLOTS, TIER_NAMES, TIER_COLORS, tierForLevel, equipCost, equipStatLine,
   applyEquipment, STARTER_WEAPONS, gemUpgradeCost,
-  socketOf, canSocketGem, socketGemOp, canUpgradeGem, upgradeGemOp,
+  socketOf, canSocketGem, socketGemOp, canUpgradeGem, upgradeGemOp, unsocketGemOp,
   canUpgradeEquip, upgradeEquipOp, buyWeaponOp,
 } from '../meta.js'
 import { createRun, stepRun, killEnemy, addElement } from '../run.js'
@@ -155,7 +155,7 @@ describe('Элементы: шансы и эффекты', () => {
     expect(ELEMENTS.blood.chance(7)).toBe(1)
   })
 
-  it('урон тика: max(1, int(урон × k × L)); вода и ветер инертны', () => {
+  it('урон тика: max(1, int(урон × k × L)); вода всплеск, ветер вихрь', () => {
     expect(ELEMENTS.fire.dot(10, 2)).toBe(4)
     expect(ELEMENTS.toxic.dot(10, 1)).toBe(2)
     expect(ELEMENTS.blood.dot(10, 1)).toBe(2)
@@ -165,6 +165,15 @@ describe('Элементы: шансы и эффекты', () => {
     expect(ELEMENTS.blood.effect).toBe('BLEED')
     expect(ELEMENTS.water.effect).toBeUndefined()
     expect(ELEMENTS.wind.effect).toBeUndefined()
+    expect(ELEMENTS.water.chance(1)).toBeCloseTo(0.1, 10)
+    expect(ELEMENTS.water.chance(5)).toBe(0.5)
+    expect(ELEMENTS.water.splash(10)).toBe(5)
+    expect(ELEMENTS.water.splashRadius).toBe(50)
+    expect(ELEMENTS.wind.chance(1)).toBeCloseTo(0.15, 10)
+    expect(ELEMENTS.wind.chance(5)).toBe(0.75)
+    expect(ELEMENTS.wind.whirl(10)).toBe(2)
+    expect(ELEMENTS.wind.whirlRadius).toBe(80)
+    expect(ELEMENTS.wind.knockback).toBe(50)
   })
 
   it('огонь на попадании: бросок шанса, враг получает BURN', () => {
@@ -172,7 +181,7 @@ describe('Элементы: шансы и эффекты', () => {
     run.player.elements = { fire: 1 }
     give(run, 'aura')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
-    run.rand = seqRand([0.99, 0.05])   // крит-ролл, затем шанс огня 0.05 < 0.2
+    run.rand = seqRand([0.99, 0.99, 0.99, 0.05])   // крит, разброс ×2, шанс 0.05 < 0.2
     stepRun(run, 1)
     expect(e.effects.BURN).toBeTruthy()
     expect(e.effects.BURN.damagePerTick).toBe(ELEMENTS.fire.dot(3, 1))
@@ -196,10 +205,10 @@ describe('Элементы: шансы и эффекты', () => {
     e.effects = { BURN: createStatus('BURN', 3, 0) }
     const rolls = []
     run.rand = () => { const v = run._q?.shift() ?? 0.99; rolls.push(v); return v }
-    run._q = [0.01]   // только крит-ролл; броска шанса быть не должно
+    run._q = [0.01, 0.98, 0.98]   // крит + разброс цифры ×2; броска шанса быть не должно
     stepRun(run, 1)
     expect(e.effects.BURN).toMatchObject({ stacks: 1, damagePerTick: 3 })
-    expect(rolls).toHaveLength(1)
+    expect(rolls).toEqual([0.01, 0.98, 0.98])
   })
 
   it('кровь лечит на каждом попадании, даже пока враг кровоточит', () => {
@@ -223,10 +232,57 @@ describe('Элементы: шансы и эффекты', () => {
     run.player.elements = { blood: 1 }
     give(run, 'aura')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
-    run.rand = seqRand([0.99, 0.1])   // крит, шанс 0.1 < 0.15
+    run.rand = seqRand([0.99, 0.99, 0.99, 0.1])   // крит, разброс ×2, шанс 0.1 < 0.15
     stepRun(run, 1)
     expect(e.effects.BLEED).toBeTruthy()
     expect(e.effects.BLEED.damagePerTick).toBe(ELEMENTS.blood.dot(3, 1))
+  })
+
+  it('вода: всплеск бьёт соседей вокруг цели, сама цель не задета, дальние не тронуты', () => {
+    const run = createRun(seqRand([]))
+    run.player.elements = { water: 5 }
+    give(run, 'aura')
+    const e = enemyAt(run, run.player.x + 40, run.player.y)
+    const near = enemyAt(run, run.player.x + 90, run.player.y)   // в 50px от цели
+    const far = enemyAt(run, run.player.x + 340, run.player.y)
+    run.rand = seqRand([0.99, 0.99, 0.99, 0.0])   // крит не выпал, разброс ×2, всплеск сработал
+    stepRun(run, 1)
+    const splash = ELEMENTS.water.splash(3)   // max(1, int(3 × 0.5)) = 1
+    expect(near.hp).toBe(9999 - splash)
+    expect(e.hp).toBe(9999 - 3)   // цель получила только удар ауры
+    expect(far.hp).toBe(9999)
+  })
+
+  it('вода: мимо шанса — всплеска нет', () => {
+    const run = createRun(seqRand([]))
+    run.player.elements = { water: 1 }   // шанс 10%
+    give(run, 'aura')
+    const e = enemyAt(run, run.player.x + 40, run.player.y)
+    const near = enemyAt(run, run.player.x + 90, run.player.y)
+    run.rand = seqRand([0.99, 0.99, 0.99, 0.9])   // крит, разброс ×2, шанс 0.9 ≥ 0.1
+    stepRun(run, 1)
+    expect(near.hp).toBe(9999)
+  })
+
+  it('ветер: вихрь отбрасывает от игрока на 50px и наносит урон, дальний не тронут', () => {
+    const run = createRun(seqRand([]))
+    run.player.elements = { wind: 5 }
+    give(run, 'aura')
+    const e = enemyAt(run, run.player.x + 40, run.player.y)
+    const near = enemyAt(run, run.player.x + 90, run.player.y)   // в вихре (50px от цели)
+    const far = enemyAt(run, run.player.x + 340, run.player.y)
+    run.rand = seqRand([0.99, 0.99, 0.99, 0.0])   // крит не выпал, разброс ×2, вихрь сработал
+    stepRun(run, 1)
+    const whirl = ELEMENTS.wind.whirl(3)   // max(1, int(3 × 0.2)) = 1
+    // Цель в эпицентре: урон вихря + отброс от игрока на 50px
+    expect(e.hp).toBe(9999 - 3 - whirl)
+    expect(e.x).toBeCloseTo(run.player.x + 90, 5)
+    // Сосед тоже в радиусе: урон и отброс ровно на 50px дальше от игрока
+    expect(near.hp).toBe(9999 - whirl)
+    expect(near.x).toBeCloseTo(run.player.x + 140, 5)
+    // Далёкий враг не тронут
+    expect(far.hp).toBe(9999)
+    expect(far.x).toBeCloseTo(run.player.x + 340, 5)
   })
 })
 
@@ -338,8 +394,17 @@ describe('Самоцветы и тряпки с элит', () => {
     run.materialsArr.push({ id: run.nextId++, x: p.x, y: p.y, matId: 'scraps_legendary', count: 2 })
     stepRun(run, 1)
     expect(run.materialsCollected.scraps_legendary).toBe(2)
-    expect(run.feed[0]).toMatchObject({ kind: 'mat', text: expect.stringContaining('2') })
+    // Лента показывает имя материала цветом редкости, без количества
+    expect(run.feed[0]).toMatchObject({ kind: 'mat', text: 'Оранжевые тряпки', color: [255, 165, 0] })
     expect(run.pops.some((f) => f.text.includes('2'))).toBe(true)
+  })
+
+  it('подбор самоцвета: в ленте имя камня цветом его элемента', () => {
+    const run = createRun(seqRand([]))
+    const p = run.player
+    run.gemsArr.push({ id: run.nextId++, x: p.x, y: p.y, gemId: 'toxic' })
+    stepRun(run, 1)
+    expect(run.feed[0]).toMatchObject({ kind: 'gem', text: 'Яд', color: [180, 255, 0] })
   })
 
   it('магнит тянет самоцвет', () => {
@@ -396,6 +461,53 @@ describe('Персонажи', () => {
     e.hp -= Math.trunc(3 * p.critDamage)
     p.hp = Math.min(p.maxHp, p.hp + p.critVampire)
     expect(p.hp).toBe(51)
+  })
+})
+
+// ── Плавающие цифры: урон, крит, золото (§15.10) ───────────────────────────
+describe('Плавающие цифры: урон, крит, золото', () => {
+  it('удар оружием выбивает цифру урона над врагом', () => {
+    const run = createRun(seqRand([]))
+    give(run, 'aura')
+    const e = enemyAt(run, run.player.x + 40, run.player.y)
+    run.rand = seqRand([0.99])   // не крит
+    stepRun(run, 1)
+    const pop = run.pops.find((f) => f.text === '3')
+    expect(pop).toBeTruthy()
+    expect(pop.color).toEqual(DAMAGE_COLOR)
+    expect(pop.big).toBeFalsy()
+  })
+
+  it('крит: «N!» с цветом CRIT и флагом big (крупный шрифт в сцене)', () => {
+    const run = createRun(seqRand([]))
+    run.player.critChance = 1
+    give(run, 'aura')
+    const e = enemyAt(run, run.player.x + 40, run.player.y)
+    run.rand = seqRand([0.0])   // крит
+    stepRun(run, 1)
+    const critText = `${Math.trunc(3 * run.player.critDamage)}!`
+    const pop = run.pops.find((f) => f.text === critText)
+    expect(pop).toBeTruthy()
+    expect(pop.color).toEqual(CRIT_COLOR)
+    expect(pop.big).toBe(true)
+  })
+
+  it('золото: подборы стакаются в одну строку «+N» на 2000 мс', () => {
+    const run = createRun(seqRand([]))
+    const p = run.player
+    run.coinsArr.push({ id: run.nextId++, x: p.x, y: p.y, value: 2 })
+    stepRun(run, 1)
+    run.coinsArr.push({ id: run.nextId++, x: p.x, y: p.y, value: 3 })
+    stepRun(run, 1)
+
+    const golds = run.pops.filter((f) => f.kind === 'gold')
+    expect(golds).toHaveLength(1)   // старая строка погашена
+    expect(golds[0].text).toBe('+5')
+    expect(golds[0].color).toEqual([255, 215, 0])
+
+    // Через 2000 мс строка гаснет
+    stepRun(run, 121)
+    expect(run.pops.some((f) => f.kind === 'gold')).toBe(false)
   })
 })
 
@@ -508,11 +620,22 @@ describe('Сокеты самоцветов', () => {
     expect(canUpgradeGem(c, 'rogue')).toBe(false)
   })
 
-  it('сокет никогда не опустошается', () => {
-    const b = blob()
-    socketGemOp(b, 'necromancer', 'blood')
-    expect(() => { b.sockets.necromancer = {} }).not.toThrow()
-    expect(socketGemOp(b, 'necromancer', 'fire')).toBe(false)
+  it('сокет можно опустошить с возвратом вложенных камней (смена камня)', () => {
+    const b = migrateBlob({ gold: 3000, gems: { blood: 12, fire: 1 } })
+    socketGemOp(b, 'necromancer', 'blood')   // −1 камень, уровень 1
+    for (let i = 0; i < 4; i++) upgradeGemOp(b, 'necromancer')   // до уровня 5
+    expect(b.gems.blood).toBe(1)             // 12 − 1 − (1+2+3+4)
+
+    expect(unsocketGemOp(b, 'necromancer')).toBe(true)
+    expect(socketOf(b, 'necromancer')).toBeNull()
+    expect(b.gems.blood).toBe(12)            // возврат 1 (вставка) + 1+2+3+4
+    expect(b.gold).toBe(2000)                // золото прокачки не возвращается
+
+    // Повторное снятие невозможно
+    expect(unsocketGemOp(b, 'necromancer')).toBe(false)
+    // Сокет пуст — можно вставить новый камень
+    expect(socketGemOp(b, 'necromancer', 'fire')).toBe(true)
+    expect(socketOf(b, 'necromancer')).toEqual({ gemId: 'fire', level: 1 })
   })
 })
 

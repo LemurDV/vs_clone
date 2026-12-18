@@ -4,10 +4,10 @@
 // Фон — тайл map_1 как 800×600; HUD, джойстик и оверлеи — DOM во вью.
 
 import { FixedStepper } from './fixedStep.js?v=1'
-import { FRAME_MS, POTION } from './logic.js?v=5'
-import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=7'
-import { MATERIALS } from './meta.js?v=3'
+import { FRAME_MS, POTION } from './logic.js?v=6'
 
+import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=8'
+import { MATERIALS } from './meta.js?v=4'
 const ASSETS = [
   ['wizard', 'wizard.png'], ['barbarian', 'barbarian.png'], ['rogue', 'rogue.png'],
   ['necromancer', 'necromancer.png'],
@@ -353,17 +353,19 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
       }
     }
 
-    // Всплывающие числа: лечение зелёным, DoT-тики и тряпки — своим цветом (§15.10)
+    // Всплывающие числа: лечение зелёным, DoT-тики и тряпки — своим цветом,
+    // крит — крупным шрифтом; твин живёт столько же, сколько сам поп (§15.10)
     syncPops() {
       const S = this
       for (const f of S.run.pops) {
         if (S.popTexts.has(f.id)) continue
         const t = S.add.text(f.x, f.y - 26, f.text, {
-          fontFamily: 'sans-serif', fontSize: '16px', fontStyle: 'bold',
+          fontFamily: 'sans-serif', fontSize: f.big ? '20px' : '16px', fontStyle: 'bold',
           color: f.color ? `rgb(${f.color[0]},${f.color[1]},${f.color[2]})` : '#7be382',
         }).setOrigin(0.5).setDepth(300)
         S.popTexts.set(f.id, t)
-        S.tweens.add({ targets: t, y: t.y - 30, alpha: 0, duration: POTION.popMs, onComplete: () => t.destroy() })
+        const duration = Math.max(300, f.until - S.run.t)
+        S.tweens.add({ targets: t, y: t.y - 30, alpha: 0, duration, onComplete: () => t.destroy() })
       }
       for (const [id, t] of S.popTexts) {
         if (S.run.pops.some((f) => f.id === id)) continue
@@ -380,7 +382,10 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         time: fmtTime(S.run.t), coins: S.run.coinsCollected, kills: S.run.kills,
         weapons: Object.fromEntries(Object.entries(p.weapons).map(([k, w]) => [k, w.level])),
         passives: { ...p.passives },
-        feed: S.run.feed.map((f) => ({ kind: f.kind, gemId: f.gemId, matId: f.matId, text: f.text })),
+        feed: S.run.feed.map((f) => ({
+          kind: f.kind, gemId: f.gemId, matId: f.matId, text: f.text,
+          color: f.color, msLeft: Math.max(0, f.until - S.run.t),
+        })),
         gems: { ...S.run.gemsCollected },
         materials: { ...S.run.materialsCollected },
       }

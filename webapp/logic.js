@@ -111,9 +111,9 @@ export const WEAPONS = {
   // §14.1: самонаводящийся шар, на всплеске — цепная молния
   lightning_ball: {
     name: 'Шаровая молния', unit: 'шар', maxLevel: 5,
-    level1: { damage: 2, cooldown: 800, count: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 4 },
+    level1: { damage: 2, cooldown: 800, count: 1, maxCount: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
     levelUp(w) {
-      w.count += 1
+      if (w.count < w.maxCount) w.count += 1
       w.damage += 1
       if (w.level % 2 === 0) w.chainHops += 1
       if (w.level % 5 === 0) w.chainRange += 30
@@ -264,7 +264,10 @@ export function applyStatus(enemy, effect, now = 0) {
 }
 
 // ── Элементы (§15.1, elements/*.py) ────────────────────────────────────────
-// effect — тип статуса; dot/heal — от урона оружия (get_damage) и уровня камня
+// effect — тип статуса; dot/heal — от урона оружия (get_damage) и уровня камня.
+// Вода/ветер — площадные мгновенные эффекты: splash — урон соседям вокруг цели
+// (сама цель удар уже получила), whirl — отброс от игрока и урон всем вокруг
+// точки попадания (settings/elements.py, collision_system.py)
 export const ELEMENTS = {
   fire:  { name: 'Огонь', effect: 'BURN', chance: (L) => Math.min(1, 0.2 * L), dot: (d, L) => Math.max(1, Math.trunc(d * 0.2 * L)) },
   toxic: { name: 'Яд', effect: 'POISON', chance: (L) => Math.min(1, 0.15 * L), dot: (d, L) => Math.max(1, Math.trunc(d * 0.2 * L)) },
@@ -273,10 +276,30 @@ export const ELEMENTS = {
     dot: (d, L) => Math.max(1, Math.trunc(d * 0.25 * L)),
     heal: (d, L) => Math.max(1, Math.trunc(d * 0.05 * L)),
   },
-  water: { name: 'Вода' },
-  wind: { name: 'Ветер' },
+  water: {
+    name: 'Вода', chance: (L) => Math.min(1, 0.1 * L),
+    splash: (d) => Math.max(1, Math.trunc(d * 0.5)),
+    splashRadius: 50,
+  },
+  wind: {
+    name: 'Ветер', chance: (L) => Math.min(1, 0.15 * L),
+    whirl: (d) => Math.max(1, Math.trunc(d * 0.2)),
+    whirlRadius: 80, knockback: 50,
+  },
 }
 export const GEM_IDS = ['blood', 'fire', 'toxic', 'water', 'wind']   // sorted(GEM_IDS) источника
+
+// Цвет камня в лут-ленте — цвет его элемента (entities/loot/gem_drop.py)
+export const GEM_COLORS = {
+  fire: [255, 120, 0], toxic: [180, 255, 0], blood: [140, 20, 30],
+  water: [100, 200, 255], wind: [255, 255, 255],
+}
+
+// Крит заметно ярче обычного урона: «30!» крупным кремово-золотым (§15.10)
+export const CRIT_COLOR = [255, 235, 130]
+export const DAMAGE_COLOR = [255, 0, 0]
+export const CRIT_SPREAD = 15
+export const DAMAGE_SPREAD = 25
 
 // Шанс самоцвета с эпик/легендарной элиты, [эпик, легендарная] по уровню−1 (§15.3)
 export const GEM_DROP_CHANCES = [
