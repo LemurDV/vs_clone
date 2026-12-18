@@ -1,0 +1,25 @@
+webapp/logic.js
+  s_6f644bda1d3e47::t_07f5961f6c963e 267-270,279-288,292-303
+webapp/meta.js
+  s_6f644bda1d3e47::t_2805a8dac94cc3 190-191,203-214
+webapp/run.js
+  s_6f644bda1d3e47::t_2c0ccca28b9777 11-13,25,235,244-255,344-346,357-364,372-400,644-656,670,691,701
+webapp/scene.js
+  s_6f644bda1d3e47::t_154cbd4d0446e2 7,9-10,356-357,363,367-368,385-388
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c502babdf2fc17a592ebd7a8a28f8a19998f96f4",
+  "prompts": {},
+  "sessions": {
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
