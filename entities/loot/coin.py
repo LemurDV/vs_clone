@@ -12,6 +12,11 @@ class Coin(LootItem):
 
     def apply(self, player, game):
         player.add_coin(self.value)
+        game.particle_system.add_gold_text(
+            x=player.x,
+            y=player.y - 40,
+            value=self.value,
+        )
 
     def draw(self, screen, camera):
         screen.blit(self.sprite, camera.apply(self.rect))

@@ -1,36 +1,52 @@
+from unittest.mock import patch
+
 from entities.enemies import SlimeEnemy
 from entities.enemy_rarity import Rarity
 from entities.loot.material_drop import MaterialDrop
 from game import Game
 from meta.equipment import RARITY_MATERIALS
 from meta.save import MetaSave
+from settings import ELITE_DROP_TABLE
 
 
-EXPECTED_SCRAPS = {
-    "rare": (1, 2),
-    "epic": (3, 4),
-    "legendary": (5, 8),
-}
+SCRAPS_CHANCE = ELITE_DROP_TABLE["rare"]["scraps_chance"]
 
 
 def test_elite_drops_scraps_by_rarity():
     game = Game()
-    for drop_key, (low, high) in EXPECTED_SCRAPS.items():
+    for drop_key in RARITY_MATERIALS:
         slime = SlimeEnemy(400, 300)
         slime.apply_elite(Rarity(drop_key))
         game.loot_items.clear()
 
-        game.enemy_died(slime)
+        # Гарантируем выпадение: random.random() -> 0 всегда < шанса
+        with patch("random.random", return_value=0.0):
+            game.enemy_died(slime)
 
         drops = [
             item for item in game.loot_items
             if isinstance(item, MaterialDrop)
         ]
-        assert low <= len(drops) <= high, drop_key
+        assert 1 <= len(drops) <= 2, drop_key
         assert all(
             drop.material.id == RARITY_MATERIALS[drop_key]
             for drop in drops
         ), drop_key
+
+
+def test_elite_scraps_can_fail_to_drop():
+    game = Game()
+    slime = SlimeEnemy(400, 300)
+    slime.apply_elite(Rarity.RARE)
+
+    # random.random() -> 0.9 > шанса 0.7 - тряпок нет
+    with patch("random.random", return_value=0.9):
+        game.enemy_died(slime)
+
+    drops = [
+        item for item in game.loot_items if isinstance(item, MaterialDrop)
+    ]
+    assert not drops
 
 
 def test_material_pickup_goes_to_player(tmp_path):

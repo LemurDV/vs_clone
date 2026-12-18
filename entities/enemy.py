@@ -5,37 +5,37 @@ from entities.enemy_rarity import ELITE_RARITIES
 from entities.entity import Entity
 from settings import (
     ELITE_AGGRO_RADIUS,
-    ENEMY_SPEED,
+    ELITE_SIZE_RATIO,
+    ENEMY_TYPES,
     GREEN,
+    MINION_DAMAGE_RATIO,
+    MINION_HEALTH_RATIO,
+    MINION_SIZE_RATIO,
     RED,
 )
 from systems.effect_manager import StatusEffect
 
 
 class Enemy(Entity):
-    """Базовый класс врага"""
+    """Базовый класс врага.
 
-    def __init__(
-        self,
-        x,
-        y,
-        width,
-        height,
-        color,
-        health,
-        damage,
-        experience_value,
-        sprite_path,
-    ):
-        super().__init__(x, y, width, height, color)
-        self.health = health
-        self.max_health = health
-        self.damage = damage
-        self.experience_value = experience_value
-        self.speed = ENEMY_SPEED
+    Статы, спрайт, цвет и размер берутся из реестра ENEMY_TYPES[type_key];
+    поведение (стрельба и т.п.) переопределяется в наследниках.
+    """
+
+    type_key = "slime"
+
+    def __init__(self, x, y):
+        type_data = ENEMY_TYPES[self.type_key]
+        super().__init__(x, y, type_data.width, type_data.height, type_data.color)
+        self.health = type_data.health
+        self.max_health = type_data.health
+        self.damage = type_data.damage
+        self.experience_value = type_data.experience
+        self.speed = type_data.speed
         self.last_attack_time = 0
         self.attack_cooldown = 1000  # ms
-        self.sprite = get_image(sprite_path, (width, height))
+        self.sprite = get_image(type_data.sprite, (type_data.width, type_data.height))
         self.is_bleeding = False
         self.last_bleed_time = 0
         self.active_effects = {}
@@ -44,10 +44,28 @@ class Enemy(Entity):
         self.rarity = None
         self.affixes = []
         self.aggressive = False
+        # Эскорт элиты (миньоны пака, призванные свитой) - подкраска кольцом
+        self.escort_color = None
+        # Предводитель пака: эскорт стоит до агра, агрится вместе с пачкой
+        self.pack_leader = None
 
     @property
     def is_elite(self):
         return self.rarity is not None
+
+    @property
+    def display_name(self):
+        """Имя в стиле Diablo III: аффиксы через дефис + тип моба.
+
+        Обычный моб - просто тип ("Слизень"), элита -
+        "Огненный-Телепортатор Слизень".
+        """
+        type_title = ENEMY_TYPES[self.type_key].title
+        if not self.is_elite:
+            return type_title
+
+        affix_names = "-".join(affix.name for affix in self.affixes)
+        return f"{affix_names} {type_title}"
 
     def apply_elite(self, rarity):
         """Сделать врага элитным: множители статов по редкости"""
@@ -59,6 +77,46 @@ class Enemy(Entity):
         self.experience_value = int(
             self.experience_value * profile.experience_multiplier
         )
+        # Элита визуально крупнее обычного моба
+        self._scale_size(ELITE_SIZE_RATIO)
+
+    def _scale_size(self, ratio):
+        """Изменить размер спрайта и хитбокса, сохранив центр"""
+        new_size = (
+            max(1, int(self.rect.width * ratio)),
+            max(1, int(self.rect.height * ratio)),
+        )
+        center = self.rect.center
+        self.rect.size = new_size
+        self.rect.center = center
+        self.sprite = pygame.transform.scale(self.sprite, new_size)
+
+    def apply_minion(self, rarity):
+        """Миньон свиты элиты: часть множителей редкости, без элитности.
+
+        Остаётся обычным врагом (rarity не ставится): без аффиксов,
+        агрессии с радиусом и элитного дропа.
+        """
+        profile = ELITE_RARITIES[rarity]
+        self.health = int(
+            self.health * profile.health_multiplier * MINION_HEALTH_RATIO
+        )
+        self.max_health = int(
+            self.max_health * profile.health_multiplier * MINION_HEALTH_RATIO
+        )
+        self.damage = int(
+            self.damage * profile.damage_multiplier * MINION_DAMAGE_RATIO
+        )
+        self.experience_value = int(
+            self.experience_value
+            * profile.experience_multiplier
+            * MINION_HEALTH_RATIO
+        )
+
+        # Миньон пропорционален подросшей элите: сначала элитный размер,
+        # затем уменьшение до размера свиты
+        self._scale_size(ELITE_SIZE_RATIO)
+        self._scale_size(MINION_SIZE_RATIO)
 
     def update(self, game):
         """Обновление врага"""
@@ -74,14 +132,23 @@ class Enemy(Entity):
         # Движение к игроку
         player = game.player
         if player and player.active:
-            # Элита стоит на месте, пока игрок не войдёт в радиус агрессии
-            if self.is_elite and not self.aggressive:
+            # Элита и её эскорт стоят на месте, пока игрок не войдёт
+            # в радиус агрессии; агрится вся пачка разом
+            if (self.is_elite or self.escort_color) and not self.aggressive:
                 if self.distance_to(player) <= ELITE_AGGRO_RADIUS:
-                    self.aggressive = True
+                    self._aggro_pack(game)
                 else:
                     return
 
             self.chase_and_attack(player)
+
+    def _aggro_pack(self, game):
+        """Агрить всю пачку элиты: предводителя и весь эскорт"""
+        self.aggressive = True
+        leader = self.pack_leader if self.pack_leader else self
+        for enemy in game.enemy_manager.enemies:
+            if enemy is leader or enemy.pack_leader is leader:
+                enemy.aggressive = True
 
     def chase_and_attack(self, player):
         """Преследование игрока и контактная атака"""
@@ -148,8 +215,23 @@ class Enemy(Entity):
         """Отрисовка врага"""
         if self.is_elite:
             self.draw_aura(screen, camera)
+        if self.escort_color:
+            self.draw_escort_mark(screen, camera)
         screen.blit(self.sprite, camera.apply(self.rect))
         self.draw_health_bar(screen, camera)
+
+    def draw_escort_mark(self, screen, camera):
+        """Подкраска эскорта элиты: кольцо цвета редкости под спрайтом"""
+        radius = self.rect.width // 2 + 5
+        mark_surface = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
+        pygame.draw.circle(
+            mark_surface, (*self.escort_color, 90), (radius, radius), radius
+        )
+        center = camera.apply_point(*self.rect.center)
+        screen.blit(
+            mark_surface,
+            (center[0] - radius, center[1] - radius),
+        )
 
     def draw_aura(self, screen, camera):
         """Цветная аура элиты под спрайтом"""
@@ -203,6 +285,9 @@ class Enemy(Entity):
             color,
             is_critical,
         )
+
+        for affix in self.affixes:
+            affix.on_take_damage(self, game, amount)
 
         if self.health <= 0:
             for affix in self.affixes:

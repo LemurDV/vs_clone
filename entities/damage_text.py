@@ -7,7 +7,8 @@ class DamageText(PopupText):
         super().__init__(
             x=x,
             y=y,
-            text=damage,
+            # Крит помечается восклицательным знаком: "30!"
+            text=f"{damage}!" if is_critical else damage,
             color=color,
             is_critical=is_critical,
         )

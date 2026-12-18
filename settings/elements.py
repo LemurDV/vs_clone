@@ -16,13 +16,64 @@ def fire_burn_damage_ratio(level: int) -> float:
     return FIRE_EFFECT_STEP * level
 
 
-# Самоцветы: пока существует только огненный камень
+# Токсик: шанс отравить врага и доля урона оружия в тик яда
+TOXIC_MAX_LEVEL = 5
+TOXIC_CHANCE_STEP = 0.15  # шанс яда за уровень (5 ур. - 75%)
+TOXIC_DAMAGE_STEP = 0.2  # доля урона оружия в тик яда
+
+
+def toxic_poison_chance(level: int) -> float:
+    return min(1.0, TOXIC_CHANCE_STEP * level)
+
+
+def toxic_poison_damage_ratio(level: int) -> float:
+    return TOXIC_DAMAGE_STEP * level
+
+
+# Кровь: кровотечение при попадании + лечение за каждый удар
+BLOOD_MAX_LEVEL = 5
+BLOOD_CHANCE_STEP = 0.15  # шанс кровотечения за уровень (5 ур. - 75%)
+BLOOD_DAMAGE_STEP = 0.25  # доля урона оружия в тик кровотечения
+BLOOD_HEAL_STEP = 0.05  # доля урона удара в лечение за попадание
+
+
+def blood_bleed_chance(level: int) -> float:
+    return min(1.0, BLOOD_CHANCE_STEP * level)
+
+
+def blood_bleed_damage_ratio(level: int) -> float:
+    return BLOOD_DAMAGE_STEP * level
+
+
+def blood_heal_ratio(level: int) -> float:
+    return BLOOD_HEAL_STEP * level
+
+
+# Самоцветы: по камню на каждый элемент. Камень вставляется в сокет
+# оружия героя в мете и даёт элемент на весь забег (уровень камня = уровень)
 GEM_FIRE = "fire"
-GEM_IDS = {GEM_FIRE}
+GEM_TOXIC = "toxic"
+GEM_BLOOD = "blood"
+GEM_WATER = "water"
+GEM_WIND = "wind"
+GEM_IDS = {GEM_FIRE, GEM_TOXIC, GEM_BLOOD, GEM_WATER, GEM_WIND}
 
 # Спрайты самоцветов для лута и UI
 GEM_SPRITES = {
     GEM_FIRE: "assets/elements/fire.png",
+    GEM_TOXIC: "assets/elements/toxic.png",
+    GEM_BLOOD: "assets/elements/blood.png",
+    GEM_WATER: "assets/elements/water.png",
+    GEM_WIND: "assets/elements/wind.png",
+}
+
+# Короткие имена элементов для UI сокетов и выбора камня
+GEM_UI_NAMES = {
+    GEM_FIRE: "Огонь",
+    GEM_TOXIC: "Яд",
+    GEM_BLOOD: "Кровь",
+    GEM_WATER: "Вода",
+    GEM_WIND: "Ветер",
 }
 
 # Шансы выпадения самоцветов с элиток по уровню апгрейда "Огранка"

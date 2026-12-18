@@ -19,7 +19,11 @@ from systems.evolution_manager import WeaponEvolutionManager
 
 class Player(Entity):
     def __init__(
-        self, x: int, y: int, evolution_manager: WeaponEvolutionManager
+        self,
+        x: int,
+        y: int,
+        evolution_manager: WeaponEvolutionManager,
+        sprite_path: str = "assets/characters/wizard.jpg",
     ):
         self.radius = 19
         super().__init__(
@@ -35,6 +39,8 @@ class Player(Entity):
         # Регенерация задаётся деревом прокачки, по умолчанию её нет
         self.hp_regen = 0
         self.vampire = 0
+        # Лечение за криты (у Разбойника): HP за каждый критический удар
+        self.crit_vampire = 0
         self.last_regent_time = 0
         self.coins = 0
         self.coin_multiplier = 1.0
@@ -50,12 +56,16 @@ class Player(Entity):
         self.critical_damage = 1.5
         self.magnet_radius = MAGNET_RADIUS
         self.size_multiplier = 1.0
+        # Снижение кулдаунов оружия (шлем): 1.0 - без снижения
+        self.cooldown_multiplier = 1.0
+        # Бонусные снаряды оружию (поножи): +1 каждые 5 уровней прокачки
+        self.bonus_projectiles = 0
         self.exp_boost = 1
         self.damage_multiplier = 1.0
         self.weapons = {}
         self.upgrades = []
         self.elements = []
-        self.sprite = get_image("assets/characters/wizard.jpg", (40, 50))
+        self.sprite = get_image(sprite_path, (40, 50))
 
         self.evolution_manager = evolution_manager
         # Флаги повышения уровня: ждём выбор улучшения / есть необработанный левелап

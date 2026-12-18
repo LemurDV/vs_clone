@@ -5,11 +5,9 @@ from settings import (
     ENEMY_PROJECTILE_LIFETIME,
     ENEMY_PROJECTILE_MAX_DISTANCE,
     ENEMY_PROJECTILE_SPEED,
-    GREEN,
     LIGHT_BLUE,
     RANGED_SHOOT_COOLDOWN,
     RANGED_SHOOT_RANGE,
-    RED,
 )
 
 from .enemy import Enemy
@@ -17,53 +15,26 @@ from .enemy_projectile import EnemyProjectile
 
 
 class SlimeEnemy(Enemy):
+    type_key = "slime"
+
     def __init__(self, x, y):
-        super().__init__(
-            x=x,
-            y=y,
-            width=25,
-            height=25,
-            color=GREEN,
-            health=60,
-            damage=8,
-            experience_value=2,
-            sprite_path="assets/enemies/slime.png",
-        )
-        self.speed = 0.5
+        super().__init__(x, y)
 
 
 class BigSlimeEnemy(Enemy):
     """Крупный рядовой моб (бывший босс): медленный, но жирный и больно бьёт"""
 
+    type_key = "big_slime"
+
     def __init__(self, x, y):
-        super().__init__(
-            x=x,
-            y=y,
-            width=40,
-            height=40,
-            color=GREEN,
-            health=120,
-            damage=12,
-            experience_value=15,
-            sprite_path="assets/enemies/boss_slime.png",
-        )
-        self.speed = 0.4
+        super().__init__(x, y)
 
 
 class BatEnemy(Enemy):
+    type_key = "bat"
+
     def __init__(self, x, y):
-        super().__init__(
-            x=x,
-            y=y,
-            width=20,
-            height=20,
-            color=RED,
-            health=50,
-            damage=6,
-            experience_value=5,
-            sprite_path="assets/enemies/bat.png",
-        )
-        self.speed = 0.8
+        super().__init__(x, y)
 
 
 class CasterEnemy(BatEnemy):
@@ -71,9 +42,9 @@ class CasterEnemy(BatEnemy):
     стрельбы ещё и стреляет одиночными снарядами на ходу; при контакте
     бьёт как обычная мышь"""
 
+    type_key = "caster"
     def __init__(self, x, y):
         super().__init__(x, y)
-        self.experience_value = 8
         self.shoot_range = RANGED_SHOOT_RANGE
         self.shoot_cooldown = RANGED_SHOOT_COOLDOWN
         self.last_shot_time = 0
@@ -135,3 +106,55 @@ class CasterEnemy(BatEnemy):
             1,
         )
         super().draw(screen, camera)
+
+
+class ZombieEnemy(Enemy):
+    """Медленный танк: идёт неспешно, но бьёт больно и держит удар"""
+
+    type_key = "zombie"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class SkeletonEnemy(Enemy):
+    type_key = "skeleton"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class SkeletonArcherEnemy(CasterEnemy):
+    """Дальнобойный скелет: поведение лучника наследует от кастер-мыши"""
+
+    type_key = "skeleton_archer"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class SkeletonKnightEnemy(Enemy):
+    """Бронированный скелет: жирнее зомби и бьёт заметно больнее"""
+
+    type_key = "skeleton_knight"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class GhostEnemy(Enemy):
+    """Быстрый, но хрупкий: догоняет игрока и норовит укусить"""
+
+    type_key = "ghost"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+
+
+class MimicChestEnemy(Enemy):
+    """Редкий жирный моб: медленный сундук-обманка с большим опытом"""
+
+    type_key = "mimic_chest"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)

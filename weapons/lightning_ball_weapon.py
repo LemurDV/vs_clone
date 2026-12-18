@@ -144,7 +144,10 @@ class LightningBallWeapon(Weapon):
             return
 
         # Сколько шаров можем выпустить
-        balls_to_shoot = self.max_projectiles - len(self.projectiles)
+        balls_to_shoot = (
+            self.max_projectiles + self.projectile_bonus()
+            - len(self.projectiles)
+        )
 
         if balls_to_shoot <= 0:
             return

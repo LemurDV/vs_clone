@@ -94,10 +94,23 @@ class Weapon(ABC):
         """
         self.size_multiplier *= multiplier
 
+    def projectile_bonus(self) -> int:
+        """Бонусные снаряды от экипировки владельца (поножи)"""
+        return self.owner.bonus_projectiles if self.owner else 0
+
     def can_attack(self):
-        """Проверка возможности атаки"""
+        """Проверка возможности атаки.
+
+        Кулдаун умножается на cooldown_multiplier владельца (шлем
+        снижает откат) - единая точка для всех оружий.
+        """
         current_time = pygame.time.get_ticks()
-        return current_time - self.last_attack_time > self.cooldown
+        multiplier = (
+            self.owner.cooldown_multiplier if self.owner else 1.0
+        )
+        return current_time - self.last_attack_time > (
+            self.cooldown * multiplier
+        )
 
     def level_up(self):
         """Улучшение оружия"""

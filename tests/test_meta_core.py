@@ -111,8 +111,8 @@ def test_level_up_does_not_overheal():
 
 
 def test_characters_and_legacy_are_separate():
-    assert len(CHARACTERS) == 3
-    assert len({c.id for c in CHARACTERS}) == 3
+    assert len(CHARACTERS) == 4
+    assert len({c.id for c in CHARACTERS}) == 4
     active_ids = {c.id for c in CHARACTERS}
     assert not {c.id for c in CHARACTERS_LEGACY} & active_ids
 

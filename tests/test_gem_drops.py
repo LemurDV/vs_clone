@@ -7,8 +7,10 @@ from game import Game
 from meta.save import MetaSave
 from meta.tree import META_UPGRADES
 from settings import (
+    GEM_BLOOD,
     GEM_DROP_CHANCES,
     GEM_FIRE,
+    GEM_IDS,
     GEM_UPGRADE_GOLD_BASE,
     gem_upgrade_cost,
 )
@@ -70,7 +72,22 @@ def test_epic_elite_drops_gem_at_level(tmp_path):
         gems = kill_elite(game, "epic")
 
     assert len(gems) == 1
-    assert gems[0].gem_id == GEM_FIRE
+    assert gems[0].gem_id in GEM_IDS  # тип камня случаен
+
+
+def test_elite_can_drop_any_element_gem(tmp_path):
+    game = make_meta_with_gems(tmp_path, 1)
+
+    # Подменяем и шанс, и выбор типа: элита дропает заданный камень
+    for expected_gem in (GEM_FIRE, GEM_BLOOD):
+        game = make_meta_with_gems(tmp_path, 1)
+        with patch("random.random", return_value=0.0), patch(
+            "random.choice", return_value=expected_gem
+        ):
+            gems = kill_elite(game, "epic")
+
+        assert len(gems) == 1
+        assert gems[0].gem_id == expected_gem
 
 
 def test_no_gem_drop_when_chance_missed(tmp_path):

@@ -55,7 +55,10 @@ class KnifeWeapon(Weapon):
     def throw_knives(self, active_enemies):
         """Бросаем ножи по ближайшим врагам: направление фиксируется
         в момент броска, дальше нож летит по прямой"""
-        knives_to_throw = self.max_projectiles - len(self.projectiles)
+        knives_to_throw = (
+            self.max_projectiles + self.projectile_bonus()
+            - len(self.projectiles)
+        )
         if knives_to_throw <= 0 or not active_enemies:
             return
 

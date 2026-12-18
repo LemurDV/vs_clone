@@ -107,10 +107,138 @@ def _draw_weapon(surface, color, outline):
     )
 
 
+def _draw_shoulders(surface, color, outline):
+    """Плечи: наплечники-купола, соединённые воротником"""
+    width, height = surface.get_size()
+    center_y = int(height * 0.62)
+    plate_radius = int(width * 0.22)
+
+    # Купола наплечников слева и справа
+    for center_x in (int(width * 0.26), int(width * 0.74)):
+        dome_rect = pygame.Rect(0, 0, plate_radius * 2, plate_radius * 2)
+        dome_rect.center = (center_x, center_y)
+        pygame.draw.ellipse(surface, color, dome_rect)
+        pygame.draw.ellipse(surface, outline, dome_rect, 2)
+
+    # Воротник между ними
+    collar_rect = pygame.Rect(
+        int(width * 0.3), int(height * 0.44), int(width * 0.4), 8
+    )
+    pygame.draw.rect(surface, color, collar_rect, border_radius=3)
+    pygame.draw.rect(surface, outline, collar_rect, 2, border_radius=3)
+
+    # Блики на куполах
+    rivet = _lighten(color, 0.7)
+    for center_x in (int(width * 0.26), int(width * 0.74)):
+        pygame.draw.circle(
+            surface, rivet, (center_x, center_y - plate_radius // 3), 2
+        )
+
+
+def _draw_bracers(surface, color, outline):
+    """Наручи: два вертикальных наруча с ремешками"""
+    width, height = surface.get_size()
+    guard_width = int(width * 0.3)
+    guard_height = int(height * 0.66)
+
+    for offset in (0.16, 0.54):
+        guard_rect = pygame.Rect(
+            int(width * offset), int(height * 0.2), guard_width, guard_height
+        )
+        pygame.draw.rect(surface, color, guard_rect, border_radius=4)
+        pygame.draw.rect(surface, outline, guard_rect, 2, border_radius=4)
+
+        # Ремешки поперёк наруча
+        strap_color = _lighten(color, 0.6)
+        for strap_y in (0.3, 0.62):
+            strap_rect = pygame.Rect(
+                guard_rect.x, int(guard_rect.y + guard_height * strap_y),
+                guard_width, 4,
+            )
+            pygame.draw.rect(surface, strap_color, strap_rect)
+
+
+def _draw_boots(surface, color, outline):
+    """Обувь: два сапога с голенищем и носком"""
+    width, height = surface.get_size()
+
+    for offset in (0.16, 0.54):
+        boot_x = int(width * offset)
+        boot_width = int(width * 0.3)
+        shaft_rect = pygame.Rect(
+            boot_x, int(height * 0.12), boot_width, int(height * 0.5)
+        )
+        pygame.draw.rect(surface, color, shaft_rect, border_radius=3)
+        pygame.draw.rect(surface, outline, shaft_rect, 2, border_radius=3)
+
+        # Ступня: выступ вперёд от голенища
+        foot_rect = pygame.Rect(
+            boot_x, int(height * 0.56), int(boot_width * 1.35), int(height * 0.3)
+        )
+        pygame.draw.rect(surface, color, foot_rect, border_radius=4)
+        pygame.draw.rect(surface, outline, foot_rect, 2, border_radius=4)
+
+        # Манжета сверху голенища
+        cuff_rect = pygame.Rect(
+            boot_x - 2, int(height * 0.12), boot_width + 4, 5
+        )
+        pygame.draw.rect(surface, _lighten(color, 0.6), cuff_rect)
+
+
+def _draw_helmet(surface, color, outline):
+    """Шлем: купол с ободом и щелью забрала"""
+    width, height = surface.get_size()
+
+    # Купол шлема
+    dome_rect = pygame.Rect(0, 0, int(width * 0.62), int(height * 0.6))
+    dome_rect.midbottom = (width // 2, int(height * 0.7))
+    pygame.draw.ellipse(surface, color, dome_rect)
+    pygame.draw.ellipse(surface, outline, dome_rect, 2)
+
+    # Нижний обод
+    rim_rect = pygame.Rect(
+        int(width * 0.14), int(height * 0.64), int(width * 0.72), 7
+    )
+    pygame.draw.rect(surface, color, rim_rect, border_radius=3)
+    pygame.draw.rect(surface, outline, rim_rect, 2, border_radius=3)
+
+    # Щель забрала
+    visor_rect = pygame.Rect(
+        int(width * 0.26), int(height * 0.44), int(width * 0.48), 5
+    )
+    pygame.draw.rect(surface, _lighten(color, 0.75), visor_rect)
+
+
+def _draw_legs(surface, color, outline):
+    """Поножи: две наголенники-пластины с наколенниками"""
+    width, height = surface.get_size()
+
+    for offset in (0.16, 0.54):
+        guard_rect = pygame.Rect(
+            int(width * offset), int(height * 0.24),
+            int(width * 0.3), int(height * 0.62),
+        )
+        pygame.draw.rect(surface, color, guard_rect, border_radius=4)
+        pygame.draw.rect(surface, outline, guard_rect, 2, border_radius=4)
+
+        # Наколенник - верхняя шапка пластины
+        knee_rect = pygame.Rect(
+            guard_rect.x - 2, guard_rect.y - 3,
+            guard_rect.width + 4, int(height * 0.2),
+        )
+        pygame.draw.rect(surface, _lighten(color, 0.5), knee_rect, border_radius=5)
+        pygame.draw.rect(surface, outline, knee_rect, 2, border_radius=5)
+
+
 _DRAWERS = {
     "body": _draw_chest,
     "gloves": _draw_gloves,
     "weapon": _draw_weapon,
+    "shoulders": _draw_shoulders,
+    "bracers": _draw_bracers,
+    "helmet": _draw_helmet,
+    "boots": _draw_boots,
+    "legs": _draw_legs,
 }
 
 

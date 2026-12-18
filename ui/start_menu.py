@@ -1,3 +1,4 @@
+from assets.cache import get_image
 from meta.characters import CHARACTERS
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS
 from settings import SCREEN_WIDTH
@@ -18,6 +19,10 @@ CELL_WIDTH = 200
 CELL_HEIGHT = 42
 CELL_GAP = 40
 GRID_X = SCREEN_WIDTH // 2 - (3 * CELL_WIDTH + 2 * CELL_GAP) // 2
+
+# Сетка героев: 2 колонки, 2 ряда, воздух между рядами
+CHARACTER_GRID_Y = 150
+CHARACTER_ROW_GAP = 12
 
 WEAPON_CELL_WIDTH = 104
 WEAPON_CELL_GAP = 8
@@ -54,27 +59,28 @@ class StartMenu(ButtonMenu):
         self.gold_label = f"Золото: {self.meta_save.gold}"
         self.buttons = []
 
-        # Ряд 1: персонажи
+        # Ряд 1-2: персонажи сеткой 2x2 (портрет; особенности - строкой под сеткой)
         for index, character in enumerate(CHARACTERS):
             self.buttons.append(
                 self.make_button(
-                    self._cell_x(index),
-                    150,
+                    self._cell_x(index % 2),
+                    CHARACTER_GRID_Y + (index // 2) * (CELL_HEIGHT + CHARACTER_ROW_GAP),
                     CELL_WIDTH,
                     CELL_HEIGHT,
                     character.name,
                     lambda selected=character: self._select_character(selected),
                     selected=self.selected_character is character,
+                    icon=get_image(character.sprite_path, (30, 38)),
                 )
             )
 
-        # Ряд 2: все оружия пула; некупленные серые и заблокированы
+        # Ряд 3: все оружия пула; некупленные серые и заблокированы
         for index, weapon in enumerate(STARTER_WEAPONS):
             owned = self.meta_save.is_weapon_owned(weapon.id)
             self.buttons.append(
                 self.make_button(
                     WEAPONS_X + index * (WEAPON_CELL_WIDTH + WEAPON_CELL_GAP),
-                    222,
+                    282,
                     WEAPON_CELL_WIDTH,
                     CELL_HEIGHT,
                     weapon.short_name,
@@ -88,7 +94,7 @@ class StartMenu(ButtonMenu):
         self.buttons.append(
             self.make_button(
                 GRID_X,
-                296,
+                356,
                 3 * CELL_WIDTH + 2 * CELL_GAP,
                 26,
                 "СЛОЖНОСТЬ",
@@ -97,12 +103,12 @@ class StartMenu(ButtonMenu):
             )
         )
 
-        # Ряд 3: сложность
+        # Ряд 4: сложность
         for index, (name, tier) in enumerate(DIFFICULTY_OPTIONS):
             self.buttons.append(
                 self.make_button(
                     self._cell_x(index),
-                    334,
+                    394,
                     CELL_WIDTH,
                     40,
                     name,
@@ -111,7 +117,7 @@ class StartMenu(ButtonMenu):
                 )
             )
 
-        # Ряд 4: действия
+        # Ряд 5: действия
         actions = [
             ("В БОЙ", self._start_run),
             ("Улучшения", self._open_improvements),
@@ -121,7 +127,7 @@ class StartMenu(ButtonMenu):
             self.buttons.append(
                 self.make_button(
                     self._cell_x(index),
-                    416,
+                    470,
                     CELL_WIDTH,
                     46,
                     label,
@@ -174,6 +180,23 @@ class StartMenu(ButtonMenu):
         """Вернуть (персонаж, класс оружия, тир сложности) или None (выход)"""
         super().run()
         return self.result
+
+    def draw(self, screen):
+        super().draw(screen)
+        # Особенности выбранного героя под сеткой портретов
+        description = self.small_font.render(
+            self.selected_character.description, True, (200, 200, 200)
+        )
+        screen.blit(
+            description,
+            (
+                SCREEN_WIDTH // 2 - description.get_width() // 2,
+                CHARACTER_GRID_Y
+                + 2 * CELL_HEIGHT
+                + CHARACTER_ROW_GAP
+                + 8,
+            ),
+        )
 
     def go_back(self):
         """ESC в стартовом меню - выход из приложения"""

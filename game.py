@@ -1,14 +1,23 @@
 import pygame
 
+from elements.blood_element import BloodElement
 from elements.element_manager import ElementManager
 from elements.fire_element import FireElement
+from elements.toxic_element import ToxicElement
+from elements.water_element import WaterElement
+from elements.wind_element import WindElement
+from entities.loot_notification import LootNotification
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
 from meta.tree import apply_meta_upgrades
 from meta.weapons import DEFAULT_WEAPON_ID, get_starter_weapon
 from settings import (
     FPS,
+    GEM_BLOOD,
     GEM_FIRE,
+    GEM_TOXIC,
+    GEM_WATER,
+    GEM_WIND,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     SPAWN_RATE,
@@ -23,6 +32,16 @@ from ui.base_hud import BaseHud
 from ui.element_menu import ElementMenu
 from ui.upgrade_menu import UpgradeMenu
 from upgrades.upgrade_manager import UpgradeManager
+
+
+# Камень -> элемент забега: самоцвет в сокете оружия даёт свой элемент
+GEM_ELEMENTS = {
+    GEM_FIRE: FireElement,
+    GEM_TOXIC: ToxicElement,
+    GEM_BLOOD: BloodElement,
+    GEM_WATER: WaterElement,
+    GEM_WIND: WindElement,
+}
 
 
 class Game:
@@ -58,12 +77,15 @@ class Game:
             x=SCREEN_WIDTH // 2,
             y=SCREEN_HEIGHT // 2,
             evolution_manager=WeaponEvolutionManager(),
+            sprite_path=self.character.sprite_path,
         )
         self.experience_orbs = []
         self.enemy_projectiles = []
 
         # Лут и предметы
         self.loot_items = []  # TODO: добавить лут систему или манагера?
+        # Лут-фид в HUD: иконки и названия поднятого лута
+        self.loot_notifications = []
 
         # Время
         self.start_time = pygame.time.get_ticks()
@@ -104,9 +126,20 @@ class Game:
     def init_game(self):
         """Инициализация игры: выбранное стартовое оружие + дерево прокачки"""
         self.player.add_weapon(self.weapon_class())
+        self.apply_character_bonuses()
         if self.meta_save:
             apply_meta_upgrades(self.meta_save, self)
             self.apply_socketed_element()
+
+    def apply_character_bonuses(self):
+        """Врождённые особенности героя: действуют весь забег.
+
+        Применяются до экипировки и мета-прокачки, бонусы складываются.
+        Ключи innate_bonuses - атрибуты Player, значения - прибавка.
+        """
+        for attribute, value in self.character.innate_bonuses.items():
+            current = getattr(self.player, attribute)
+            setattr(self.player, attribute, current + value)
 
     def apply_socketed_element(self):
         """Самоцвет, вставленный в оружие героя, действует весь забег"""
@@ -115,9 +148,10 @@ class Game:
             return
 
         gem_id, level = socketed
-        if gem_id == GEM_FIRE:
+        element_class = GEM_ELEMENTS.get(gem_id)
+        if element_class:
             # add_element запускает и проверку эволюций
-            self.player.add_element(FireElement(level=level))
+            self.player.add_element(element_class(level=level))
 
     def request_upgrade_menu(self):
         self.game_paused = True
@@ -137,6 +171,12 @@ class Game:
 
     def add_loot_item(self, item):
         self.loot_items.append(item)
+
+    def add_loot_notification(self, icon, text, color):
+        """Записать поднятый лут в фид HUD (иконка + название)"""
+        if icon.get_size() != (20, 20):
+            icon = pygame.transform.scale(icon, (20, 20))
+        self.loot_notifications.append(LootNotification(icon, text, color))
 
     def enemy_died(self, enemy):
         self.loot_manager.drop_from_enemy(enemy, self)
@@ -238,6 +278,14 @@ class Game:
 
         # Обновление системы частиц
         self.particle_system.update()
+
+        # Просроченные строки лут-фида в HUD
+        current_time = pygame.time.get_ticks()
+        self.loot_notifications = [
+            notification
+            for notification in self.loot_notifications
+            if notification.is_alive(current_time)
+        ]
 
         # Спавн новых врагов
         current_time = pygame.time.get_ticks()

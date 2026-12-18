@@ -56,7 +56,10 @@ class AxeWeapon(Weapon):
 
     def shoot(self, active_enemies):
         """Метаем топоры в сторону ближайших врагов"""
-        axes_to_throw = self.max_projectiles - len(self.projectiles)
+        axes_to_throw = (
+            self.max_projectiles + self.projectile_bonus()
+            - len(self.projectiles)
+        )
         if axes_to_throw <= 0:
             return
 

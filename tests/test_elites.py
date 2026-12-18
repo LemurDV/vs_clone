@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pygame
 
 from entities.enemies import SlimeEnemy
@@ -5,6 +7,9 @@ from entities.enemy_affixes import FireAffix, SummonerAffix, SwiftAffix
 from entities.enemy_rarity import ELITE_RARITIES, Rarity
 from game import Game
 from settings import (
+    AFFIX_FIRE_DAMAGE,
+    AFFIX_SWIFT_MAX_SPEED_BONUS,
+    DEBUG_ELITE_ARROW_RADIUS,
     DIFFICULTY_TIER_DAMAGE_BONUS,
     DIFFICULTY_TIER_HEALTH_BONUS,
     DIFFICULTY_TIER_INTERVAL,
@@ -12,8 +17,13 @@ from settings import (
     ELITE_EPIC_WEIGHT_RISE,
     ELITE_LEGENDARY_WEIGHT_RISE,
     ELITE_MAX_ON_MAP,
+    ELITE_PACK_MAX,
+    ELITE_PACK_MIN,
     ELITE_RARE_WEIGHT_DROP,
+    ELITE_RARE_WEIGHT_FLOOR,
     ELITE_SPAWN_INTERVAL,
+    SCREEN_HEIGHT,
+    SCREEN_WIDTH,
 )
 
 
@@ -40,11 +50,16 @@ def test_try_spawn_elite_respects_interval():
     assert not manager.enemies  # только что инициализирован таймер
 
     manager.try_spawn_elite(game.player, now + ELITE_SPAWN_INTERVAL + 1)
-    assert len(manager.enemies) == 1
-    assert manager.enemies[0].is_elite
+    elites = [enemy for enemy in manager.enemies if enemy.is_elite]
+    assert len(elites) == 1
+    # Спавнится пак: предводитель + свита 2-4 миньона
+    assert (
+        ELITE_PACK_MIN + 1 <= len(manager.enemies) <= ELITE_PACK_MAX + 1
+    )
 
+    count_before = len(manager.enemies)
     manager.try_spawn_elite(game.player, now + ELITE_SPAWN_INTERVAL + 2)
-    assert len(manager.enemies) == 1  # интервал ещё не прошёл
+    assert len(manager.enemies) == count_before  # интервал ещё не прошёл
 
 
 def test_elite_stats_scale_by_rarity():
@@ -52,7 +67,7 @@ def test_elite_stats_scale_by_rarity():
     manager = game.enemy_manager
 
     manager.spawn_elite(game.player)
-    elite = manager.enemies[-1]
+    elite = next(enemy for enemy in manager.enemies if enemy.is_elite)
 
     profile = ELITE_RARITIES[elite.rarity]
     base = type(elite)(0, 0)
@@ -105,6 +120,38 @@ def test_elite_hud_bar_draws_name_and_health():
     game.hud.draw_ui()
 
 
+def test_elite_arrow_points_to_nearest_elite():
+    game = Game()
+    manager = game.enemy_manager
+    manager.enemies.clear()
+    game.hud.draw_ui()  # без элит стрелки нет - просто не падает
+
+    player = game.player
+    rare = SlimeEnemy(player.rect.centerx + 600, player.rect.centery)
+    rare.apply_elite(Rarity.RARE)
+    far = SlimeEnemy(player.rect.centerx + 2000, player.rect.centery)
+    far.apply_elite(Rarity.EPIC)
+    manager.enemies.extend((rare, far))
+
+    surface = pygame.display.get_surface()
+    game.hud.draw_ui()
+
+    # Стрелка смотрит на ближайшую элиту (синяя, справа от игрока):
+    # пиксель у кончика на линии центр экрана -> элита в цвете редкости
+    tip = (SCREEN_WIDTH // 2 + DEBUG_ELITE_ARROW_RADIUS - 4, SCREEN_HEIGHT // 2)
+    assert surface.get_at(tip)[:3] == (60, 140, 255)
+
+
+def test_elite_arrow_can_be_disabled():
+    game = Game()
+    manager = game.enemy_manager
+    manager.enemies.clear()
+    manager.spawn_elite(game.player)
+
+    with patch("ui.base_hud.DEBUG_ELITE_ARROW", False):
+        game.hud.draw_ui()  # выключена - не рисуется и не падает
+
+
 def test_difficulty_tier_scales_mobs_weights_and_gold():
     game = Game()
     manager = game.enemy_manager
@@ -130,9 +177,9 @@ def test_difficulty_tier_scales_mobs_weights_and_gold():
         + DIFFICULTY_TIER_DAMAGE_BONUS
     )
 
-    # Веса сместились к эпик/легендаркам
+    # Редкие остаются основой почти всю игру, эпики догоняют к эндгейму
     rare, epic, legendary = manager.elite_rarity_weights()
-    assert rare == max(10, 70 - 4 * ELITE_RARE_WEIGHT_DROP)
+    assert rare == max(ELITE_RARE_WEIGHT_FLOOR, 70 - 4 * ELITE_RARE_WEIGHT_DROP)
     assert epic == 25 + 4 * ELITE_EPIC_WEIGHT_RISE
     assert legendary == 5 + 4 * ELITE_LEGENDARY_WEIGHT_RISE
 
@@ -221,7 +268,7 @@ def test_spawn_elite_gets_affixes():
     game = Game()
     manager = game.enemy_manager
     manager.spawn_elite(game.player)
-    elite = manager.enemies[-1]
+    elite = next(enemy for enemy in manager.enemies if enemy.is_elite)
 
     profile = ELITE_RARITIES[elite.rarity]
     assert len(elite.affixes) == profile.affix_count
@@ -237,7 +284,7 @@ def test_fire_affix_explodes_on_death():
     health_before = game.player.health
     slime.take_damage(10_000, game)
 
-    assert game.player.health == health_before - fire.damage
+    assert game.player.health == health_before - AFFIX_FIRE_DAMAGE
 
 
 def test_fire_affix_no_explosion_when_far():
@@ -280,4 +327,6 @@ def test_swift_affix_speeds_up_when_damaged():
 
     slime.health = slime.max_health // 2  # половина HP
     slime.update(game)
-    assert slime.speed == base_speed * (1 + SwiftAffix.max_speed_bonus * 0.5)
+    assert slime.speed == base_speed * (
+        1 + AFFIX_SWIFT_MAX_SPEED_BONUS * 0.5
+    )

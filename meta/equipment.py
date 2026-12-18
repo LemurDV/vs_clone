@@ -1,5 +1,12 @@
 from dataclasses import dataclass
 
+from settings.equipment import (
+    EQUIPMENT_PER_LEVEL,
+    LEVELS_PER_TIER,
+    TIER_MATERIALS,
+    UPGRADE_GOLD_BASE,
+)
+
 
 @dataclass(frozen=True)
 class EquipmentSlot:
@@ -14,18 +21,17 @@ EQUIPMENT_SLOTS = [
     EquipmentSlot(id="body", name="Нагрудник", short_name="Тело"),
     EquipmentSlot(id="gloves", name="Перчатки", short_name="Перчатки"),
     EquipmentSlot(id="weapon", name="Оружие", short_name="Оружие"),
+    EquipmentSlot(id="shoulders", name="Плечи", short_name="Плечи"),
+    EquipmentSlot(id="bracers", name="Наручи", short_name="Наручи"),
+    EquipmentSlot(id="helmet", name="Шлем", short_name="Шлем"),
+    EquipmentSlot(id="boots", name="Обувь", short_name="Обувь"),
+    EquipmentSlot(id="legs", name="Поножи", short_name="Поножи"),
 ]
 
 EQUIPMENT_SLOT_IDS = {slot.id for slot in EQUIPMENT_SLOTS}
 
 # Слоты с манекена D3, прокачка которых ещё не реализована
-NOT_IMPLEMENTED_SLOTS = [
-    EquipmentSlot(id="helmet", name="Шлем", short_name="Шлем"),
-    EquipmentSlot(id="shoulders", name="Плечи", short_name="Плечи"),
-    EquipmentSlot(id="bracers", name="Наручи", short_name="Наручи"),
-    EquipmentSlot(id="legs", name="Поножи", short_name="Поножи"),
-    EquipmentSlot(id="boots", name="Обувь", short_name="Обувь"),
-]
+NOT_IMPLEMENTED_SLOTS = []
 
 
 @dataclass(frozen=True)
@@ -83,21 +89,9 @@ EQUIPMENT_TIERS = [
     EquipmentTier(name="Оранжевый", color=(255, 165, 0)),
 ]
 
-# Прокачка внутри тира: с белого до синего нужно проточить 5 раз,
-# стоимость внутри тира: 1, 2, 3, 4, 5 кусков (и так же золото)
-LEVELS_PER_TIER = 5
+# Прокачка внутри тира: с белого до синего нужно проточить
+# LEVELS_PER_TIER раз (стоимость и материалы - в settings/equipment.py)
 MAX_EQUIPMENT_LEVEL = LEVELS_PER_TIER * (len(EQUIPMENT_TIERS) - 1)
-
-# Материал, которым качается предмет уровня level (0-based):
-# уровни 0-4 - синие куски, 5-9 - фиолетовые, 10-14 - оранжевые
-TIER_MATERIALS = [
-    "scraps_rare",
-    "scraps_epic",
-    "scraps_legendary",
-]
-
-# Золото за прокат: та же кривая, что у кусков, умноженная на базу
-UPGRADE_GOLD_BASE = 50
 
 
 def upgrade_cost(level: int) -> tuple[str, int, int]:
@@ -118,9 +112,55 @@ def tier_for_level(level: int) -> EquipmentTier:
     return EQUIPMENT_TIERS[tier_index]
 
 
-# Бонусы за уровень прокачки слота
+# Бонусы за уровень прокачки слота: цифры в settings/equipment.py,
+# здесь - человеческие названия (полное и короткое для кубика) и единицы
 EQUIPMENT_STATS = {
-    "body": {"name": "Макс. HP", "per_level": 2},
-    "gloves": {"name": "Шанс крита", "per_level": 0.01},
-    "weapon": {"name": "Базовый урон", "per_level": 1},
+    "body": {
+        "name": "Макс. HP",
+        "short": "HP",
+        "per_level": EQUIPMENT_PER_LEVEL["body"],
+        "unit": "points",
+    },
+    "gloves": {
+        "name": "Шанс крита",
+        "short": "крит.шанс",
+        "per_level": EQUIPMENT_PER_LEVEL["gloves"],
+        "unit": "percent",
+    },
+    "weapon": {
+        "name": "Базовый урон",
+        "short": "урон",
+        "per_level": EQUIPMENT_PER_LEVEL["weapon"],
+        "unit": "points",
+    },
+    "shoulders": {
+        "name": "Размер атак",
+        "short": "размер",
+        "per_level": EQUIPMENT_PER_LEVEL["shoulders"],
+        "unit": "percent",
+    },
+    "bracers": {
+        "name": "Крит. урон",
+        "short": "крит.урон",
+        "per_level": EQUIPMENT_PER_LEVEL["bracers"],
+        "unit": "percent",
+    },
+    "helmet": {
+        "name": "Откат оружия",
+        "short": "откат",
+        "per_level": EQUIPMENT_PER_LEVEL["helmet"],
+        "unit": "percent",
+    },
+    "boots": {
+        "name": "Скорость",
+        "short": "скорость",
+        "per_level": EQUIPMENT_PER_LEVEL["boots"],
+        "unit": "points",
+    },
+    "legs": {
+        "name": "Снаряды",
+        "short": "снаряды",
+        "per_level": EQUIPMENT_PER_LEVEL["legs"],
+        "unit": "projectiles",
+    },
 }

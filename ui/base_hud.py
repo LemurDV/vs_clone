@@ -1,8 +1,14 @@
+import math
+
 import pygame
 
 from assets.cache import get_image
 from entities.enemy_rarity import ELITE_RARITIES
 from settings import (
+    DEBUG_ELITE_ARROW,
+    DEBUG_ELITE_ARROW_RADIUS,
+    DEBUG_ELITE_ARROW_SIZE,
+    LOOT_NOTIFICATION_MAX,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     WEAPON_ICONS,
@@ -24,12 +30,59 @@ class BaseHud:
         self.draw_xp_bar()
         self.draw_player_stats()
         self.draw_enemy_stats()
+        self.draw_loot_notifications()
         self.draw_time()
         self.draw_controls()
         self.draw_inventory_panel()
         self.draw_player_attributes()
         self.draw_elite_bar()
+        self.draw_elite_arrow()
         self.draw_pause_indicator()
+
+    def draw_elite_arrow(self):
+        """Отладка на время разработки: стрелка к ближайшей элите.
+
+        Камера держит игрока в центре экрана, поэтому стрелка рисуется
+        на окружности вокруг центра экрана в направлении ближайшей
+        элиты. Цвет - редкость элиты, rarity видно не глядя на карту.
+        """
+        if not DEBUG_ELITE_ARROW:
+            return
+
+        player = self.game.player
+        elites = [
+            enemy
+            for enemy in self.game.enemy_manager.enemies
+            if enemy.is_elite
+        ]
+        if not elites:
+            return
+
+        nearest = min(elites, key=lambda enemy: enemy.distance_to(player))
+        dx = nearest.rect.centerx - player.rect.centerx
+        dy = nearest.rect.centery - player.rect.centery
+        angle = math.atan2(dy, dx)
+        color = ELITE_RARITIES[nearest.rarity].color
+
+        center_x = SCREEN_WIDTH // 2
+        center_y = SCREEN_HEIGHT // 2
+        cos_a = math.cos(angle)
+        sin_a = math.sin(angle)
+        tip = (
+            center_x + cos_a * DEBUG_ELITE_ARROW_RADIUS,
+            center_y + sin_a * DEBUG_ELITE_ARROW_RADIUS,
+        )
+        base_x = center_x + cos_a * (DEBUG_ELITE_ARROW_RADIUS - DEBUG_ELITE_ARROW_SIZE)
+        base_y = center_y + sin_a * (DEBUG_ELITE_ARROW_RADIUS - DEBUG_ELITE_ARROW_SIZE)
+        perpendicular_x = -sin_a
+        perpendicular_y = cos_a
+        half_base = DEBUG_ELITE_ARROW_SIZE * 0.6
+        points = [
+            tip,
+            (base_x + perpendicular_x * half_base, base_y + perpendicular_y * half_base),
+            (base_x - perpendicular_x * half_base, base_y - perpendicular_y * half_base),
+        ]
+        pygame.draw.polygon(self.screen, color, points)
 
     def draw_xp_bar(self):
         """Полоска опыта во всю ширину экрана в самом верху"""
@@ -72,6 +125,28 @@ class BaseHud:
             WHITE,
         )
         self.screen.blit(enemies_text, (10, 70))
+
+    def draw_loot_notifications(self):
+        """Лут-фид слева чуть ниже статов: иконка и название предмета.
+
+        Каждая поднятая вещь горит вдвое дольше всплывающего текста
+        над головой и затухает в последнюю секунду.
+        """
+        current_time = pygame.time.get_ticks()
+        notifications = self.game.loot_notifications[-LOOT_NOTIFICATION_MAX:]
+
+        y = 95
+        for notification in notifications:
+            text = self.font.render(notification.text, True, notification.color)
+            width = 4 + 20 + 6 + text.get_width() + 8
+            row = pygame.Surface((width, 24), pygame.SRCALPHA)
+            row.fill((0, 0, 0, 150))
+            pygame.draw.rect(row, (255, 255, 255, 60), row.get_rect(), 1)
+            row.blit(notification.icon, (4, 2))
+            row.blit(text, (4 + 20 + 6, 5))
+            row.set_alpha(notification.alpha(current_time))
+            self.screen.blit(row, (10, y))
+            y += 28
 
     def draw_time(self):
         """Отрисовка времени игры"""
@@ -180,7 +255,8 @@ class BaseHud:
     def draw_elite_bar(self):
         """Полоска элитного врага сверху по центру (как в Diablo III).
 
-        Показывается, когда элита агрится на игрока: имя цвета
+        Показывается, когда элита агрится на игрока: сгенерированное имя
+        (аффиксы + тип, например "Огненный-Быстрый Слизень") цвета
         редкости + её здоровье.
         """
         elite = next(
@@ -196,7 +272,7 @@ class BaseHud:
 
         profile = ELITE_RARITIES[elite.rarity]
 
-        name_text = self.font.render(profile.title, True, profile.color)
+        name_text = self.font.render(elite.display_name, True, profile.color)
         name_y = 78
         self.screen.blit(
             name_text,

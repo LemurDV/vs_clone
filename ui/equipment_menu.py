@@ -15,8 +15,10 @@ from meta.equipment import (
 )
 from settings import (
     FIRE_MAX_LEVEL,
-    GEM_FIRE,
+    GEM_IDS,
     GEM_SPRITES,
+    GEM_UI_NAMES,
+    PROJECTILE_BONUS_EVERY_LEVELS,
     SCREEN_WIDTH,
     gem_upgrade_cost,
 )
@@ -43,7 +45,11 @@ ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS + NOT_IMPLEMENTED_SLOTS}
 
 # Кубик сокета самоцвета - под слотом оружия
 SOCKET_RECT = (205, 496, 96, 56)
-GEM_NAMES = {GEM_FIRE: "Огонь"}
+
+# Ряд выбора камня: клетки под сокетом, когда камней несколько типов
+GEM_CHOICE_CELL_WIDTH = 104
+GEM_CHOICE_CELL_HEIGHT = 40
+GEM_CHOICE_Y = 446
 
 
 class EquipmentMenu(ButtonMenu):
@@ -51,7 +57,8 @@ class EquipmentMenu(ButtonMenu):
 
     Вся информация слота - внутри его кубика: имя, уровень,
     цена следующей проточки и прирост стата. Иконка предмета
-    в цвете тира - фоном кубика.
+    в цвете тира - фоном кубика, рамка кубика - тоже в цвете тира:
+    редкость видна сразу.
     """
 
     def __init__(self, meta_save):
@@ -60,6 +67,8 @@ class EquipmentMenu(ButtonMenu):
         self.selected_character = CHARACTERS[0]
         # Выбор появляется после клика: по умолчанию ничего не подсвечено
         self.selected_slot = None
+        # Выбор типа камня для пустого сокета (несколько типов камней)
+        self.choosing_gem = False
         # Шрифты кубиков: имя покрупнее, служебные строки мелкие
         self.slot_font = pygame.font.Font(None, 22)
         self.tiny_font = pygame.font.Font(None, 14)
@@ -71,15 +80,17 @@ class EquipmentMenu(ButtonMenu):
         self.buttons = []
         self._slot_buttons = {}
 
-        # Ряд выбора героя
-        cell_width, cell_gap = 200, 40
-        grid_x = SCREEN_WIDTH // 2 - (3 * cell_width + 2 * cell_gap) // 2
+        # Ряд выбора героя: 4 узких ячейки, чтобы герои влезли в экран
+        hero_cell_width, hero_cell_gap = 170, 25
+        grid_x = SCREEN_WIDTH // 2 - (
+            4 * hero_cell_width + 3 * hero_cell_gap
+        ) // 2
         for index, character in enumerate(CHARACTERS):
             self.buttons.append(
                 self.make_button(
-                    grid_x + index * (cell_width + cell_gap),
+                    grid_x + index * (hero_cell_width + hero_cell_gap),
                     140,
-                    cell_width,
+                    hero_cell_width,
                     40,
                     character.name,
                     lambda selected=character: self._select_character(selected),
@@ -126,34 +137,76 @@ class EquipmentMenu(ButtonMenu):
         )
         self.buttons.append(self._socket_button)
 
+        # Ряд выбора камня: типы камней в наличии, клик вставляет выбранный
+        if self.choosing_gem:
+            for index, gem_id in enumerate(sorted(self._owned_gem_ids())):
+                self.buttons.append(
+                    self.make_button(
+                        SOCKET_RECT[0] + index * GEM_CHOICE_CELL_WIDTH,
+                        GEM_CHOICE_Y,
+                        GEM_CHOICE_CELL_WIDTH - 8,
+                        GEM_CHOICE_CELL_HEIGHT,
+                        f"{GEM_UI_NAMES[gem_id]} "
+                        f"x{self.meta_save.gems[gem_id]}",
+                        lambda picked=gem_id: self._pick_gem(picked),
+                    )
+                )
+
         self.buttons.append(
             self.make_button(640, 540, 140, 36, "Назад", self.go_back)
         )
+
+    def _owned_gem_ids(self) -> list[str]:
+        """Типы камней в наличии, по возрастанию имени"""
+        return [
+            gem_id
+            for gem_id in sorted(GEM_IDS)
+            if self.meta_save.gems.get(gem_id, 0) > 0
+        ]
 
     def _materials_label(self) -> str:
         counts = [
             self.meta_save.materials.get(material.id, 0)
             for material in ARMOR_MATERIALS.values()
         ]
+        total_gems = sum(self.meta_save.gems.values())
         return (
             f"Золото: {self.meta_save.gold} | Синие: {counts[0]} | "
             f"Фиолетовые: {counts[1]} | Оранжевые: {counts[2]} | "
-            f"Камни: {self.meta_save.gems.get(GEM_FIRE, 0)}"
+            f"Камни: {total_gems}"
         )
 
     def _socket_disabled(self) -> bool:
         character_id = self.selected_character.id
         if self.meta_save.socketed_gem(character_id):
             return not self.meta_save.can_upgrade_gem(character_id)
-        return self.meta_save.gems.get(GEM_FIRE, 0) < 1
+        return sum(self.meta_save.gems.values()) < 1
 
     def _click_socket(self):
         character_id = self.selected_character.id
         if self.meta_save.socketed_gem(character_id):
             changed = self.meta_save.upgrade_gem(character_id)
+        elif self.choosing_gem:
+            # Повторный клик по сокету отменяет выбор камня
+            self.choosing_gem = False
+            changed = False
         else:
-            changed = self.meta_save.socket_gem(character_id, GEM_FIRE)
+            owned = self._owned_gem_ids()
+            if len(owned) == 1:
+                # Один тип камней - вставляем сразу
+                changed = self.meta_save.socket_gem(character_id, owned[0])
+            else:
+                # Несколько типов - открываем выбор камня
+                self.choosing_gem = True
+                changed = False
         if changed:
+            self.meta_save.save()
+        self._build_buttons()
+
+    def _pick_gem(self, gem_id: str):
+        """Вставить выбранный в ряду выбора камень в сокет героя"""
+        self.choosing_gem = False
+        if self.meta_save.socket_gem(self.selected_character.id, gem_id):
             self.meta_save.save()
         self._build_buttons()
 
@@ -161,20 +214,23 @@ class EquipmentMenu(ButtonMenu):
         """Строки текста внутри кубика сокета"""
         socketed = self.meta_save.socketed_gem(character_id)
         if not socketed:
+            if self.choosing_gem:
+                return ["Самоцвет", "Выберите камень"]
             return ["Самоцвет", "Пусто"]
 
         gem_id, level = socketed
         if level >= FIRE_MAX_LEVEL:
-            return [f"{GEM_NAMES[gem_id]} ур.{level}", "МАКС"]
+            return [f"{GEM_UI_NAMES[gem_id]} ур.{level}", "МАКС"]
 
         count, gold = gem_upgrade_cost(level)
         return [
-            f"{GEM_NAMES[gem_id]} ур.{level}",
+            f"{GEM_UI_NAMES[gem_id]} ур.{level}",
             f"{count} камней+{gold}з",
         ]
 
     def _select_character(self, character):
         self.selected_character = character
+        self.choosing_gem = False
         self._build_buttons()
 
     def _click_slot(self, slot_id: str):
@@ -183,12 +239,26 @@ class EquipmentMenu(ButtonMenu):
             self.meta_save.save()
         self._build_buttons()
 
-    def _format_bonus(self, slot_id: str, level: int) -> str:
-        per_level = EQUIPMENT_STATS[slot_id]["per_level"]
-        total = per_level * level
-        if per_level < 1:
-            return f"+{total * 100:.0f}%"
-        return f"+{total:g}"
+    def _stat_value(self, slot_id: str, level: int) -> str:
+        """Текущий показатель стата - что даёт эта экипировка сейчас"""
+        stat = EQUIPMENT_STATS[slot_id]
+        unit = stat.get("unit")
+        if unit == "projectiles":
+            count = stat["per_level"] * (
+                level // PROJECTILE_BONUS_EVERY_LEVELS
+            )
+            if count == 1:
+                word = "снаряд"
+            elif 2 <= count <= 4:
+                word = "снаряда"
+            else:
+                word = "снарядов"
+            return f"+{count:g} {word}"
+
+        total = stat["per_level"] * level
+        if unit == "percent":
+            return f"{total * 100:g}% {stat['short']}"
+        return f"+{total:g} {stat['short']}"
 
     def _slot_lines(self, slot_id: str) -> list[str]:
         """Строки текста внутри кубика слота (компактно, для узкого кубика)"""
@@ -199,15 +269,15 @@ class EquipmentMenu(ButtonMenu):
         level = self.meta_save.equipment_level(
             self.selected_character.id, slot_id
         )
+        stat_line = self._stat_value(slot_id, level)
         if level >= MAX_EQUIPMENT_LEVEL:
-            return [slot.short_name, f"ур.{level} МАКС"]
+            return [slot.short_name, stat_line, "МАКС"]
 
         material_id, count, gold = upgrade_cost(level)
         material = ARMOR_MATERIALS[material_id]
-        gain = f"{self._format_bonus(slot_id, 1)}/ур."
         return [
             slot.short_name,
-            f"ур.{level} {gain}",
+            stat_line,
             f"{count} {material.short_name}+{gold}з",
         ]
 
@@ -265,13 +335,21 @@ class EquipmentMenu(ButtonMenu):
                 level = self.meta_save.equipment_level(
                     self.selected_character.id, slot_id
                 )
-                icon = get_equipment_icon(slot_id, tier_for_level(level).color)
+                tier = tier_for_level(level)
+                icon = get_equipment_icon(slot_id, tier.color)
                 watermark = pygame.transform.scale(icon, (44, 44))
                 watermark.set_alpha(90)
                 screen.blit(
                     watermark,
                     (rect.centerx - 22, rect.centery - 22),
                 )
+
+                # Рамка кубика - цветом тира редкости: толще при
+                # наведении/выборе, чтобы фидбек не терялся
+                border_width = 4 if button.selected else (
+                    3 if button.hovered else 2
+                )
+                pygame.draw.rect(screen, tier.color, rect, border_width)
 
             # Имя слота сверху
             name_color = (120, 120, 120) if dimmed else (255, 255, 255)
