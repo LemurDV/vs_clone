@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "description": "Веб-версия «Выживача» (порт vs_clone) — самодостаточный пакет; бот получает его через git subtree (пути /game/vs/... сохраняются)",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "stand": "node serve.mjs"
+  },
+  "devDependencies": {
+    "happy-dom": "^18.0.1",
+    "vitest": "^3.2.1"
+  }
+}

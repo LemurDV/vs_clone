@@ -1,0 +1,447 @@
+// Чистая логика «Выживача» — порт чисел из vs_clone (docs/design/vs_core_spec.md).
+// Без Phaser и DOM: тестируется в Node, рендер — scene.js.
+// Скорости источника покадровые (px/frame при 60 FPS); один шаг шага = 1 кадр.
+
+export const FRAME_MS = 1000 / 60
+
+export const PLAYER_BASE = {
+  maxHp: 100, speed: 2, radius: 19, spriteW: 40, spriteH: 50,
+  baseDamage: 2.5, critChance: 0, critDamage: 1.5, magnet: 50,
+  hpRegen: 0, vampire: 0, critVampire: 0, coinMult: 0, expBoost: 1, damageMultiplier: 1,
+  sizeMult: 1, cooldownMult: 1, bonusProjectiles: 0,
+  xpStart: 50, xpMultiplier: 1.15, xpHealPercent: 0.25,
+}
+
+export const ENEMY_RADIUS = 10
+
+// type_key → спрайт-размер в игре, статы и вес спавна (settings/enemies.py:35-158)
+export const ENEMY_TYPES = {
+  slime:            { w: 25, h: 25, hp: 60,  dmg: 8,  xp: 2,  speed: 0.5,  weight: 50 },
+  big_slime:        { w: 40, h: 40, hp: 120, dmg: 12, xp: 15, speed: 0.4,  weight: 15 },
+  bat:              { w: 20, h: 20, hp: 50,  dmg: 6,  xp: 5,  speed: 0.8,  weight: 35 },
+  caster:           { w: 20, h: 20, hp: 50,  dmg: 6,  xp: 8,  speed: 0.8,  weight: 10, ranged: true },
+  zombie:           { w: 26, h: 26, hp: 90,  dmg: 10, xp: 3,  speed: 0.3,  weight: 40 },
+  skeleton:         { w: 22, h: 22, hp: 45,  dmg: 9,  xp: 4,  speed: 0.6,  weight: 35 },
+  skeleton_archer:  { w: 22, h: 22, hp: 55,  dmg: 8,  xp: 8,  speed: 0.7,  weight: 8,  ranged: true },
+  skeleton_knight:  { w: 28, h: 28, hp: 160, dmg: 16, xp: 12, speed: 0.45, weight: 10 },
+  ghost:            { w: 20, h: 20, hp: 35,  dmg: 7,  xp: 6,  speed: 1.1,  weight: 20 },
+  mimic_chest:      { w: 30, h: 30, hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 4 },
+}
+
+export const SPAWN = { intervalMs: 400, minDist: 460, maxDist: 700, capBase: 150, capPerLevel: 5, despawnDist: 1000, eliteDespawnDist: 2000 }
+export const MINUTE_MS = 60000
+export const PER_MINUTE = { hp: 0.25, dmg: 0.12, xp: 20, speed: 0.05 }
+export const TIER_MS = 120000
+export const TIER_BONUS = { hp: 0.4, dmg: 0.2 }
+
+export const ELITE = {
+  intervalMs: 35000, maxOnMap: 5, size: 1.4,
+  packMin: 2, packMax: 4, spread: 60, minionRatio: 0.5,
+  aggroDist: 200, coinTierFactor: 0.25,
+}
+export const RARITIES = {
+  rare:      { hp: 3.5, dmg: 1.8, xp: 5,  coins: [3, 5] },
+  epic:      { hp: 7,   dmg: 2.3, xp: 15, coins: [8, 12] },
+  legendary: { hp: 14,  dmg: 3,   xp: 40, coins: [20, 30] },
+}
+
+export const RANGED = { range: 250, cooldownMs: 1500, radius: 6, speed: 4, maxDist: 600, lifeMs: 3000 }
+
+export const MAGNET_SPEED = 5        // px/frame, захардкожено в LootItem источника
+export const COIN_CHANCE = 0.15
+
+// Зелье здоровья (spec §12): обычные 10%, элита всегда; подбор лечит 10 HP
+export const POTION = { dropChance: 0.1, dropElite: 1, heal: 10, size: 15, popMs: 900 }
+
+export function potionDrop(rand, elite) {
+  return rand() < (elite ? POTION.dropElite : POTION.dropChance)
+}
+
+// max_level у всех трёх — 5 (settings/weapons.py); unit — слово для «+1 …»
+export const WEAPONS = {
+  knives: {
+    name: 'Ножи', unit: 'нож', maxLevel: 5,
+    level1: { damage: 3, cooldown: 600, count: 1, speed: 9, maxDist: 300 },
+    levelUp(w) {
+      w.damage += 2
+      if (w.level % 2 === 0 && w.count < 4) w.count += 1
+      w.cooldown = Math.max(300, w.cooldown - 100)
+    },
+  },
+  magic_bullet: {
+    name: 'Пуля', unit: 'пуля', maxLevel: 5,
+    level1: { damage: 7, cooldown: 1000, count: 3, speed: 6, radius: 7 },
+    levelUp(w) {
+      w.count += 1
+      w.damage += 2
+      w.cooldown -= 30
+    },
+  },
+  axe: {
+    name: 'Топор', unit: 'топор', maxLevel: 5,
+    level1: { damage: 6, cooldown: 2000, count: 1, speed: 6, maxDist: 125, radius: 14 },
+    levelUp(w) {
+      w.damage += 3
+      if (w.level % 2 === 0) w.count += 1
+      w.maxDist += 25
+      w.cooldown = Math.max(1200, w.cooldown - 100)
+    },
+  },
+  // §14.1: аура тикает партией урона, радиус — единственная геометрия
+  aura: {
+    name: 'Аура', unit: 'аура', maxLevel: 5,
+    level1: { damage: 2, cooldown: 800, radius: 50 },
+    levelUp(w) {
+      w.damage += 2
+      w.radius += 8
+    },
+  },
+  // §14.1: залп лучей крутится sweepMs мс, ворота урона gateMs на врага
+  laser_beam: {
+    name: 'Лазер', unit: 'луч', maxLevel: 10,
+    level1: { damage: 3, cooldown: 2200, count: 1, length: 75, width: 6, sweepMs: 3000, gateMs: 500 },
+    levelUp(w) {
+      w.damage += 1
+      w.length += 1
+      if (w.level % 3 === 0) w.width += 1
+      if (w.level === 5 || w.level === 10) w.count += 1
+      w.cooldown = Math.max(1800, w.cooldown - 30)
+    },
+  },
+  // §14.1: самонаводящийся шар, на всплеске — цепная молния
+  lightning_ball: {
+    name: 'Шаровая молния', unit: 'шар', maxLevel: 5,
+    level1: { damage: 2, cooldown: 800, count: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 4 },
+    levelUp(w) {
+      w.count += 1
+      w.damage += 1
+      if (w.level % 2 === 0) w.chainHops += 1
+      if (w.level % 5 === 0) w.chainRange += 30
+      w.cooldown = Math.max(700, w.cooldown - 50)
+    },
+  },
+  // §14.1: конус ближнего боя, angle — полный угол (30° в каждую сторону)
+  scythe: {
+    name: 'Коса', unit: 'коса', maxLevel: 6,
+    level1: { damage: 5, cooldown: 1200, range: 80, angle: 60, swingMs: 300 },
+    levelUp(w) {
+      w.damage += 1
+      w.range += 10
+      if (w.level % 2 === 0) w.angle = Math.min(360, w.angle + 20)
+      w.cooldown = Math.max(700, w.cooldown - 30)
+    },
+  },
+  // §14.4: эволюции косы — в пуле карт не участвуют, уровень не растёт
+  blood_scythe: {
+    name: 'Кровавая коса', unit: 'коса', maxLevel: 1,
+    level1: { damage: 15, cooldown: 1500, range: 150, angle: 379, swingMs: 600 },
+    bleedChance: 1,
+    levelUp() {},
+  },
+  demonic_scythe: {
+    name: 'Демоническая коса', unit: 'коса', maxLevel: 1,
+    level1: { damage: 15, cooldown: 800, range: 150, angle: 190, swingMs: 900 },
+    bleedChance: 1, burnChance: 1,
+    levelUp() {},
+  },
+}
+
+// Запас запроса к пространственной сетке источника (settings/enemies.py:228):
+// влияет только на триггер замаха косы, не на попадание
+export const ENEMY_HALF_SIZE_MARGIN = 24
+
+// Поля, растущие при прокачке, в порядке подписи на карте
+const DELTA_PARTS = [
+  ['damage', (d) => `+${d} урона`],
+  ['count', (d, spec) => `+${d} ${spec.unit}`],
+  ['maxDist', (d) => `+${d} пкс`],
+  ['radius', (d) => `+${d} радиуса`],
+  ['length', (d) => `+${d} длины`],
+  ['width', (d) => `+${d} ширины`],
+  ['range', (d) => `+${d} пкс`],
+  ['chainRange', (d) => `+${d} пкс`],
+  ['chainHops', (d) => `+${d} цепи`],
+  ['angle', (d) => `+${d}°`],
+]
+
+// Эффект следующего уровня оружия: у некупленного — базовые статы,
+// у купленного — диф протянутого levelUp («+2 урона · +1 нож · −100 мс»)
+export function weaponDelta(key, ownedLevel) {
+  const spec = WEAPONS[key]
+  if (!spec) return ''
+  if (!ownedLevel) return `урон ${spec.level1.damage} · откат ${spec.level1.cooldown} мс`
+  const w = { level: 1, ...spec.level1 }
+  // как в applyUpgrade: сначала level += 1, затем levelUp
+  for (let i = 1; i < ownedLevel; i++) { w.level += 1; spec.levelUp(w) }
+  const before = { ...w }
+  w.level += 1
+  spec.levelUp(w)
+  const parts = []
+  for (const [field, fmt] of DELTA_PARTS) {
+    if (w[field] > before[field]) parts.push(fmt(w[field] - before[field], spec))
+  }
+  if (w.cooldown < before.cooldown) parts.push(`−${before.cooldown - w.cooldown} мс`)
+  return parts.join(' · ')
+}
+
+// Расстояние от точки до отрезка луча (laser_beam_weapon.py:220-245)
+export function pointSegmentDist(px, py, angle, length, x, y) {
+  const dx = Math.cos(angle)
+  const dy = Math.sin(angle)
+  const t = Math.max(0, Math.min(length, (x - px) * dx + (y - py) * dy))
+  return Math.hypot(x - (px + dx * t), y - (py + dy * t))
+}
+
+// Разница углов в градусах, 0..180 (scythe.py:144-163)
+export function angleDiffDeg(a, b) {
+  let d = Math.abs(a - b) % 360
+  if (d > 180) d = 360 - d
+  return d
+}
+
+export const MAX_WEAPONS = 6
+export const MAX_PASSIVES = 6
+
+// 7 оружий + 12 пассивок, равномерный рандом (upgrades/upgrade_manager.py);
+// delta — подпись эффекта следующего уровня на карте
+export const UPGRADES = [
+  { key: 'knives', kind: 'weapon' },
+  { key: 'magic_bullet', kind: 'weapon' },
+  { key: 'axe', kind: 'weapon' },
+  { key: 'aura', kind: 'weapon' },
+  { key: 'laser_beam', kind: 'weapon' },
+  { key: 'lightning_ball', kind: 'weapon' },
+  { key: 'scythe', kind: 'weapon' },
+  { key: 'damage', kind: 'passive', name: 'Урон', max: 5, delta: '+1 урона', apply: (p) => { p.baseDamage += 1 } },
+  { key: 'health', kind: 'passive', name: 'Здоровье', max: 5, delta: '+20 HP', apply: (p) => { p.maxHp += 20; p.hp = p.maxHp } },
+  { key: 'magnet', kind: 'passive', name: 'Магнит', max: 5, delta: '+50 радиуса', apply: (p) => { p.magnet += 50 } },
+  { key: 'exp_boost', kind: 'passive', name: 'Опыт', max: 5, delta: '+1.0 опыта', apply: (p) => { p.expBoost += 1 } },
+  { key: 'hp_regen', kind: 'passive', name: 'Регенерация', max: 5, delta: '+1 HP/5с', apply: (p) => { p.hpRegen += 1 } },
+  { key: 'speed', kind: 'passive', name: 'Скорость', max: 5, delta: '×1.2 скорости', apply: (p) => { p.speed *= 1.2 } },
+  { key: 'crit_chance', kind: 'passive', name: 'Крит. шанс', max: 5, delta: '+5% крита', apply: (p) => { p.critChance += 0.05 } },
+  { key: 'crit_damage', kind: 'passive', name: 'Крит. урон', max: 5, delta: '+10% крит. урона', apply: (p) => { p.critDamage += 0.1 } },
+  { key: 'vampire', kind: 'passive', name: 'Вампиризм', max: 5, delta: '+1 HP за удар', apply: (p) => { p.vampire += 1 } },
+  { key: 'size', kind: 'passive', name: 'Размер', max: 5, delta: '×1.15 размера', apply: (p) => { p.sizeMult *= 1.15 } },
+  { key: 'fire_rate', kind: 'passive', name: 'Темп', max: 5, delta: '−3% отката', apply: (p) => { p.cooldownMult -= 0.03 } },
+  { key: 'ammo', kind: 'passive', name: 'Боезапас', max: 2, delta: '+1 снаряда', apply: (p) => { p.bonusProjectiles += 1 } },
+]
+
+export const UPGRADE_BY_KEY = Object.fromEntries(UPGRADES.map((u) => [u.key, u]))
+
+// ── Статусы (§15.2, effect_manager.py) ─────────────────────────────────────
+export const STATUS_SPEC = {
+  BLEED: { tickInterval: 2000, duration: 14000, maxStacks: 3 },
+  POISON: { tickInterval: 1000, duration: 10000, maxStacks: 5 },
+  BURN: { tickInterval: 500, duration: 8000, maxStacks: 4 },
+}
+export const STATUS_COLORS = {
+  BLEED: [140, 20, 30], POISON: [180, 255, 0], BURN: [255, 120, 0],
+}
+
+export function createStatus(type, damagePerTick, now = 0) {
+  const spec = STATUS_SPEC[type]
+  return {
+    type, damagePerTick, maxDamagePerTick: damagePerTick * spec.maxStacks,
+    tickInterval: spec.tickInterval, duration: spec.duration,
+    stacks: 1, lastTick: now, start: now,
+  }
+}
+
+// Стакк: stacks+1, damage = min(текущий × новый стакк, max); на потолке — только
+// длительность; урон входящего эффекта игнорируется (enemy.py:169-191)
+export function applyStatus(enemy, effect, now = 0) {
+  const cur = enemy.effects?.[effect.type]
+  if (!cur) {
+    enemy.effects = enemy.effects || {}
+    enemy.effects[effect.type] = { ...effect, start: now, lastTick: now }
+    return
+  }
+  if (cur.stacks < STATUS_SPEC[effect.type].maxStacks) {
+    cur.stacks += 1
+    cur.damagePerTick = Math.min(cur.damagePerTick * cur.stacks, cur.maxDamagePerTick)
+  }
+  cur.duration = effect.duration
+}
+
+// ── Элементы (§15.1, elements/*.py) ────────────────────────────────────────
+// effect — тип статуса; dot/heal — от урона оружия (get_damage) и уровня камня
+export const ELEMENTS = {
+  fire:  { name: 'Огонь', effect: 'BURN', chance: (L) => Math.min(1, 0.2 * L), dot: (d, L) => Math.max(1, Math.trunc(d * 0.2 * L)) },
+  toxic: { name: 'Яд', effect: 'POISON', chance: (L) => Math.min(1, 0.15 * L), dot: (d, L) => Math.max(1, Math.trunc(d * 0.2 * L)) },
+  blood: {
+    name: 'Кровь', effect: 'BLEED', chance: (L) => Math.min(1, 0.15 * L),
+    dot: (d, L) => Math.max(1, Math.trunc(d * 0.25 * L)),
+    heal: (d, L) => Math.max(1, Math.trunc(d * 0.05 * L)),
+  },
+  water: { name: 'Вода' },
+  wind: { name: 'Ветер' },
+}
+export const GEM_IDS = ['blood', 'fire', 'toxic', 'water', 'wind']   // sorted(GEM_IDS) источника
+
+// Шанс самоцвета с эпик/легендарной элиты, [эпик, легендарная] по уровню−1 (§15.3)
+export const GEM_DROP_CHANCES = [
+  [0.01, 0.02], [0.02, 0.04], [0.03, 0.06], [0.04, 0.08], [0.05, 0.1],
+]
+
+export function rollGemDrop(rand, gemLevel, rarity) {
+  if (gemLevel <= 0 || rarity === 'rare') return null
+  const chance = GEM_DROP_CHANCES[gemLevel - 1][rarity === 'epic' ? 0 : 1]
+  if (rand() >= chance) return null
+  return { gemId: GEM_IDS[Math.floor(rand() * GEM_IDS.length)] }
+}
+
+// Тряпки с элит: шанс 0.7, 1–2 штуки, качество по редкости (§15.6)
+export const ELITE_SCRAPS = { chance: 0.7 }
+export const RARITY_MATERIALS = { rare: 'scraps_rare', epic: 'scraps_epic', legendary: 'scraps_legendary' }
+
+export function rollScraps(rand, rarity) {
+  if (rand() >= ELITE_SCRAPS.chance) return null
+  return { matId: RARITY_MATERIALS[rarity], count: randInt(rand, 1, 2) }
+}
+
+// ── Эволюции (§14.4, evolution_manager.py) ─────────────────────────────────
+// Порядок как в исходнике: первый подходящий рецепт побеждает; demonic
+// существует в коде источника, но недостижим (blood всегда раньше).
+export const EVOLUTIONS = [
+  { base: 'scythe', result: 'blood_scythe', elements: ['blood'], level: 1 },
+  { base: 'scythe', result: 'demonic_scythe', elements: ['fire', 'blood'], level: 1 },
+]
+
+export function checkEvolutions(player) {
+  for (const rec of EVOLUTIONS) {
+    const w = player.weapons[rec.base]
+    if (!w || w.level < rec.level) continue
+    if (!rec.elements.every((el) => player.elements[el] !== undefined)) continue
+    // свежий результат со своими статами, от базы остаётся только уровень
+    player.weapons[rec.base] = { key: rec.result, level: w.level, ...WEAPONS[rec.result].level1 }
+    return rec.result
+  }
+  return null
+}
+
+export function randInt(rand, a, b) {
+  return a + Math.floor(rand() * (b - a + 1))
+}
+
+function round10(x) {
+  return Math.round(x * 1e10) / 1e10
+}
+
+// Каждую минуту +0.25 HP / +0.12 урон / +20 опыт / +0.05 скорость;
+// каждые 120 с тир: ещё +0.4 HP и +0.2 урон (systems/enemy_manager.py:127-155).
+// startTier — выбранный тир сложности (spec §12): предумножение на старте.
+export function multipliersAt(ms, startTier = 1) {
+  const minutes = Math.floor(ms / MINUTE_MS)
+  const tier = startTier + Math.floor(ms / TIER_MS)
+  return {
+    hp: round10(1 + PER_MINUTE.hp * minutes + TIER_BONUS.hp * (tier - 1)),
+    dmg: round10(1 + PER_MINUTE.dmg * minutes + TIER_BONUS.dmg * (tier - 1)),
+    xp: 1 + PER_MINUTE.xp * minutes,
+    speed: round10(1 + PER_MINUTE.speed * minutes),
+    tier,
+  }
+}
+
+// Множители выбранного тира на старте забега: HP ×(1+0.4(t−1)), урон ×(1+0.2(t−1))
+export function tierMult(tier) {
+  return { hp: 1 + TIER_BONUS.hp * (tier - 1), dmg: 1 + TIER_BONUS.dmg * (tier - 1) }
+}
+
+// stat = int(base × multiplier), скорость без int (enemy_manager.py:262-273)
+export function spawnStats(typeKey, m) {
+  const base = ENEMY_TYPES[typeKey]
+  return {
+    hp: Math.trunc(base.hp * m.hp),
+    dmg: Math.trunc(base.dmg * m.dmg),
+    xp: Math.trunc(base.xp * m.xp),
+    speed: base.speed * m.speed,
+  }
+}
+
+export function eliteRarityWeights(tier) {
+  const shift = tier - 1
+  return [
+    Math.max(30, 70 - 5 * shift),
+    25 + 3 * shift,
+    5 + 1 * shift,
+  ]
+}
+
+export function pickRarity(rand, tier) {
+  const keys = ['rare', 'epic', 'legendary']
+  const weights = eliteRarityWeights(tier)
+  let roll = rand() * weights.reduce((a, b) => a + b, 0)
+  for (let i = 0; i < keys.length; i++) {
+    roll -= weights[i]
+    if (roll < 0) return keys[i]
+  }
+  return 'rare'
+}
+
+// weapon.damage + int(base × dmg_mult) // 2 (weapons/weapon.py:73-74)
+export function weaponDamage(weapon, player) {
+  return weapon.damage + Math.floor(Math.trunc(player.baseDamage * player.damageMultiplier) / 2)
+}
+
+export function xpLevelUp(player) {
+  player.level += 1
+  if (player.level % 5 === 0) {
+    player.xpMult += 0.2
+    player.damageMultiplier += 0.1
+  }
+  player.exp = 0
+  player.needed = Math.trunc(player.needed * player.xpMult)
+  player.hp = Math.min(player.maxHp, player.hp + Math.trunc(player.maxHp * PLAYER_BASE.xpHealPercent))
+}
+
+export function availableUpgrades(player) {
+  const available = []
+  const weaponCount = Object.keys(player.weapons).length
+  for (const u of UPGRADES) {
+    if (u.kind === 'weapon') {
+      const w = player.weapons[u.key]
+      if (!w) {
+        // в пуле только купленное в магазине стартовое оружие (§15.5)
+        if (weaponCount < MAX_WEAPONS && (player.owned || []).includes(u.key)) available.push(u.key)
+      } else if (w.level < WEAPONS[u.key].maxLevel) {
+        available.push(u.key)
+      }
+    } else {
+      const level = player.passives[u.key] || 0
+      if (level === 0) {
+        if (Object.keys(player.passives).length < MAX_PASSIVES) available.push(u.key)
+      } else if (level < u.max) {
+        available.push(u.key)
+      }
+    }
+  }
+  return available.length ? available : ['coin_fever']
+}
+
+// 3 различные карты из доступных (upgrade_manager.py:62-75)
+export function rollChoices(rand, player) {
+  const pool = availableUpgrades(player)
+  const choices = []
+  while (choices.length < 3 && pool.length) {
+    const i = Math.floor(rand() * pool.length)
+    choices.push(pool.splice(i, 1)[0])
+  }
+  return choices
+}
+
+export function applyUpgrade(player, key) {
+  const u = UPGRADE_BY_KEY[key]
+  if (!u) return
+  if (u.kind === 'weapon') {
+    const w = player.weapons[u.key]
+    if (!w) {
+      player.weapons[u.key] = { key: u.key, level: 1, ...WEAPONS[u.key].level1 }
+    } else {
+      w.level += 1
+      WEAPONS[u.key].levelUp(w)
+    }
+    return
+  }
+  u.apply(player)
+  player.passives[u.key] = (player.passives[u.key] || 0) + 1
+}
