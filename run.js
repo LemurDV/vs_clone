@@ -23,6 +23,8 @@ const FEED_MS = 5000
 const FEED_ROWS = 5
 const POP_MS = 900
 const GOLD_POP_MS = 2000
+// Шар молний гаснет, пролетев 300 пкс (weapons/lightning_ball_weapon.py)
+const BALL_MAX_DIST = 300
 
 // tier — сложность, tree — метадерево, characterId — герой, equipment — уровни
 // слотов героя, gem — сокет-самоцвет героя, owned — купленное стартовое оружие
@@ -82,10 +84,16 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
   return state
 }
 
-// Самоцвет активен на весь забег и запускает проверку эволюций (§14.4, §15.3)
+// Самоцвет активен на весь забег и запускает проверку эволюций (§14.4, §15.3);
+// ветер — пассивный стат: +3% к шансу и урону крита за уровень (wind_element.py)
 export function addElement(state, gemId, level = 1) {
   if (!ELEMENTS[gemId]) return null
   state.player.elements[gemId] = level
+  const el = ELEMENTS[gemId]
+  if (el.critStep) {
+    state.player.critChance += el.critStep * level
+    state.player.critDamage += el.critStep * level
+  }
   return checkEvolutions(state.player)
 }
 
@@ -256,18 +264,26 @@ function pushDamagePop(state, e, dmg, crit) {
   })
 }
 
-// Волна оружия: снаряды до count + bonus − живых, цели — ближайшие враги
+// Волна оружия: снаряды до count + bonus − живых; ножи/топоры/шары летят
+// в случайные стороны, пуля — в ближайших врагов
 function fireWeapon(state, key, w) {
   const p = state.player
   const last = w.lastAt ?? -Infinity
   if (state.t - last <= w.cooldown * p.cooldownMult) return
-  const targets = nearestEnemies(state, w.count + p.bonusProjectiles)
   const live = state.projectiles.filter((pr) => pr.weapon === key).length
+  const quota = w.count + p.bonusProjectiles - live
   let fired = 0
-  for (const target of targets) {
-    if (fired >= w.count + p.bonusProjectiles - live) break
-    fired += 1
-    spawnProjectile(state, key, w, target)
+  if (key === 'magic_bullet') {
+    for (const target of nearestEnemies(state, quota)) {
+      if (fired >= quota) break
+      fired += 1
+      spawnProjectile(state, key, w, target)
+    }
+  } else {
+    for (let i = 0; i < quota; i++) {
+      fired += 1
+      spawnProjectile(state, key, w, null)
+    }
   }
   if (fired > 0) w.lastAt = state.t
 }
@@ -284,12 +300,11 @@ function spawnProjectile(state, key, w, target) {
   const p = state.player
   const id = state.nextId++
   if (key === 'knives') {
-    const dx = target.x - p.x
-    const dy = target.y - p.y
-    const len = Math.hypot(dx, dy) || 1
+    // случайное направление фиксируется в момент броска
+    const angle = state.rand() * Math.PI * 2
     state.projectiles.push({
       id, kind: 'knife', weapon: key, x: p.x, y: p.y,
-      vx: (dx / len) * w.speed, vy: (dy / len) * w.speed,
+      vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
       traveled: 0, maxDist: w.maxDist, hit: new Set(), sizeMult: p.sizeMult,
     })
   } else if (key === 'magic_bullet') {
@@ -298,17 +313,18 @@ function spawnProjectile(state, key, w, target) {
       speed: w.speed, targetId: target.id, radius: w.radius * p.sizeMult, hit: null,
     })
   } else if (key === 'lightning_ball') {
+    const angle = state.rand() * Math.PI * 2
     state.projectiles.push({
       id, kind: 'ball', weapon: key, x: p.x, y: p.y,
-      speed: w.speed, targetId: target.id, radius: w.radius * p.sizeMult,
+      vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
+      speed: w.speed, traveled: 0, maxDist: BALL_MAX_DIST,
+      radius: w.radius * p.sizeMult,
     })
   } else if (key === 'axe') {
-    const dx = target.x - p.x
-    const dy = target.y - p.y
-    const len = Math.hypot(dx, dy) || 1
+    const angle = state.rand() * Math.PI * 2
     state.projectiles.push({
       id, kind: 'axe', weapon: key, x: p.x, y: p.y,
-      vx: (dx / len) * w.speed, vy: (dy / len) * w.speed,
+      vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
       speed: w.speed, traveled: 0, maxDist: w.maxDist, phase: 'out',
       hit: new Set(), radius: w.radius * p.sizeMult, spin: 0,
     })
@@ -346,7 +362,7 @@ function applyWeaponStatus(state, weapon, enemy) {
 
 // Элементы на попадании (§15.1): кровь лечит на каждом ударе; статусные
 // (огонь/яд/кровь) не бросают кубик, если у врага уже есть их эффект
-// (самозаряд-защита); вода всплеском бьёт соседей, ветер вихрем отбрасывает
+// (самозаряд-защита); вода всплеском бьёт соседей
 function applyElements(state, enemy, rawDamage) {
   const p = state.player
   for (const [elId, level] of Object.entries(p.elements)) {
@@ -359,10 +375,6 @@ function applyElements(state, enemy, rawDamage) {
     }
     if (el.splash && state.rand() < el.chance(level)) {
       applySplash(state, enemy, el.splash(rawDamage))
-      continue
-    }
-    if (el.whirl && state.rand() < el.chance(level)) {
-      applyWhirl(state, enemy, el.whirl(rawDamage))
       continue
     }
     if (!el.effect || enemy.effects?.[el.effect]) continue
@@ -381,23 +393,6 @@ function applySplash(state, target, damage) {
       e.hp -= damage
       if (e.hp <= 0) killEnemy(state, e)
     }
-  }
-}
-
-// Вихрь: всех врагов вокруг точки попадания отбрасывает от игрока
-// на knockback px и наносит урон (цель тоже — она в эпицентре)
-function applyWhirl(state, target, damage) {
-  const p = state.player
-  for (const e of state.enemies) {
-    if (e.hp <= 0) continue
-    if (dist(e, target) > ELEMENTS.wind.whirlRadius) continue
-    const dx = e.x - p.x
-    const dy = e.y - p.y
-    const len = Math.hypot(dx, dy) || 0.1
-    e.x += (dx / len) * ELEMENTS.wind.knockback
-    e.y += (dy / len) * ELEMENTS.wind.knockback
-    e.hp -= damage
-    if (e.hp <= 0) killEnemy(state, e)
   }
 }
 
@@ -539,14 +534,19 @@ function updateProjectiles(state) {
         pushHit(hits, pr.weapon, target, weaponDamage(w, p))
       }
     } else if (pr.kind === 'ball') {
-      const target = state.enemies.find((e) => e.id === pr.targetId && e.hp > 0)
-      if (!target) { pr.dead = true; continue }
-      moveToward(pr, target.x, target.y, pr.speed)
-      if (dist(pr, target) < Math.max(pr.radius, target.size / 2)) {
-        pr.dead = true
-        pushHit(hits, pr.weapon, target, weaponDamage(w, p))
-        chainLightning(state, hits, w, target)
+      pr.x += pr.vx
+      pr.y += pr.vy
+      pr.traveled += pr.speed
+      for (const e of state.enemies) {
+        if (e.hp <= 0) continue
+        if (dist(pr, e) < Math.max(pr.radius, e.size / 2)) {
+          pr.dead = true
+          pushHit(hits, pr.weapon, e, weaponDamage(w, p))
+          chainLightning(state, hits, w, e)
+          break
+        }
       }
+      if (pr.traveled >= pr.maxDist) pr.dead = true
     } else if (pr.kind === 'axe') {
       if (pr.phase === 'out') {
         pr.x += pr.vx

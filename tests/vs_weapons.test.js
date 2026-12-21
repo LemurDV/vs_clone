@@ -56,7 +56,7 @@ describe('Таблица оружия §14.1', () => {
       maxLevel: 10, level1: { damage: 3, cooldown: 2200, count: 1, length: 75, width: 6, sweepMs: 3000, gateMs: 500 },
     })
     expect(WEAPONS.lightning_ball).toMatchObject({
-      maxLevel: 5, level1: { damage: 2, cooldown: 800, count: 1, maxCount: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
+      maxLevel: 5, level1: { damage: 2, cooldown: 800, count: 1, maxCount: 1, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
     })
     expect(WEAPONS.scythe).toMatchObject({ maxLevel: 6, level1: { damage: 5, cooldown: 1200, range: 80, angle: 60, swingMs: 300 } })
   })
@@ -85,11 +85,11 @@ describe('Прокачка §14.2', () => {
     expect(w.count).toBe(1)
   })
 
-  it('шаровая молния: +1 шар до потолка 2, +1 урона, −50 мс (пол 700); чётный +1 цепь, 5-й +30 радиуса цепи', () => {
+  it('шаровая молния: шаров всегда 1, +1 урона, −50 мс (пол 700); чётный +1 цепь, 5-й +30 радиуса цепи', () => {
     const p = freshPlayer()
     for (let i = 0; i < 5; i++) applyUpgrade(p, 'lightning_ball')
     expect(p.weapons.lightning_ball).toMatchObject({
-      level: 5, damage: 6, cooldown: 700, count: 2, chainHops: 5, chainRange: 180,
+      level: 5, damage: 6, cooldown: 700, count: 1, chainHops: 5, chainRange: 180,
     })
   })
 
@@ -121,7 +121,7 @@ describe('Подписи карт §14.3', () => {
     expect(weaponDelta('laser_beam', 2)).toBe('+1 урона · +1 длины · +1 ширины · −30 мс')
     expect(weaponDelta('laser_beam', 4)).toBe('+1 урона · +1 луч · +1 длины · −30 мс')
     expect(weaponDelta('lightning_ball', 0)).toBe('урон 2 · откат 800 мс')
-    expect(weaponDelta('lightning_ball', 1)).toBe('+1 урона · +1 шар · +1 цепи · −50 мс')
+    expect(weaponDelta('lightning_ball', 1)).toBe('+1 урона · +1 цепи · −50 мс')
     expect(weaponDelta('scythe', 1)).toBe('+1 урона · +10 пкс · +20° · −30 мс')
   })
 

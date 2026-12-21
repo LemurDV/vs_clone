@@ -113,7 +113,8 @@ export const EQUIPMENT_SLOTS = [
   { id: 'bracers', name: 'Наручи', perLevel: 0.03, pct: true, fmt: (n) => `+${n}% крит. урона` },
   { id: 'helmet', name: 'Шлем', perLevel: -0.015, pct: true, fmt: (n) => `−${n}% отката` },
   { id: 'boots', name: 'Обувь', perLevel: 0.02, pct: true, fmt: (n) => `+${n}% скорости` },
-  { id: 'legs', name: 'Поножи', perLevel: 1, pct: false, fmt: (n) => (n === 1 ? '+1 снаряд' : `+${n} снаряда`) },
+  // поножи без статов: прокачиваются, но на забег не влияют
+  { id: 'legs', name: 'Поножи', perLevel: 0, pct: false, fmt: () => '—' },
 ]
 export const SLOT_IDS = EQUIPMENT_SLOTS.map((s) => s.id)
 export const EQUIP_MAX_LEVEL = 15
@@ -132,13 +133,11 @@ export function equipCost(slotId, level) {
   return { material: TIER_MATERIALS[Math.min(Math.floor(level / 5), 2)], count, gold: 50 * count }
 }
 
-// Строка стата: проценты ×100, поножи — снаряды за 5 уровней (§15.8)
+// Строка стата: проценты ×100 (§15.8)
 export function equipStatLine(slotId, level) {
   const slot = EQUIPMENT_SLOTS.find((s) => s.id === slotId)
   if (!slot) return ''
-  const n = slot.id === 'legs'
-    ? Math.floor(level / 5)
-    : (slot.pct ? Math.round(Math.abs(slot.perLevel) * level * 100) : Math.abs(slot.perLevel) * level)
+  const n = slot.pct ? Math.round(Math.abs(slot.perLevel) * level * 100) : Math.abs(slot.perLevel) * level
   return slot.fmt(n)
 }
 
@@ -154,7 +153,7 @@ export function applyEquipment(player, equipment) {
     else if (slotId === 'helmet') player.cooldownMult += bonus
     else if (slotId === 'shoulders') player.sizeMult += bonus
     else if (slotId === 'boots') player.speed += bonus
-    else if (slotId === 'legs') player.bonusProjectiles += Math.floor(level / 5)
+    // поножи без статов: прокачиваются, но на забег не влияют
   }
   return player
 }
