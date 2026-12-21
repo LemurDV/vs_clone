@@ -40,6 +40,13 @@ function give(run, key, level = 1) {
   return w
 }
 
+// Забег без стартового magic_bullet — для тестов отдельного оружия
+function bareRun(...args) {
+  const run = createRun(...args)
+  delete run.player.weapons.magic_bullet
+  return run
+}
+
 // ── Статусы: стакки (§15.2) ────────────────────────────────────────────────
 describe('Статусы: стакки и потолок (§15.2)', () => {
   it('таблица эффектов: интервалы, длительности, стаки, цвета', () => {
@@ -101,7 +108,7 @@ describe('Статусы: стакки и потолок (§15.2)', () => {
 // ── Тики DoT (§15.2) ───────────────────────────────────────────────────────
 describe('Тики DoT', () => {
   it('тик раз в tick_interval, число в цвете эффекта', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const e = enemyAt(run, run.player.x + 200, run.player.y)
     applyStatus(e, createStatus('BLEED', 5), run.t)
     stepRun(run, 1)                    // t = 16.7 — тика нет

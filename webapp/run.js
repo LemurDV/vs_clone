@@ -74,6 +74,9 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
   applyCharacterBonuses(state.player, characterId)
   applyMetaTree(state.player, tree)
   applyEquipment(state.player, equipment)
+  // Стартовое оружие выдаётся сразу, как в Python (game.py:128 init_game);
+  // меню выбора стартового в вебе нет — дефолт magic_bullet (weapons.py:62)
+  state.player.weapons.magic_bullet = { key: 'magic_bullet', level: 1, ...WEAPONS.magic_bullet.level1 }
   state.player.hp = state.player.maxHp
   if (gem) addElement(state, gem.gemId ?? gem.id, gem.level ?? 1)
   return state

@@ -42,6 +42,13 @@ function enemyAt(run, x, y, hp = 9999) {
   return e
 }
 
+// Забег без стартового magic_bullet — тестируем конкретное оружие в изоляции
+function bareRun(...args) {
+  const run = createRun(...args)
+  delete run.player.weapons.magic_bullet
+  return run
+}
+
 describe('Таблица оружия §14.1', () => {
   it('статы 1-го уровня и максимумы', () => {
     expect(WEAPONS.aura).toMatchObject({ maxLevel: 5, level1: { damage: 2, cooldown: 800, radius: 50 } })
@@ -162,7 +169,7 @@ describe('Геометрия (чистые функции)', () => {
 
 describe('Аура в забеге', () => {
   it('урон партией раз в 800 мс, только в радиусе', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const w = give(run, 'aura')
     const p = run.player
     const near = enemyAt(run, p.x + 40, p.y)
@@ -177,7 +184,7 @@ describe('Аура в забеге', () => {
   })
 
   it('аура игнорирует боезапас и радиус растёт от прокачки', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const w = give(run, 'aura')
     run.player.bonusProjectiles = 3
     run.player.sizeMult = 1.15
@@ -189,7 +196,7 @@ describe('Аура в забеге', () => {
 
 describe('Лазер в забеге', () => {
   it('залп создаётся без врагов, лучи = count + боезапас', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const w = give(run, 'laser_beam')
     run.player.bonusProjectiles = 2
     stepRun(run, 1)
@@ -198,7 +205,7 @@ describe('Лазер в забеге', () => {
   })
 
   it('ворота 500 мс: враг в широком луче получает урон не чаще', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const w = give(run, 'laser_beam')
     w.width = 100   // широкий луч держит врага в коридоре дольше 500 мс
     const p = run.player
@@ -212,7 +219,7 @@ describe('Лазер в забеге', () => {
   })
 
   it('вращение: луч доходит до врага сбоку за ~750 мс', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const w = give(run, 'laser_beam')
     const p = run.player
     const e = enemyAt(run, p.x, p.y + 60)   // угол 90°, в пределах длины луча 75
@@ -225,7 +232,7 @@ describe('Лазер в забеге', () => {
 
 describe('Шаровая молния в забеге', () => {
   it('всплеск и цепь: 70% за прыжок, стоп на уроне < 1, дальние не задеты', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const w = give(run, 'lightning_ball')
     w.count = 1   // один шар, чтобы цепь шла от выбранной цели
     const p = run.player
@@ -246,7 +253,7 @@ describe('Шаровая молния в забеге', () => {
   })
 
   it('прыжков не больше max_chain_targets', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const w = give(run, 'lightning_ball')
     w.count = 1
     w.damage = 100   // урон с запасом, чтобы упереться в лимит прыжков
@@ -262,7 +269,7 @@ describe('Шаровая молния в забеге', () => {
 
 describe('Коса в забеге', () => {
   it('конус: дальность 80, половинный угол 30°, один всплеск на кадр атаки', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     const w = give(run, 'scythe')
     const p = run.player
     const hit = enemyAt(run, p.x + 50, p.y)
@@ -284,7 +291,7 @@ describe('Коса в забеге', () => {
   })
 
   it('направление — на ближайшего врага поля, триггер по кандидатам в радиусе +24', () => {
-    const run = createRun(seqRand([]))
+    const run = bareRun(seqRand([]))
     give(run, 'scythe')
     const p = run.player
     enemyAt(run, p.x - 50, p.y)                 // ближайший — замах влево
@@ -293,5 +300,15 @@ describe('Коса в забеге', () => {
     expect(other.hp).toBe(9999)                 // конус влево, правый не задет
     expect(9999 - run.enemies[0].hp).toBe(6)
     expect(ENEMY_HALF_SIZE_MARGIN).toBe(24)
+  })
+})
+
+describe('Стартовое оружие (game.py:128, weapons.py:62)', () => {
+  it('createRun выдаёт magic_bullet сразу: уровень 1 и выстрел в первом кадре', () => {
+    const run = createRun(seqRand([]))
+    expect(run.player.weapons.magic_bullet).toMatchObject({ key: 'magic_bullet', level: 1 })
+    enemyAt(run, run.player.x + 60, run.player.y)
+    stepRun(run, 1)
+    expect(run.projectiles.some((pr) => pr.weapon === 'magic_bullet')).toBe(true)
   })
 })
