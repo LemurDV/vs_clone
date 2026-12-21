@@ -41,11 +41,8 @@ from settings.elements import (
     WATER_MAX_LEVEL,
     WATER_SPLASH_RADIUS,
     WATER_SPLASH_RATIO,
-    WIND_CHANCE_STEP,
-    WIND_DAMAGE_RATIO,
-    WIND_KNOCKBACK_DISTANCE,
+    WIND_CRIT_STEP,
     WIND_MAX_LEVEL,
-    WIND_RADIUS,
     blood_bleed_chance,
     blood_bleed_damage_ratio,
     blood_heal_ratio,
@@ -55,7 +52,6 @@ from settings.elements import (
     toxic_poison_chance,
     toxic_poison_damage_ratio,
     water_splash_chance,
-    wind_whirl_chance,
 )
 from settings.enemies import (
     AFFIX_FIRE_DAMAGE,
@@ -115,7 +111,6 @@ from settings.enemies import (
 from settings.equipment import (
     EQUIPMENT_PER_LEVEL,
     LEVELS_PER_TIER,
-    PROJECTILE_BONUS_EVERY_LEVELS,
     TIER_MATERIALS,
     UPGRADE_GOLD_BASE,
 )
@@ -162,7 +157,6 @@ from settings.weapons import (
     LASER_MULTIPLIER_DAMAGE,
     LASER_MULTIPLIER_LENGTH,
     LASER_MULTIPLIER_WIDTH,
-    LIGHTNING_BALL_MULTIPLIER_BULLETS,
     LIGHTNING_BALL_MULTIPLIER_COOLDOWN,
     LIGHTNING_BALL_MULTIPLIER_DAMAGE,
     MAGIC_BULLET_MULTIPLIER_BULLETS,

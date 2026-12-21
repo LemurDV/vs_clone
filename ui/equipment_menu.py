@@ -18,7 +18,6 @@ from settings import (
     GEM_IDS,
     GEM_SPRITES,
     GEM_UI_NAMES,
-    PROJECTILE_BONUS_EVERY_LEVELS,
     SCREEN_WIDTH,
     gem_upgrade_cost,
 )
@@ -261,20 +260,12 @@ class EquipmentMenu(ButtonMenu):
 
     def _stat_value(self, slot_id: str, level: int) -> str:
         """Текущий показатель стата - что даёт эта экипировка сейчас"""
-        stat = EQUIPMENT_STATS[slot_id]
-        unit = stat.get("unit")
-        if unit == "projectiles":
-            count = stat["per_level"] * (
-                level // PROJECTILE_BONUS_EVERY_LEVELS
-            )
-            if count == 1:
-                word = "снаряд"
-            elif 2 <= count <= 4:
-                word = "снаряда"
-            else:
-                word = "снарядов"
-            return f"+{count:g} {word}"
+        stat = EQUIPMENT_STATS.get(slot_id)
+        if stat is None:
+            # Слот без статов (поножи)
+            return "—"
 
+        unit = stat.get("unit")
         total = stat["per_level"] * level
         if unit == "percent":
             return f"{total * 100:g}% {stat['short']}"

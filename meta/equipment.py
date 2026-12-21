@@ -157,10 +157,4 @@ EQUIPMENT_STATS = {
         "per_level": EQUIPMENT_PER_LEVEL["boots"],
         "unit": "points",
     },
-    "legs": {
-        "name": "Снаряды",
-        "short": "снаряды",
-        "per_level": EQUIPMENT_PER_LEVEL["legs"],
-        "unit": "projectiles",
-    },
 }

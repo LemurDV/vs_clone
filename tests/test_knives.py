@@ -1,4 +1,5 @@
 import pygame
+import pytest
 
 from entities.enemies import BatEnemy
 from game import Game
@@ -9,6 +10,14 @@ from settings import (
 )
 from upgrades.weapons import KnifeUpgrade
 from weapons.knife_weapon import KnifeWeapon
+
+
+@pytest.fixture(autouse=True)
+def straight_throw(monkeypatch):
+    """Направление броска детерминировано: угол 0 - нож летит вправо"""
+    monkeypatch.setattr(
+        "weapons.knife_weapon.random.uniform", lambda a, b: 0.0
+    )
 
 
 def make_arena_with_row_of_enemies(game):
@@ -50,6 +59,36 @@ def test_knife_throws_pierces_and_despawns():
         if not knives.projectiles:
             break
     assert not knives.projectiles, "Нож не исчез на максимальной дистанции"
+
+
+def test_knife_thrown_even_without_enemies():
+    game = Game()
+    knives, _ = make_arena_with_row_of_enemies(game)
+    game.enemy_manager.enemies.clear()
+
+    knives.last_attack_time = -10_000
+    knives.update(game)
+    assert len(knives.projectiles) == 1
+
+
+def test_knife_directions_are_random(monkeypatch):
+    import math
+
+    game = Game()
+    knives, _ = make_arena_with_row_of_enemies(game)
+    knives.max_projectiles = 2
+
+    angles = iter([0.0, math.pi])
+    monkeypatch.setattr(
+        "weapons.knife_weapon.random.uniform", lambda a, b: next(angles)
+    )
+
+    knives.last_attack_time = -10_000
+    knives.update(game)
+    assert len(knives.projectiles) == 2
+    first, second = knives.projectiles
+    assert first.velocity_x == -second.velocity_x
+    assert first.velocity_y == pytest.approx(-second.velocity_y)
 
 
 def test_knife_does_not_home():

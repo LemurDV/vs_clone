@@ -1,11 +1,11 @@
 import math
+import random
 
 from loguru import logger
 import pygame
 
 from settings import (
     LIGHT_BLUE,
-    LIGHTNING_BALL_MULTIPLIER_BULLETS,
     LIGHTNING_BALL_MULTIPLIER_COOLDOWN,
     LIGHTNING_BALL_MULTIPLIER_DAMAGE,
     WEAPON_LIGHTNING_BALL,
@@ -15,6 +15,9 @@ from weapons.weapon import Weapon, WeaponTypes
 
 
 class LightningBallWeapon(Weapon):
+    """Шары молний летят по прямой в случайном направлении, без наведения;
+    попав в врага, запускают цепную молнию."""
+
     def __init__(
         self,
         name=WEAPON_LIGHTNING_BALL,
@@ -39,8 +42,8 @@ class LightningBallWeapon(Weapon):
         self.projectiles = []
         self.lightning_effects = []
         self.max_projectiles = 1
-        self.max_shots = 2  # потолок шаров даже после прокачки
         self.ball_speed: float = 3.0
+        self.max_distance = 300
         self.chain_range = 150
         self.max_chain_targets = 3
         self.chain_damage_reduction = 0.7
@@ -49,23 +52,23 @@ class LightningBallWeapon(Weapon):
         """По кулдауну стреляем, каждый кадр двигаем шары и обрабатываем цепную молнию"""
         if self.can_attack():
             self.action_after_deal_damage()
-            self.shoot(game.enemy_manager.active_enemies)
+            self.shoot()
 
         for ball in self.projectiles[:]:
-            ball.update()
+            ball.update_position()
 
             if not ball.active:
                 self.projectiles.remove(ball)
                 continue
 
-            if ball.is_collision():
-                self.add_enemy_to_hit(enemy=ball.target)
-                self.apply_chain_lightning(ball, game)
+            for enemy in ball.find_hits(game.enemy_manager.spatial_grid):
+                self.add_enemy_to_hit(enemy)
+                self.apply_chain_lightning(ball, enemy, game)
                 ball.active = False
 
-    def apply_chain_lightning(self, source_ball, game):
+    def apply_chain_lightning(self, source_ball, hit_enemy, game):
         """Применяем цепную молнию от пораженной цели"""
-        current_target = source_ball.target
+        current_target = hit_enemy
         current_damage = source_ball.damage
         used_targets = {current_target}  # Уже пораженные цели
         chain_count = 0
@@ -139,32 +142,23 @@ class LightningBallWeapon(Weapon):
 
         self.lightning_effects.append(effect)
 
-    def shoot(self, active_enemies):
-        """Выстрел шарами молний"""
-        if not active_enemies:
-            return
-
+    def shoot(self):
+        """Выстрел шарами молний в случайных направлениях"""
         # Сколько шаров можем выпустить
         balls_to_shoot = (
             self.max_projectiles + self.projectile_bonus()
             - len(self.projectiles)
         )
 
-        if balls_to_shoot <= 0:
-            return
-
-        # Берем ближайших врагов
-        enemies_by_distance = sorted(
-            active_enemies, key=lambda e: self.owner.distance_to(e)
-        )[:balls_to_shoot]
-
-        for enemy in enemies_by_distance:
+        for _ in range(max(0, balls_to_shoot)):
+            angle = random.uniform(0, math.tau)
             ball = LightningBallProjectile(
                 self.owner.rect.centerx,
                 self.owner.rect.centery,
-                enemy,
+                angle,
                 self.get_damage(),
                 self.ball_speed,
+                self.max_distance,
             )
             ball.radius = int(ball.radius * self.size_multiplier)
             self.projectiles.append(ball)
@@ -216,10 +210,6 @@ class LightningBallWeapon(Weapon):
 
     def get_level_up_description(self) -> str:
         parts = [f"Урон {self.damage + LIGHTNING_BALL_MULTIPLIER_DAMAGE}"]
-        if self.max_projectiles < self.max_shots:
-            parts.append(
-                f"шаров {self.max_projectiles + LIGHTNING_BALL_MULTIPLIER_BULLETS}"
-            )
         if (self.level + 1) % 2 == 0:
             parts.append(f"цепь до {self.max_chain_targets + 1} врагов")
         if (self.level + 1) % 5 == 0:
@@ -232,9 +222,6 @@ class LightningBallWeapon(Weapon):
 
     def level_up(self):
         self.level += 1
-
-        if self.max_projectiles < self.max_shots:
-            self.max_projectiles += LIGHTNING_BALL_MULTIPLIER_BULLETS
 
         self.damage += LIGHTNING_BALL_MULTIPLIER_DAMAGE
 

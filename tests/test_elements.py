@@ -1,5 +1,7 @@
 from unittest.mock import patch
 
+import pytest
+
 from elements import BloodElement, ToxicElement, WaterElement, WindElement
 from entities.enemies import BatEnemy
 from game import Game
@@ -8,7 +10,6 @@ from settings import (
     TOXIC_MAX_LEVEL,
     WATER_CHANCE_STEP,
     WATER_MAX_LEVEL,
-    WIND_CHANCE_STEP,
     WIND_MAX_LEVEL,
     blood_bleed_chance,
     blood_bleed_damage_ratio,
@@ -16,7 +17,6 @@ from settings import (
     toxic_poison_chance,
     toxic_poison_damage_ratio,
     water_splash_chance,
-    wind_whirl_chance,
 )
 from systems.effect_manager import EffectType
 from weapons import AxeWeapon, DemonicScytheWeapon
@@ -273,47 +273,19 @@ def test_water_splash_chance_misses():
 # --- Ветер ---
 
 
-def test_wind_whirl_chance_is_scaled_by_level():
-    for level in range(1, WIND_MAX_LEVEL + 1):
-        assert wind_whirl_chance(level) == level * WIND_CHANCE_STEP
-    assert wind_whirl_chance(5) == 0.75
+def test_wind_gives_crit_stats_per_level():
+    # +3% к шансу и урону крита за уровень, 5 уровень = 15%
+    game = Game()
+    base_chance = game.player.critical_chance
+    base_damage = game.player.critical_damage
 
+    game.player.add_element(WindElement(level=3))
+    assert game.player.critical_chance == pytest.approx(base_chance + 0.09)
+    assert game.player.critical_damage == pytest.approx(base_damage + 0.09)
 
-def test_wind_whirl_knocks_back_and_damages_nearby_enemies():
-    game = make_game_with_element(WindElement(level=5))
-    enemy = make_living_enemy()
-    target = make_living_enemy()
-    target.move(60, 0)  # в радиусе вихря (80px), справа от игрока
-    far = make_living_enemy()
-    far.move(300, 0)
-    axe = AxeWeapon()
-    game.player.add_weapon(axe)
-    game.enemy_manager.enemies.extend([enemy, target, far])
-    game.enemy_manager.rebuild_grid()
-
-    target_health_before = target.health
-    far_center_before = far.rect.center
-    center_before = target.rect.center
-    distance_before = (
-        (center_before[0] - game.player.rect.centerx) ** 2
-        + (center_before[1] - game.player.rect.centery) ** 2
-    ) ** 0.5
-
-    with patch("random.random", return_value=0.0):  # вихрь всегда
-        hit_enemy(game, enemy, axe)
-
-    # Отброс ровно на 50px от игрока по тому же направлению
-    center_after = target.rect.center
-    distance_after = (
-        (center_after[0] - game.player.rect.centerx) ** 2
-        + (center_after[1] - game.player.rect.centery) ** 2
-    ) ** 0.5
-    assert distance_after > distance_before  # отодвинут от игрока
-    assert abs(distance_after - distance_before - 50) < 1.0
-    assert center_after[0] > center_before[0]  # цель была справа
-
-    whirl_damage = max(1, int(axe.get_damage() * 0.2))
-    assert target.health == target_health_before - whirl_damage
-    # Далёкий враг не тронут
-    assert far.rect.center == far_center_before
-    assert far.health == 1_000_000
+    game = Game()
+    base_chance = game.player.critical_chance
+    base_damage = game.player.critical_damage
+    game.player.add_element(WindElement(level=WIND_MAX_LEVEL))
+    assert game.player.critical_chance == pytest.approx(base_chance + 0.15)
+    assert game.player.critical_damage == pytest.approx(base_damage + 0.15)

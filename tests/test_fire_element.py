@@ -31,10 +31,10 @@ def hit_enemy(game, enemy, weapon):
 
 def test_fire_chance_and_ratio_are_scaled_by_level():
     for level in range(1, FIRE_MAX_LEVEL + 1):
-        assert fire_burn_chance(level) == level * 0.2
-        assert fire_burn_damage_ratio(level) == level * 0.2
-    assert fire_burn_chance(1) == 0.2
-    assert fire_burn_chance(FIRE_MAX_LEVEL) == 1.0
+        assert fire_burn_chance(level) == min(0.5, level * 0.1)
+        assert fire_burn_damage_ratio(level) == level * 0.1
+    assert fire_burn_chance(1) == 0.1
+    assert fire_burn_chance(FIRE_MAX_LEVEL) == 0.5  # потолок 50%
 
 
 def test_fire_ignites_enemy_on_hit():
@@ -55,16 +55,16 @@ def test_fire_chance_grows_with_level():
     axe = AxeWeapon()
     game.player.add_weapon(axe)
 
-    # 50% бросок выше шанса 1 уровня (20%) - не подожгли
+    # 50% бросок выше шанса 1 уровня (10%) - не подожгли
     with patch("random.random", return_value=0.5):
         hit_enemy(game, enemy, axe)
     assert EffectType.BURN not in enemy.active_effects
 
-    # 5 уровень (100%) - подожгли всегда
+    # 5 уровень (50%) - подожгли
     game = make_game_with_fire(level=5)
     enemy = make_living_enemy()
     game.player.add_weapon(axe)
-    with patch("random.random", return_value=0.5):
+    with patch("random.random", return_value=0.49):
         hit_enemy(game, enemy, axe)
     assert EffectType.BURN in enemy.active_effects
 
@@ -80,10 +80,10 @@ def test_fire_burn_damage_scales_with_weapon_damage():
 
     effect = enemy.active_effects[EffectType.BURN]
     weapon_damage = axe.get_damage()
-    assert effect.damage_per_tick == max(1, int(weapon_damage * 0.2))
+    assert effect.damage_per_tick == max(1, int(weapon_damage * 0.1))
 
 
-def test_fire_burn_damage_full_at_max_level():
+def test_fire_burn_damage_half_at_max_level():
     game = make_game_with_fire(level=5)
     enemy = make_living_enemy()
     axe = AxeWeapon()
@@ -93,7 +93,7 @@ def test_fire_burn_damage_full_at_max_level():
         hit_enemy(game, enemy, axe)
 
     effect = enemy.active_effects[EffectType.BURN]
-    assert effect.damage_per_tick == int(axe.get_damage() * 1.0)
+    assert effect.damage_per_tick == int(axe.get_damage() * 0.5)
 
 
 def test_fire_does_not_restack_burning_enemy():

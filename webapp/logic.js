@@ -82,7 +82,7 @@ export const WEAPONS = {
     level1: { damage: 6, cooldown: 2000, count: 1, speed: 6, maxDist: 125, radius: 14 },
     levelUp(w) {
       w.damage += 3
-      if (w.level % 2 === 0) w.count += 1
+      if (w.level === 2) w.count += 1
       w.maxDist += 25
       w.cooldown = Math.max(1200, w.cooldown - 100)
     },
@@ -108,12 +108,11 @@ export const WEAPONS = {
       w.cooldown = Math.max(1800, w.cooldown - 30)
     },
   },
-  // §14.1: самонаводящийся шар, на всплеске — цепная молния
+  // §14.1: шар летит по прямой в случайную сторону, на всплеске — цепная молния
   lightning_ball: {
     name: 'Шаровая молния', unit: 'шар', maxLevel: 5,
-    level1: { damage: 2, cooldown: 800, count: 1, maxCount: 2, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
+    level1: { damage: 2, cooldown: 800, count: 1, maxCount: 1, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
     levelUp(w) {
-      if (w.count < w.maxCount) w.count += 1
       w.damage += 1
       if (w.level % 2 === 0) w.chainHops += 1
       if (w.level % 5 === 0) w.chainRange += 30
@@ -269,7 +268,7 @@ export function applyStatus(enemy, effect, now = 0) {
 // (сама цель удар уже получила), whirl — отброс от игрока и урон всем вокруг
 // точки попадания (settings/elements.py, collision_system.py)
 export const ELEMENTS = {
-  fire:  { name: 'Огонь', effect: 'BURN', chance: (L) => Math.min(1, 0.2 * L), dot: (d, L) => Math.max(1, Math.trunc(d * 0.2 * L)) },
+  fire:  { name: 'Огонь', effect: 'BURN', chance: (L) => Math.min(0.5, 0.1 * L), dot: (d, L) => Math.max(1, Math.trunc(d * 0.1 * L)) },
   toxic: { name: 'Яд', effect: 'POISON', chance: (L) => Math.min(1, 0.15 * L), dot: (d, L) => Math.max(1, Math.trunc(d * 0.2 * L)) },
   blood: {
     name: 'Кровь', effect: 'BLEED', chance: (L) => Math.min(1, 0.15 * L),
@@ -281,10 +280,9 @@ export const ELEMENTS = {
     splash: (d) => Math.max(1, Math.trunc(d * 0.5)),
     splashRadius: 50,
   },
+  // Ветер — пассивный стат: +3% к шансу и урону крита за уровень (5 ур. — 15%)
   wind: {
-    name: 'Ветер', chance: (L) => Math.min(1, 0.15 * L),
-    whirl: (d) => Math.max(1, Math.trunc(d * 0.2)),
-    whirlRadius: 80, knockback: 50,
+    name: 'Ветер', critStep: 0.03,
   },
 }
 export const GEM_IDS = ['blood', 'fire', 'toxic', 'water', 'wind']   // sorted(GEM_IDS) источника

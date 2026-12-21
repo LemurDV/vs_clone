@@ -319,14 +319,14 @@ def test_slot_lines_show_current_stat_value(tmp_path):
     # Единицы
     assert menu._stat_value("body", 3) == "+6 HP"
     assert menu._stat_value("boots", 15) == "+0.3 скорость"
-    # Снаряды с русским склонением
-    assert menu._stat_value("legs", 1) == "+0 снарядов"
-    assert menu._stat_value("legs", 10) == "+2 снаряда"
+    # Поножи без статов
+    assert menu._stat_value("legs", 1) == "—"
+    assert menu._stat_value("legs", 10) == "—"
 
     # Максимальный уровень: текущий стат + МАКС вместо цены
     meta.equipment = {"barbarian": {"legs": 15}}
     menu._build_buttons()
-    assert menu._slot_lines("legs") == ["Поножи", "+3 снаряда", "МАКС"]
+    assert menu._slot_lines("legs") == ["Поножи", "—", "МАКС"]
 
 
 def test_helmet_cdr_applies_to_run(tmp_path):
@@ -375,11 +375,11 @@ def test_cooldown_multiplier_speeds_up_weapons():
     assert not weapon.can_attack()
 
 
-def test_legs_bonus_projectiles_apply_to_run(tmp_path):
+def test_legs_slot_has_no_stat(tmp_path):
     player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
 
     meta = MetaSave(str(tmp_path / "meta_save.json"))
-    meta.equipment = {"barbarian": {"legs": 10}}
+    meta.equipment = {"barbarian": {"legs": 15}}
     fake_game = SimpleNamespace(
         player=player,
         loot_manager=LootSystem(),
@@ -387,27 +387,8 @@ def test_legs_bonus_projectiles_apply_to_run(tmp_path):
     )
     apply_meta_upgrades(meta, fake_game)
 
-    # Поножи 10 ур.: +1 снаряд за каждые 5 уровней = +2
-    assert player.bonus_projectiles == 2
-
-
-def test_legs_bonus_projectiles_add_knives_beyond_ceiling():
-    from entities.enemies import SlimeEnemy
-    from weapons.knife_weapon import KnifeWeapon
-
-    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
-    player.bonus_projectiles = 4  # поножи 15-го уровня
-
-    weapon = KnifeWeapon()
-    weapon.owner = player
-    enemies = [
-        SlimeEnemy(200 + i * 40, 100) for i in range(6)
-    ]
-
-    weapon.throw_knives(enemies)
-
-    # 1 базовый нож + 4 бонусных: потолок пассивки (4) бонусом пробивается
-    assert len(weapon.projectiles) == 5
+    # Поножи больше не дают бонусных снарядов
+    assert player.bonus_projectiles == 0
 
 
 def test_legs_bonus_projectiles_add_laser_beams():
