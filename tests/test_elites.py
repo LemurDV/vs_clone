@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pygame
 
-from entities.enemies import SlimeEnemy
+from entities.enemies import MimicChestEnemy, SlimeEnemy
 from entities.enemy_affixes import FireAffix, SummonerAffix, SwiftAffix
 from entities.enemy_rarity import ELITE_RARITIES, Rarity
 from game import Game
@@ -22,9 +22,11 @@ from settings import (
     ELITE_RARE_WEIGHT_DROP,
     ELITE_RARE_WEIGHT_FLOOR,
     ELITE_SPAWN_INTERVAL,
+    ENEMY_TYPES,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
 )
+from systems.enemy_manager import ENEMY_POOL
 
 
 def test_difficulty_tick_does_not_spawn_extra_enemies():
@@ -273,6 +275,33 @@ def test_spawn_elite_gets_affixes():
     profile = ELITE_RARITIES[elite.rarity]
     assert len(elite.affixes) == profile.affix_count
     assert len({type(a) for a in elite.affixes}) == profile.affix_count
+
+
+def test_elite_type_follows_spawn_weights():
+    game = Game()
+    manager = game.enemy_manager
+    manager.enemies.clear()
+
+    calls = []
+
+    def fake_choices(population, **kwargs):
+        calls.append(kwargs.get("weights"))
+        if len(calls) == 1:
+            return [MimicChestEnemy]  # тип элиты
+        if len(calls) == 2:
+            return [Rarity.RARE]  # редкость
+        return [SlimeEnemy]  # типы миньонов свиты
+
+    with patch("systems.enemy_manager.random.choices", side_effect=fake_choices):
+        manager.spawn_elite(game.player)
+
+    elite = next(enemy for enemy in manager.enemies if enemy.is_elite)
+    assert isinstance(elite, MimicChestEnemy)
+    # Тип элиты выбирается тем же взвешенным выбором, что и обычные мобы
+    assert calls[0] == [
+        ENEMY_TYPES[enemy_class.type_key].spawn_weight
+        for enemy_class in ENEMY_POOL
+    ]
 
 
 def test_fire_affix_explodes_on_death():

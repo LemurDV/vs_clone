@@ -121,6 +121,8 @@ from settings.loot import (
     EXPERIENCE_ORB_LIFETIME,
     LOOT_NOTIFICATION_LIFETIME,
     LOOT_NOTIFICATION_MAX,
+    MIMIC_COIN_CHANCE,
+    MIMIC_COIN_VALUE_MULTIPLIER,
 )
 from settings.player import (
     BASE_EXPERIENCE,

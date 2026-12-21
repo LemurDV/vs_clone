@@ -152,7 +152,7 @@ ENEMY_TYPES = {
         damage=20,
         experience=40,
         speed=0.35,
-        spawn_weight=4,
+        spawn_weight=2,  # сундук редкий и как моб, и как элитка
         title="Мимик",
     ),
 }

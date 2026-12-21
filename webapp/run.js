@@ -169,12 +169,13 @@ function makeEnemy(state, typeKey, x, y, s, extra = {}) {
   }
 }
 
-// Элита: slime/bat ×1.4, редкость, свита 2–4 (enemy_manager.py:157-212)
+// Элита: любой тип по весам спавна ×1.4, редкость, свита 2–4 вперемешку
+// (enemy_manager.py:157-212); мимик — сундук: монеты чаще и жирнее
 function spawnElite(state) {
   const elites = state.enemies.filter((e) => e.elite)
   if (elites.length >= ELITE.maxOnMap) return
   const m = multipliersAt(state.t, state.tier)
-  const typeKey = state.rand() < 0.5 ? 'slime' : 'bat'
+  const typeKey = weightedTypePick(state.rand)
   const rarity = pickRarity(state.rand, m.tier)
   const r = RARITIES[rarity]
   const s = spawnStats(typeKey, m)
@@ -188,14 +189,17 @@ function spawnElite(state) {
   state.enemies.push(elite)
   const count = randInt(state.rand, ELITE.packMin, ELITE.packMax)
   for (let i = 0; i < count; i++) {
-    const minion = makeEnemy(state, typeKey,
+    // Тип каждого миньона свой: у слайма-элиты в свите могут быть мыши
+    const minionKey = weightedTypePick(state.rand)
+    const ms = spawnStats(minionKey, m)
+    const minion = makeEnemy(state, minionKey,
       elite.x + randInt(state.rand, -ELITE.spread, ELITE.spread),
       elite.y + randInt(state.rand, -ELITE.spread, ELITE.spread), {
-        hp: Math.trunc(Math.trunc(s.hp * r.hp * ELITE.minionRatio)),
-        dmg: Math.trunc(Math.trunc(s.dmg * r.dmg * ELITE.minionRatio)),
-        xp: Math.trunc(Math.trunc(s.xp * r.xp * ELITE.minionRatio)),
-        speed: s.speed,
-      }, { minion: true, rarity, aggro: false, leaderId: elite.id, size: Math.trunc(ENEMY_TYPES[typeKey].w * ELITE.size * 0.8) })
+        hp: Math.trunc(Math.trunc(ms.hp * r.hp * ELITE.minionRatio)),
+        dmg: Math.trunc(Math.trunc(ms.dmg * r.dmg * ELITE.minionRatio)),
+        xp: Math.trunc(Math.trunc(ms.xp * r.xp * ELITE.minionRatio)),
+        speed: ms.speed,
+      }, { minion: true, rarity, aggro: false, leaderId: elite.id, size: Math.trunc(ENEMY_TYPES[minionKey].w * ELITE.size * 0.8) })
     state.enemies.push(minion)
   }
 }
@@ -211,20 +215,22 @@ function moveToward(mover, tx, ty, speed) {
 }
 
 // Лут убитого врага: orbs всегда, монеты, зелье, с элит — тряпки и самоцвет
-// (spec §7, §12, §15.3, §15.6); порядок бросков: монеты → зелье → тряпки → самоцвет
+// (spec §7, §12, §15.3, §15.6); порядок бросков: монеты → зелье → тряпки → самоцвет.
+// Мимик — сундук: монеты чаще и вдвое жирнее (loot_system.py)
 export function killEnemy(state, e) {
   state.kills += 1
   state.orbs.push({ id: state.nextId++, x: e.x, y: e.y, value: e.xp })
   const p = state.player
+  const goldMult = e.type === 'mimic_chest' ? 2 : 1
   if (e.elite) {
     const [low, high] = RARITIES[e.rarity].coins
     const factor = 1 + ELITE.coinTierFactor * (multipliersAt(state.t, state.tier).tier - 1)
     const count = randInt(state.rand, Math.trunc(low * factor), Math.trunc(high * factor))
     for (let i = 0; i < count; i++) {
-      state.coinsArr.push({ id: state.nextId++, x: e.x + randInt(state.rand, -20, 20), y: e.y + randInt(state.rand, -20, 20), value: randInt(state.rand, 1, 3) })
+      state.coinsArr.push({ id: state.nextId++, x: e.x + randInt(state.rand, -20, 20), y: e.y + randInt(state.rand, -20, 20), value: randInt(state.rand, 1, 3) * goldMult })
     }
-  } else if (state.rand() < p.coinChance) {
-    state.coinsArr.push({ id: state.nextId++, x: e.x, y: e.y, value: randInt(state.rand, 1, 3) })
+  } else if (state.rand() < (e.type === 'mimic_chest' ? 0.5 : p.coinChance)) {
+    state.coinsArr.push({ id: state.nextId++, x: e.x, y: e.y, value: randInt(state.rand, 1, 3) * goldMult })
   }
   if (potionDrop(state.rand, e.elite)) {
     state.potions.push({ id: state.nextId++, x: e.x, y: e.y })

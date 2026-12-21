@@ -83,7 +83,7 @@ describe('Множители сложности', () => {
 describe('Спавн', () => {
   it('таблица врагов из спецификации', () => {
     expect(ENEMY_TYPES.slime).toMatchObject({ w: 25, h: 25, hp: 60, dmg: 8, xp: 2, speed: 0.5, weight: 50 })
-    expect(ENEMY_TYPES.mimic_chest).toMatchObject({ hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 4 })
+    expect(ENEMY_TYPES.mimic_chest).toMatchObject({ hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 2 })
     expect(ENEMY_TYPES.caster.ranged).toBe(true)
     expect(ENEMY_TYPES.skeleton_archer.ranged).toBe(true)
   })

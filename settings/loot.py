@@ -18,3 +18,7 @@ ELITE_DROP_TABLE = {
     "epic": {"coins": (8, 12), "potion": 1.0, "scraps": (1, 2), "scraps_chance": 0.7},
     "legendary": {"coins": (20, 30), "potion": 1.0, "scraps": (1, 2), "scraps_chance": 0.7},
 }
+
+# Мимик - сундук: золото сыплется чаще и жирнее, чем с обычных мобов
+MIMIC_COIN_CHANCE = 0.5
+MIMIC_COIN_VALUE_MULTIPLIER = 2

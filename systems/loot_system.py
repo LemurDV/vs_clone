@@ -12,6 +12,8 @@ from settings import (
     ELITE_DROP_TABLE,
     GEM_DROP_CHANCES,
     GEM_IDS,
+    MIMIC_COIN_CHANCE,
+    MIMIC_COIN_VALUE_MULTIPLIER,
 )
 
 
@@ -38,11 +40,17 @@ class LootSystem:
             ),
         )
 
-        # Дополнительный лут
+        # Дополнительный лут; у мимика монеты чаще и жирнее
         for loot_type, chance in self.drop_chances.items():
+            if loot_type == "coin":
+                chance = self.coin_chance(enemy)
             if random.random() < chance:
                 self.create_loot(
-                    loot_type, enemy.rect.centerx, enemy.rect.centery, game
+                    loot_type,
+                    enemy.rect.centerx,
+                    enemy.rect.centery,
+                    game,
+                    coin_value_multiplier=self.coin_value_multiplier(enemy),
                 )
 
     def drop_from_elite(self, enemy, game):
@@ -59,7 +67,11 @@ class LootSystem:
             low = max(1, int(coin_range[0] * coin_factor))
             high = max(low, int(coin_range[1] * coin_factor))
             for _ in range(random.randint(low, high)):
-                value = int(random.randint(1, 3) * game.player.coin_multiplier)
+                value = int(
+                    random.randint(1, 3)
+                    * game.player.coin_multiplier
+                    * self.coin_value_multiplier(enemy)
+                )
                 game.add_loot_item(
                     Coin(
                         x + random.randint(-20, 20),
@@ -106,12 +118,28 @@ class LootSystem:
         if random.random() < chances[gem_level - 1]:
             game.add_loot_item(GemDrop(x, y, random.choice(sorted(GEM_IDS))))
 
-    def create_loot(self, loot_type, x, y, game):
+    def coin_chance(self, enemy) -> float:
+        """Шанс монеты с обычного моба: у мимика-сундука повышенный"""
+        if enemy.type_key == "mimic_chest":
+            return MIMIC_COIN_CHANCE
+        return self.drop_chances["coin"]
+
+    def coin_value_multiplier(self, enemy) -> int:
+        """Множитель стоимости монет: мимик сыплет жирнее"""
+        if enemy.type_key == "mimic_chest":
+            return MIMIC_COIN_VALUE_MULTIPLIER
+        return 1
+
+    def create_loot(self, loot_type, x, y, game, coin_value_multiplier=1):
         """Создать конкретный лут"""
         if loot_type == "health_potion":
             item = HealthPotion(x, y)
         elif loot_type == "coin":
-            value = int(random.randint(1, 3) * game.player.coin_multiplier)
+            value = int(
+                random.randint(1, 3)
+                * game.player.coin_multiplier
+                * coin_value_multiplier
+            )
             item = Coin(x, y, value)
         else:
             return
