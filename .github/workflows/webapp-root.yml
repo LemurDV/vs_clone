@@ -1,0 +1,22 @@
+name: webapp-root
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rebuild webapp-root branch (webapp/ at repo root)
+        run: |
+          git config user.name "webapp-root bot"
+          git config user.email "actions@github.com"
+          git subtree split --prefix=webapp -b webapp-root
+          git push origin webapp-root --force
