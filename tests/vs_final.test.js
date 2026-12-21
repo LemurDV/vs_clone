@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import {
   STATUS_SPEC, STATUS_COLORS, createStatus, applyStatus,
   ELEMENTS, GEM_IDS, GEM_DROP_CHANCES, CRIT_COLOR, DAMAGE_COLOR,
-  WEAPONS, EVOLUTIONS, checkEvolutions, weaponDamage,
+  WEAPONS, EVOLUTIONS, checkEvolutions, weaponDamage, ELITE, ENEMY_TYPES,
   availableUpgrades, rollScraps, rollGemDrop,
 } from '../logic.js'
 import {
@@ -700,6 +700,40 @@ describe('Стартовое оружие', () => {
     run.rand = seqRand([...Array(39).fill(0.99), 0.005])
     killEnemy(run, { id: 8, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 0, xp: 2, speed: 0, size: 35, elite: true, minion: false, rarity: 'epic' })
     expect(run.gemsArr).toHaveLength(1)
+  })
+
+  it('элита любого типа по весам спавна, свита вперемешку', () => {
+    const run = createRun(seqRand([]))
+    run.enemies.length = 0
+    run.eliteAt = 0
+    stepRun(run, 1)
+    const elite = run.enemies.find((e) => e.elite)
+    expect(elite).toBeTruthy()
+    expect(ENEMY_TYPES[elite.type]).toBeTruthy()   // любой тип из пула
+    const minions = run.enemies.filter((e) => e.minion)
+    expect(minions.length).toBeGreaterThanOrEqual(ELITE.packMin)
+    expect(minions.length).toBeLessThanOrEqual(ELITE.packMax)
+    for (const m of minions) expect(ENEMY_TYPES[m.type]).toBeTruthy()
+  })
+
+  it('мимик-сундук: монеты чаще и вдвое жирнее (обычный и элитный)', () => {
+    const run = createRun(seqRand([]))
+    // бросок 0.2: обычному мобу (шанс 0.15) монеты нет, мимику (0.5) есть
+    run.rand = seqRand([0.2, 0.99])
+    killEnemy(run, { id: 1, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 0, xp: 2, speed: 0, size: 25, elite: false, minion: false, rarity: null })
+    expect(run.coinsArr).toHaveLength(0)
+    run.rand = seqRand([0.2, 0.0])
+    killEnemy(run, { id: 2, type: 'mimic_chest', x: 0, y: 0, hp: 0, maxHp: 220, dmg: 0, xp: 40, speed: 0, size: 30, elite: false, minion: false, rarity: null })
+    expect(run.coinsArr).toHaveLength(1)
+    expect(run.coinsArr[0].value).toBe(2)   // randInt(1,3)=1 × 2
+
+    // Элитный мимик: количество монет как у любой элиты, ценность ×2
+    // (1 бросок количества + 3 броска на монету: x, y, ценность)
+    run.rand = seqRand([...Array(10).fill(0)])
+    killEnemy(run, { id: 3, type: 'mimic_chest', x: 0, y: 0, hp: 0, maxHp: 220, dmg: 0, xp: 40, speed: 0, size: 35, elite: true, minion: false, rarity: 'rare' })
+    const eliteCoins = run.coinsArr.slice(1)
+    expect(eliteCoins.length).toBe(3)   // count: randInt(3,5) при rand 0 → 3
+    expect(eliteCoins.every((c) => c.value === 2)).toBe(true)
   })
 })
 

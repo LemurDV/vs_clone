@@ -25,7 +25,7 @@ export const ENEMY_TYPES = {
   skeleton_archer:  { w: 22, h: 22, hp: 55,  dmg: 8,  xp: 8,  speed: 0.7,  weight: 8,  ranged: true },
   skeleton_knight:  { w: 28, h: 28, hp: 160, dmg: 16, xp: 12, speed: 0.45, weight: 10 },
   ghost:            { w: 20, h: 20, hp: 35,  dmg: 7,  xp: 6,  speed: 1.1,  weight: 20 },
-  mimic_chest:      { w: 30, h: 30, hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 4 },
+  mimic_chest:      { w: 30, h: 30, hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 2 },
 }
 
 export const SPAWN = { intervalMs: 400, minDist: 460, maxDist: 700, capBase: 150, capPerLevel: 5, despawnDist: 1000, eliteDespawnDist: 2000 }
