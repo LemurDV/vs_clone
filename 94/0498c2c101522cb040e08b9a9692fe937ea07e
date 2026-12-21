@@ -1,0 +1,14 @@
+.github/workflows/webapp-root.yml
+  h_2a6cdef8f36f37 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "940498c2c101522cb040e08b9a9692fe937ea07e",
+  "prompts": {},
+  "humans": {
+    "h_2a6cdef8f36f37": {
+      "author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
