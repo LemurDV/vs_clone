@@ -6,7 +6,7 @@
 import { FixedStepper } from './fixedStep.js?v=1'
 import { FRAME_MS, POTION } from './logic.js?v=6'
 
-import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=8'
+import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=9'
 import { MATERIALS } from './meta.js?v=4'
 const ASSETS = [
   ['wizard', 'wizard.png'], ['barbarian', 'barbarian.png'], ['rogue', 'rogue.png'],
