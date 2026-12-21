@@ -1,0 +1,21 @@
+webapp/run.js
+  s_6f644bda1d3e47::t_54ac423511cd31 77-79
+webapp/scene.js
+  s_6f644bda1d3e47::t_f27c34c96dd7b6 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1b61b595249a31c02c9af1e2df8aff9028368564",
+  "prompts": {},
+  "sessions": {
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
