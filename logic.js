@@ -81,7 +81,7 @@ export const WEAPONS = {
   // (рукоятка), в ней урона нет; angle — полный угол
   axe: {
     name: 'Топор', unit: 'топор', maxLevel: 5,
-    level1: { damage: 7, cooldown: 1800, range: 110, inner: 35, angle: 120, swingMs: 350 },
+    level1: { damage: 7, cooldown: 1800, range: 80, inner: 35, angle: 120, swingMs: 350 },
     levelUp(w) {
       w.damage += 3
       w.range += 25
@@ -109,14 +109,14 @@ export const WEAPONS = {
       w.cooldown = Math.max(1800, w.cooldown - 30)
     },
   },
-  // §14.1: шар летит по прямой в случайную сторону, на всплеске — цепная молния
+  // §14.1: шар летит по прямой в случайную сторону, не гаснет об врагов
+  // и пульсирует: урон всем врагам рядом каждые pulseMs
   lightning_ball: {
-    name: 'Шаровая молния', unit: 'шар', maxLevel: 5,
-    level1: { damage: 2, cooldown: 800, count: 1, maxCount: 1, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
+    name: 'Шар молний', unit: 'шар', maxLevel: 5,
+    level1: { damage: 2, cooldown: 800, count: 1, maxCount: 1, speed: 3, radius: 10, pulseMs: 500, pulseRadius: 60 },
     levelUp(w) {
       w.damage += 1
-      if (w.level % 2 === 0) w.chainHops += 1
-      if (w.level % 5 === 0) w.chainRange += 30
+      if (w.level % 2 === 0) w.pulseRadius += 10
       w.cooldown = Math.max(700, w.cooldown - 50)
     },
   },
@@ -159,8 +159,7 @@ const DELTA_PARTS = [
   ['length', (d) => `+${d} длины`],
   ['width', (d) => `+${d} ширины`],
   ['range', (d) => `+${d} пкс`],
-  ['chainRange', (d) => `+${d} пкс`],
-  ['chainHops', (d) => `+${d} цепи`],
+  ['pulseRadius', (d) => `+${d} радиуса`],
   ['angle', (d) => `+${d}°`],
 ]
 

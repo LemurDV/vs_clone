@@ -168,7 +168,7 @@ describe('Пул апгрейдов', () => {
     expect(p.weapons.magic_bullet).toMatchObject({ level: 5, damage: 15, cooldown: 880, count: 7 })
     const a = freshPlayer()
     for (let i = 0; i < 5; i++) applyUpgrade(a, 'axe')
-    expect(a.weapons.axe).toMatchObject({ level: 5, damage: 19, cooldown: 1400, range: 210, inner: 35, angle: 120 })
+    expect(a.weapons.axe).toMatchObject({ level: 5, damage: 19, cooldown: 1400, range: 180, inner: 35, angle: 120 })
   })
 
   it('свежему игроку доступны 7 оружий и все пассивки', () => {
