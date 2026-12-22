@@ -1,0 +1,31 @@
+meta/save.py
+  s_ead115890fd55a::t_a3dc0998d660c8 4-9,21,33-36,53-55,63-64,96-136,146-153,175-180,195-212,214,216-223,225-228,230-232
+plans/2026-12-21-d3-equipment-items.md
+  s_9944a987e1caca::t_cad3817f03470d 1-157
+settings/items.py
+  s_9944a987e1caca::t_6c06a65153d0d2 1-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "30a56980c48db56bc8bf4f71984a6d88a580cf1f",
+  "prompts": {},
+  "sessions": {
+    "s_9944a987e1caca": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d67637c9bffeoZ7942dyu7RPa6",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_ead115890fd55a": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d6737677bffeywo9dfp6M4DXap",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
