@@ -320,6 +320,148 @@ export function rollScraps(rand, rarity) {
   return { matId: RARITY_MATERIALS[rarity], count: randInt(rand, 1, 2) }
 }
 
+// ── Предметы экипировки (settings/items.py): редкости, пулы аффиксов,
+// диапазоны роллов и константы дропа ────────────────────────────────────────
+export const ITEM_RARITIES = {
+  white: { name: 'Белый', color: [230, 230, 230], affixCount: 1 },
+  blue: { name: 'Синий', color: [60, 140, 255], affixCount: 2 },
+  purple: { name: 'Фиолетовый', color: [170, 0, 255], affixCount: 3 },
+  orange: { name: 'Оранжевый', color: [255, 165, 0], affixCount: 4 },
+}
+
+// Диапазоны пересекающиеся: удачливый белый ≈ неудачливый синий
+export const AFFIX_POOLS = {
+  gloves: ['base_damage', 'crit_chance'],
+  body: ['base_damage', 'max_health'],
+  weapon: ['base_damage', 'crit_chance', 'crit_damage'],
+  helmet: ['cooldown', 'max_health'],
+  shoulders: ['attack_size', 'cooldown'],
+  bracers: ['crit_damage', 'crit_chance'],
+  boots: ['speed', 'max_health'],
+  legs: ['speed', 'max_health'],
+}
+export const ITEM_SLOT_IDS = Object.keys(AFFIX_POOLS).sort()
+
+// Полное имя и короткое для строк аффиксов
+export const AFFIX_STAT_NAMES = {
+  base_damage: { name: 'Базовый урон', short: 'урон' },
+  max_health: { name: 'Макс. HP', short: 'HP' },
+  crit_chance: { name: 'Шанс крита', short: 'крит.шанс' },
+  crit_damage: { name: 'Крит. урон', short: 'крит.урон' },
+  attack_size: { name: 'Размер атак', short: 'размер' },
+  speed: { name: 'Скорость', short: 'скорость' },
+  cooldown: { name: 'Откат оружия', short: 'откат' },
+}
+
+// Проценты — доли (0.01 = 1%), урон/HP — очки
+export const AFFIX_RANGES = {
+  base_damage: { white: [1, 3], blue: [2, 5], purple: [3, 7], orange: [5, 9] },
+  max_health: { white: [5, 10], blue: [8, 15], purple: [12, 25], orange: [20, 35] },
+  crit_chance: { white: [0.01, 0.02], blue: [0.02, 0.03], purple: [0.03, 0.04], orange: [0.04, 0.06] },
+  crit_damage: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.2, 0.3] },
+  attack_size: { white: [0.02, 0.04], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.09, 0.12] },
+  cooldown: { white: [0.02, 0.04], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.09, 0.12] },
+  speed: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.2, 0.3] },
+}
+
+// Дроп: обычные мобы редки, элиты — по своей редкости (loot_system.py)
+export const EQUIPMENT_DROP_CHANCE = 0.02
+export const NORMAL_ITEM_RARITY_WEIGHTS = { white: 90, blue: 10 }
+export const ELITE_ITEM_DROPS = {
+  rare: { chance: 0.15, weights: { blue: 85, purple: 15 } },
+  epic: { chance: 0.35, weights: { purple: 70, orange: 30 } },
+  legendary: { chance: 0.6, weights: { orange: 60, purple: 40 } },
+}
+
+// Разбор и реролл: тряпки того же цвета, что редкость предмета
+export const SALVAGE_REWARDS = {
+  white: { matId: 'scraps_common', count: 1 },
+  blue: { matId: 'scraps_rare', count: 2 },
+  purple: { matId: 'scraps_epic', count: 2 },
+  orange: { matId: 'scraps_legendary', count: 2 },
+}
+export const REROLL_COST = {
+  white: { matId: 'scraps_common', count: 2 },
+  blue: { matId: 'scraps_rare', count: 3 },
+  purple: { matId: 'scraps_epic', count: 4 },
+  orange: { matId: 'scraps_legendary', count: 5 },
+}
+
+// uid-счётчик предметов: после загрузки сейва сеется максимумом загруженных
+// (meta/items.py _uid_next + seed_uid_counter), чтобы новые не пересекались
+let itemUidNext = 1
+export function nextItemUid() {
+  return itemUidNext++
+}
+export function seedItemUidCounter(minNext) {
+  itemUidNext = Math.max(itemUidNext, minNext)
+}
+
+// Ролл предмета: min(count, пул) уникальных статов, значения по редкости
+// (meta/items.py roll_item). Очки округляются до целого, доли — до 3 знаков
+export function rollItem(rand, slotId, rarity, uid = null) {
+  const pool = AFFIX_POOLS[slotId]
+  if (!pool) throw new Error(`Неизвестный слот предмета: ${slotId}`)
+  const rarityData = ITEM_RARITIES[rarity]
+  if (!rarityData) throw new Error(`Неизвестная редкость предмета: ${rarity}`)
+  const picked = pool.slice()
+  // Fisher–Yates вместо random.sample: берём первые min(count, длина)
+  for (let i = picked.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[picked[i], picked[j]] = [picked[j], picked[i]]
+  }
+  const affixes = picked.slice(0, Math.min(rarityData.affixCount, pool.length)).map((statId) => {
+    const [low, high] = AFFIX_RANGES[statId][rarity]
+    const raw = low + rand() * (high - low)
+    const value = low >= 1 && high >= 1 ? Math.round(raw) : Math.round(raw * 1000) / 1000
+    return { statId, value }
+  })
+  return { uid: uid ?? nextItemUid(), slotId, rarity, affixes }
+}
+
+// Разбор сейв-записи предмета; битые записи отбрасывает вызывающий
+// (meta/items.py item_from_dict)
+export function itemFromDict(data) {
+  const slotId = data?.slot_id
+  if (!AFFIX_POOLS[slotId]) throw new Error(`Неизвестный слот предмета: ${slotId}`)
+  const rarity = data?.rarity
+  if (!ITEM_RARITIES[rarity]) throw new Error(`Неизвестная редкость предмета: ${rarity}`)
+  if (!Number.isFinite(data?.uid)) throw new Error('Предмет без uid')
+  const affixes = (data?.affixes || []).map((a) => {
+    if (!AFFIX_POOLS[slotId].includes(a?.stat_id)) throw new Error(`Неизвестный стат аффикса: ${a?.stat_id}`)
+    if (!Number.isFinite(a?.value)) throw new Error('Аффикс без значения')
+    return { statId: a.stat_id, value: a.value }
+  })
+  return { uid: data.uid, slotId, rarity, affixes }
+}
+
+export function itemToDict(item) {
+  return {
+    uid: item.uid,
+    slot_id: item.slotId,
+    rarity: item.rarity,
+    affixes: item.affixes.map((a) => ({ stat_id: a.statId, value: a.value })),
+  }
+}
+
+// Откуда предмету выпадать: неэлита — общий шанс, элита — по редкости
+// (systems/loot_system.py item_roll_for). Неизвестная редкость — null
+export function itemRollFor(enemy) {
+  if (!enemy.elite) return { chance: EQUIPMENT_DROP_CHANCE, weights: NORMAL_ITEM_RARITY_WEIGHTS }
+  return ELITE_ITEM_DROPS[enemy.rarity] ?? null
+}
+
+// Взвешенный выбор редкости: сумма весов произвольна (loot_system.py)
+export function weightedRarity(rand, weights) {
+  const keys = Object.keys(weights).sort()
+  let roll = rand() * keys.reduce((sum, key) => sum + weights[key], 0)
+  for (const key of keys) {
+    roll -= weights[key]
+    if (roll < 0) return key
+  }
+  return keys[keys.length - 1]
+}
+
 // ── Эволюции (§14.4, evolution_manager.py) ─────────────────────────────────
 // Порядок как в исходнике: первый подходящий рецепт побеждает; demonic
 // существует в коде источника, но недостижим (blood всегда раньше).

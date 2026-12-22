@@ -9,8 +9,12 @@ import {
   rollChoices, applyUpgrade, pointSegmentDist, angleDiffDeg,
   STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
   CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS,
-} from './logic.js?v=6'
-import { applyMetaTree, applyCharacterBonuses, applyEquipment, GEM_NAMES, MATERIALS } from './meta.js?v=4'
+  ITEM_RARITIES, ITEM_SLOT_IDS, itemRollFor, rollItem, weightedRarity,
+} from './logic.js?v=7'
+import {
+  applyMetaTree, applyCharacterBonuses, applyItemAffixes, itemDisplayName,
+  GEM_NAMES, MATERIALS,
+} from './meta.js?v=5'
 
 const OVERLAP_PLAYER_ORB = { x: (PLAYER_BASE.spriteW + 20) / 2, y: (PLAYER_BASE.spriteH + 20) / 2 }
 const OVERLAP_PLAYER_COIN = { x: (PLAYER_BASE.spriteW + 10) / 2, y: (PLAYER_BASE.spriteH + 10) / 2 }
@@ -19,6 +23,8 @@ const GEM_SIZE = 20
 const MATERIAL_SIZE = 12
 const OVERLAP_PLAYER_GEM = { x: (PLAYER_BASE.spriteW + GEM_SIZE) / 2, y: (PLAYER_BASE.spriteH + GEM_SIZE) / 2 }
 const OVERLAP_PLAYER_MAT = { x: (PLAYER_BASE.spriteW + MATERIAL_SIZE) / 2, y: (PLAYER_BASE.spriteH + MATERIAL_SIZE) / 2 }
+const ITEM_SIZE = 20
+const OVERLAP_PLAYER_ITEM = { x: (PLAYER_BASE.spriteW + ITEM_SIZE) / 2, y: (PLAYER_BASE.spriteH + ITEM_SIZE) / 2 }
 const FEED_MS = 5000
 const FEED_ROWS = 5
 const POP_MS = 900
@@ -26,10 +32,11 @@ const GOLD_POP_MS = 2000
 // Шар молний гаснет, пролетев 300 пкс (weapons/lightning_ball_weapon.py)
 const BALL_MAX_DIST = 300
 
-// tier — сложность, tree — метадерево, characterId — герой, equipment — уровни
-// слотов героя, gem — сокет-самоцвет героя, owned — купленное стартовое оружие
-// (§15.4–15.7). Порядок старта: персонаж → дерево → снаряжение → самоцвет.
-export function createRun(rand, { tier = 1, tree = {}, characterId = null, equipment = null, gem = null, owned = ['magic_bullet'] } = {}) {
+// tier — сложность, tree — метадерево, characterId — герой, equippedItems —
+// надетые предметы героя ({слот: предмет}), gem — сокет-самоцвет героя,
+// owned — купленное стартовое оружие (§15.4–15.7, §15.9).
+// Порядок старта: персонаж → дерево → предметы → самоцвет.
+export function createRun(rand, { tier = 1, tree = {}, characterId = null, equippedItems = null, gem = null, owned = ['magic_bullet'] } = {}) {
   const state = {
     rand,
     tier,
@@ -59,9 +66,11 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
     potions: [],
     gemsArr: [],
     materialsArr: [],
+    itemsArr: [],
     feed: [],
     gemsCollected: {},
     materialsCollected: {},
+    itemsCollected: [],
     pops: [],
     swings: [],
     arcs: [],
@@ -75,7 +84,7 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
   }
   applyCharacterBonuses(state.player, characterId)
   applyMetaTree(state.player, tree)
-  applyEquipment(state.player, equipment)
+  applyItemAffixes(state.player, equippedItems)
   // Стартовое оружие выдаётся сразу, как в Python (game.py:128 init_game);
   // меню выбора стартового в вебе нет — дефолт magic_bullet (weapons.py:62)
   state.player.weapons.magic_bullet = { key: 'magic_bullet', level: 1, ...WEAPONS.magic_bullet.level1 }
@@ -240,6 +249,14 @@ export function killEnemy(state, e) {
     if (scraps) state.materialsArr.push({ id: state.nextId++, x: e.x, y: e.y, matId: scraps.matId, count: scraps.count })
     const gem = rollGemDrop(state.rand, state.tree?.gem_hunting || 0, e.rarity)
     if (gem) state.gemsArr.push({ id: state.nextId++, x: e.x, y: e.y, gemId: gem.gemId })
+  }
+  // Предмет экипировки: обычные мобы — редкий шанс (белый/синий),
+  // элиты — по своей редкости (loot_system.py try_drop_item)
+  const itemRoll = itemRollFor(e)
+  if (itemRoll && state.rand() < itemRoll.chance) {
+    const slotId = ITEM_SLOT_IDS[Math.floor(state.rand() * ITEM_SLOT_IDS.length)]
+    const rarity = weightedRarity(state.rand, itemRoll.weights)
+    state.itemsArr.push({ id: state.nextId++, x: e.x, y: e.y, item: rollItem(state.rand, slotId, rarity) })
   }
 }
 
@@ -712,6 +729,17 @@ function updatePickups(state) {
     }
   }
   state.materialsArr = state.materialsArr.filter((m) => !m.dead)
+  // Предметы: магнит тянет, подбор — в забег-инвентарь и лут-ленту (§15.9)
+  for (const drop of state.itemsArr) {
+    if (dist(drop, p) < p.magnet) moveToward(drop, p.x, p.y, MAGNET_SPEED)
+    if (Math.abs(drop.x - p.x) < OVERLAP_PLAYER_ITEM.x && Math.abs(drop.y - p.y) < OVERLAP_PLAYER_ITEM.y) {
+      drop.dead = true
+      const rarity = ITEM_RARITIES[drop.item.rarity]
+      state.itemsCollected.push(drop.item)
+      feedPush(state, { kind: 'item', id: drop.id, text: `${itemDisplayName(drop.item)} [${rarity.name}]`, color: rarity.color })
+    }
+  }
+  state.itemsArr = state.itemsArr.filter((m) => !m.dead)
   state.pops = state.pops.filter((f) => f.until > state.t)
   state.feed = state.feed.filter((f) => f.until > state.t)
 }
