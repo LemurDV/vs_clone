@@ -345,6 +345,21 @@ describe('Косы-эволюции (§14.4)', () => {
     expect(e.effects.BLEED).toBeTruthy()
     expect(e.effects.BURN).toMatchObject({ damagePerTick: 1 })
   })
+
+  it('топор в бою: сектор бьёт за мёртвой зоной, вплотную и сзади не бьёт', () => {
+    const run = bareRun(seqRand([]))
+    give(run, 'axe')
+    const p = run.player
+    const inSector = enemyAt(run, p.x + 70, p.y)
+    const inDeadZone = enemyAt(run, p.x + 20, p.y)
+    const behind = enemyAt(run, p.x - 70, p.y)
+    stepRun(run, 1)
+    expect(9999 - inSector.hp).toBe(7 + Math.floor(Math.trunc(p.baseDamage * p.damageMultiplier) / 2))
+    expect(inDeadZone.hp).toBe(9999)
+    expect(behind.hp).toBe(9999)
+    expect(run.swings).toHaveLength(1)
+    expect(run.swings[0]).toMatchObject({ range: 110, half: 60, inner: 35 })
+  })
 })
 
 // ── Лут: самоцветы и тряпки (§15.3, §15.6) ────────────────────────────────

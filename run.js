@@ -10,11 +10,12 @@ import {
   STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
   CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS,
   ITEM_RARITIES, ITEM_SLOT_IDS, itemRollFor, rollItem, weightedRarity,
-} from './logic.js?v=7'
+  KNIFE_ANGLES,
+} from './logic.js?v=8'
 import {
   applyMetaTree, applyCharacterBonuses, applyItemAffixes, itemDisplayName,
   GEM_NAMES, MATERIALS,
-} from './meta.js?v=5'
+} from './meta.js?v=6'
 
 const OVERLAP_PLAYER_ORB = { x: (PLAYER_BASE.spriteW + 20) / 2, y: (PLAYER_BASE.spriteH + 20) / 2 }
 const OVERLAP_PLAYER_COIN = { x: (PLAYER_BASE.spriteW + 10) / 2, y: (PLAYER_BASE.spriteH + 10) / 2 }
@@ -305,7 +306,7 @@ function fireWeapon(state, key, w) {
   } else {
     for (let i = 0; i < quota; i++) {
       fired += 1
-      spawnProjectile(state, key, w, null)
+      spawnProjectile(state, key, w, null, i)
     }
   }
   if (fired > 0) w.lastAt = state.t
@@ -319,12 +320,13 @@ function nearestEnemies(state, n) {
     .map(([, e]) => e)
 }
 
-function spawnProjectile(state, key, w, target) {
+function spawnProjectile(state, key, w, target, volleyIndex = 0) {
   const p = state.player
   const id = state.nextId++
   if (key === 'knives') {
-    // случайное направление фиксируется в момент броска
-    const angle = state.rand() * Math.PI * 2
+    // фиксированные направления по сторонам света: нож с номером N летит
+    // в N-е направление (восток первым), новые ножи не смещают старые
+    const angle = KNIFE_ANGLES[volleyIndex % KNIFE_ANGLES.length]
     state.projectiles.push({
       id, kind: 'knife', weapon: key, x: p.x, y: p.y,
       vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
@@ -343,19 +345,12 @@ function spawnProjectile(state, key, w, target) {
       speed: w.speed, traveled: 0, maxDist: BALL_MAX_DIST,
       radius: w.radius * p.sizeMult,
     })
-  } else if (key === 'axe') {
-    const angle = state.rand() * Math.PI * 2
-    state.projectiles.push({
-      id, kind: 'axe', weapon: key, x: p.x, y: p.y,
-      vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
-      speed: w.speed, traveled: 0, maxDist: w.maxDist, phase: 'out',
-      hit: new Set(), radius: w.radius * p.sizeMult, spin: 0,
-    })
   }
 }
 
-// Оружие без снарядов (§14): аура тикает, лазер крутит залп, семейство косы машет конусом
-const AREA_WEAPONS = new Set(['aura', 'laser_beam', 'scythe', 'blood_scythe', 'demonic_scythe'])
+// Оружие без снарядов (§14): аура тикает, лазер крутит залп,
+// семейство косы и топор машут конусом/кольцевым сектором
+const AREA_WEAPONS = new Set(['axe', 'aura', 'laser_beam', 'scythe', 'blood_scythe', 'demonic_scythe'])
 
 // Волна урона: крит за удар, вампиризм после партии (collision_system.py:16-86)
 function applyBatches(state, hits) {
@@ -477,13 +472,16 @@ function updateAreaWeapons(state) {
       }
     }
   }
-  for (const key of ['scythe', 'blood_scythe', 'demonic_scythe']) {
-    const scythe = p.weapons[key]
-    if (!scythe || state.t - (scythe.lastAt ?? -Infinity) <= scythe.cooldown * p.cooldownMult) continue
-    const reach = scythe.range * p.sizeMult
+  for (const key of ['axe', 'scythe', 'blood_scythe', 'demonic_scythe']) {
+    const melee = p.weapons[key]
+    if (!melee || state.t - (melee.lastAt ?? -Infinity) <= melee.cooldown * p.cooldownMult) continue
+    const reach = melee.range * p.sizeMult
+    // у топора мёртвая зона у хозяина (axe_weapon.py) - там рукоятка;
+    // как и в Python, пассивкой размера не растёт
+    const inner = melee.inner ?? 0
     const candidates = state.enemies.filter((e) => e.hp > 0 && dist(e, p) <= reach + ENEMY_HALF_SIZE_MARGIN)
     if (!candidates.length) continue
-    scythe.lastAt = state.t
+    melee.lastAt = state.t
     // замах в сторону ближайшего врага всего поля (scythe.py:94-118)
     let near = null
     let nearD = Infinity
@@ -494,12 +492,13 @@ function updateAreaWeapons(state) {
     }
     const angle = Math.atan2(near.y - p.y, near.x - p.x)
     for (const e of candidates) {
-      if (dist(e, p) > reach) continue
+      const d = dist(e, p)
+      if (d > reach || d <= inner) continue
       const deg = (a) => a * 180 / Math.PI
-      if (angleDiffDeg(deg(Math.atan2(e.y - p.y, e.x - p.x)), deg(angle)) > scythe.angle / 2) continue
-      pushHit(hits, key, e, weaponDamage(scythe, p))
+      if (angleDiffDeg(deg(Math.atan2(e.y - p.y, e.x - p.x)), deg(angle)) > melee.angle / 2) continue
+      pushHit(hits, key, e, weaponDamage(melee, p))
     }
-    state.swings.push({ id: state.nextId++, x: p.x, y: p.y, angle, until: state.t + scythe.swingMs, range: reach, half: scythe.angle / 2 })
+    state.swings.push({ id: state.nextId++, x: p.x, y: p.y, angle, until: state.t + melee.swingMs, range: reach, half: melee.angle / 2, inner })
   }
   applyBatches(state, hits)
 }
@@ -570,34 +569,6 @@ function updateProjectiles(state) {
         }
       }
       if (pr.traveled >= pr.maxDist) pr.dead = true
-    } else if (pr.kind === 'axe') {
-      if (pr.phase === 'out') {
-        pr.x += pr.vx
-        pr.y += pr.vy
-        pr.traveled += pr.speed
-        for (const e of state.enemies) {
-          if (pr.hit.has(e.id) || e.hp <= 0) continue
-          if (dist(e, pr) <= pr.radius + ENEMY_RADIUS) {
-            pr.hit.add(e.id)
-            pushHit(hits, pr.weapon, e, weaponDamage(w, p))
-          }
-        }
-        if (pr.traveled >= pr.maxDist) {
-          pr.phase = 'back'
-          pr.hit.clear()   // на обратном пути враги получают урон второй раз
-        }
-      } else {
-        moveToward(pr, p.x, p.y, pr.speed)
-        for (const e of state.enemies) {
-          if (pr.hit.has(e.id) || e.hp <= 0) continue
-          if (dist(e, pr) <= pr.radius + ENEMY_RADIUS) {
-            pr.hit.add(e.id)
-            pushHit(hits, pr.weapon, e, weaponDamage(w, p))
-          }
-        }
-        if (dist(pr, p) <= 20) pr.dead = true
-      }
-      pr.spin += 0.35
     }
   }
   state.projectiles = state.projectiles.filter((pr) => !pr.dead)
