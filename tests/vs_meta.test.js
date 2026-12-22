@@ -26,33 +26,34 @@ function freshPlayer() {
 }
 
 describe('Тир сложности (spec §12)', () => {
-  it('множители старта: HP ×(1+0.4(t−1)), урон ×(1+0.2(t−1))', () => {
+  it('множители старта из таблицы сложностей', () => {
     expect(tierMult(1)).toEqual({ hp: 1, dmg: 1 })
-    expect(tierMult(2)).toEqual({ hp: 1.4, dmg: 1.2 })
-    expect(tierMult(3)).toEqual({ hp: 1.8, dmg: 1.4 })
+    expect(tierMult(2)).toEqual({ hp: 1.3, dmg: 1.15 })
+    expect(tierMult(3)).toEqual({ hp: 1.6, dmg: 1.3 })
+    expect(tierMult(4)).toEqual({ hp: 2, dmg: 1.5 })
   })
 
   it('тир 1 — текущее поведение итерации 1', () => {
     expect(multipliersAt(0)).toEqual({ hp: 1, dmg: 1, xp: 1, speed: 1, tier: 1 })
   })
 
-  it('стартовый тир складывается с поминутным ростом', () => {
+  it('стартовый тир фиксирован, минутный рост по его таблице', () => {
     const m = multipliersAt(0, 3)
     expect(m.tier).toBe(3)
-    expect(m.hp).toBeCloseTo(1.8, 10)
-    expect(m.dmg).toBeCloseTo(1.4, 10)
+    expect(m.hp).toBeCloseTo(1.6, 10)
+    expect(m.dmg).toBeCloseTo(1.3, 10)
     const later = multipliersAt(120000, 3)
-    expect(later.tier).toBe(4)
-    expect(later.hp).toBeCloseTo(1 + 0.25 * 2 + 0.4 * 3, 10)   // 2 минуты + тир 3
-    expect(later.dmg).toBeCloseTo(1 + 0.12 * 2 + 0.2 * 3, 10)
+    expect(later.tier).toBe(3)
+    expect(later.hp).toBeCloseTo(1.6 + 0.35 * 2, 10)
+    expect(later.dmg).toBeCloseTo(1.3 + 0.18 * 2, 10)
   })
 
   it('забег на «Сложной» спавнит усиленных врагов', () => {
     const run = createRun(seqRand([0.1]), { tier: 3 })
     stepRun(run, 27)   // первый спавн на 400 мс; 0.1 → slime
     expect(run.enemies.length).toBe(1)
-    expect(run.enemies[0].hp).toBe(Math.trunc(60 * 1.8))
-    expect(run.enemies[0].dmg).toBe(Math.trunc(8 * 1.4))
+    expect(run.enemies[0].hp).toBe(Math.trunc(60 * 1.6))
+    expect(run.enemies[0].dmg).toBe(Math.trunc(8 * 1.3))
   })
 })
 
@@ -184,9 +185,10 @@ describe('Миграция блоба', () => {
     expect(b.tier).toBe(1)
   })
 
-  it('дерево обрезается до максимума, тир вне 1–3 → 1', () => {
+  it('дерево обрезается до максимума, тир вне 1–4 → 1, тир 4 принимается', () => {
     const b = migrateBlob({ gold: 5, runs: 0, tier: 7, tree: { base_health: 2, crit_chance: 99, unknown: 3 } })
     expect(b.tier).toBe(1)
+    expect(migrateBlob({ tier: 4 }).tier).toBe(4)
     expect(b.tree.base_health).toBe(2)
     expect(b.tree.crit_chance).toBe(10)
     expect(Object.keys(b.tree)).toHaveLength(8)

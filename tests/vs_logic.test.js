@@ -62,21 +62,21 @@ describe('XP-кривая (по исходнику: int(needed × multiplier))',
 })
 
 describe('Множители сложности', () => {
-  it('старт: все по 1, тир 1', () => {
+  it('старт: множители из таблицы тира', () => {
     expect(multipliersAt(0)).toEqual({ hp: 1, dmg: 1, xp: 1, speed: 1, tier: 1 })
   })
 
-  it('минута: HP +0.25, урон +0.12, опыт +20, скорость +0.05', () => {
+  it('минута на Лёгкой: HP +0.15, урон +0.08, опыт +20, скорость +0.05', () => {
     const m = multipliersAt(60000)
-    expect(m).toEqual({ hp: 1.25, dmg: 1.12, xp: 21, speed: 1.05, tier: 1 })
+    expect(m).toEqual({ hp: 1.15, dmg: 1.08, xp: 21, speed: 1.05, tier: 1 })
   })
 
-  it('тир каждые 120 с: +0.4 HP и +0.2 к урону, множители копятся', () => {
-    const m = multipliersAt(120000)
-    expect(m.tier).toBe(2)
-    expect(m.hp).toBeCloseTo(1.9, 10)
-    expect(m.dmg).toBeCloseTo(1.44, 10)
-    expect(m.xp).toBe(41)
+  it('Кошмар: старт 2.0/1.5, минутный рост 0.5/0.25, тир фиксирован', () => {
+    const m = multipliersAt(60000, 4)
+    expect(m.tier).toBe(4)
+    expect(m.hp).toBeCloseTo(2.5, 10)
+    expect(m.dmg).toBeCloseTo(1.75, 10)
+    expect(m.xp).toBe(21)
   })
 })
 
@@ -89,17 +89,19 @@ describe('Спавн', () => {
   })
 
   it('множители применяются на спавне: int(база × множитель), скорость без int', () => {
-    const m = multipliersAt(120000)
+    const m = multipliersAt(60000)
     const s = spawnStats('slime', m)
-    expect(s.hp).toBe(Math.trunc(60 * 1.9))
-    expect(s.dmg).toBe(Math.trunc(8 * 1.44))
-    expect(s.xp).toBe(Math.trunc(2 * 41))
+    expect(s.hp).toBe(Math.trunc(60 * 1.15))
+    expect(s.dmg).toBe(Math.trunc(8 * 1.08))
+    expect(s.xp).toBe(Math.trunc(2 * 21))
     expect(s.speed).toBeCloseTo(0.5 * m.speed, 10)
   })
 
-  it('веса редкости элит сдвигаются с тиром', () => {
-    expect(eliteRarityWeights(1)).toEqual([70, 25, 5])
-    expect(eliteRarityWeights(3)).toEqual([60, 31, 7])
+  it('веса редкости элит задаются таблицей сложности', () => {
+    expect(eliteRarityWeights(1)).toEqual([85, 14, 1])
+    expect(eliteRarityWeights(2)).toEqual([70, 25, 5])
+    expect(eliteRarityWeights(3)).toEqual([55, 32, 13])
+    expect(eliteRarityWeights(4)).toEqual([35, 40, 25])
   })
 
   it('randInt — включительно обе границы', () => {
@@ -205,7 +207,7 @@ describe('Пул апгрейдов', () => {
 describe('Симуляция забега', () => {
   it('враги спавнятся и идут к игроку', () => {
     const run = createRun(mulberry32(1))
-    stepRun(run, 30)   // полсекунды — первый спавн на 400 мс
+    stepRun(run, 36)   // 600 мс — первый спавн на 550 мс (Лёгкая)
     expect(run.enemies.length).toBeGreaterThan(0)
     const before = run.enemies[0].x
     stepRun(run, 30)

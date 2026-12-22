@@ -10,7 +10,7 @@ import {
   WEAPONS, EVOLUTIONS, checkEvolutions, weaponDamage, ELITE, ENEMY_TYPES,
   availableUpgrades, rollScraps, rollGemDrop,
   ITEM_RARITIES, AFFIX_POOLS, AFFIX_RANGES, AFFIX_STAT_NAMES,
-  EQUIPMENT_DROP_CHANCE, NORMAL_ITEM_RARITY_WEIGHTS, ELITE_ITEM_DROPS,
+  EQUIPMENT_DROP_CHANCE_BY_TIER, NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER, ELITE_ITEM_DROPS_BY_TIER,
   SALVAGE_REWARDS, REROLL_COST, ITEM_SLOT_IDS,
   rollItem, itemFromDict, itemToDict, itemRollFor, weightedRarity,
 } from '../logic.js'
@@ -601,17 +601,20 @@ describe('Предметы: редкости, пулы, ролл', () => {
     expect(itemDisplayName(item)).toBe('Перчатки')
   })
 
-  it('дроп: обычный моб 2% (белый 90/синий 10), элиты по редкости', () => {
+  it('дроп по тирам: лёгкая 2% (белый 90/синий 10), кошмар 5%, элиты по редкости', () => {
     expect(itemRollFor({ elite: false })).toEqual({
-      chance: EQUIPMENT_DROP_CHANCE, weights: NORMAL_ITEM_RARITY_WEIGHTS,
+      chance: EQUIPMENT_DROP_CHANCE_BY_TIER[0], weights: NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER[0],
     })
-    expect(itemRollFor({ elite: true, rarity: 'epic' })).toEqual(ELITE_ITEM_DROPS.epic)
+    expect(itemRollFor({ elite: false }, 4)).toEqual({
+      chance: EQUIPMENT_DROP_CHANCE_BY_TIER[3], weights: NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER[3],
+    })
+    expect(itemRollFor({ elite: true, rarity: 'epic' })).toEqual(ELITE_ITEM_DROPS_BY_TIER[0].epic)
     expect(itemRollFor({ elite: true, rarity: 'unknown' })).toBeNull()
     // Взвешенный выбор: 0.49 при весах {blue: 85, purple: 15} → синий
-    expect(weightedRarity(() => 0.49, ELITE_ITEM_DROPS.rare.weights)).toBe('blue')
-    expect(weightedRarity(() => 0.9, ELITE_ITEM_DROPS.rare.weights)).toBe('purple')
+    expect(weightedRarity(() => 0.49, ELITE_ITEM_DROPS_BY_TIER[2].rare.weights)).toBe('blue')
+    expect(weightedRarity(() => 0.9, ELITE_ITEM_DROPS_BY_TIER[2].rare.weights)).toBe('purple')
     // Порог ровно на границе: доля 0.85 (×100) уже фиолетовый
-    expect(weightedRarity(() => 0.85, ELITE_ITEM_DROPS.rare.weights)).toBe('purple')
+    expect(weightedRarity(() => 0.85, ELITE_ITEM_DROPS_BY_TIER[2].rare.weights)).toBe('purple')
   })
 
   it('таблицы разбора и реролла: тряпки своего цвета', () => {
