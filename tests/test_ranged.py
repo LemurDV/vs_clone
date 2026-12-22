@@ -96,7 +96,8 @@ def test_caster_keeps_contact_damage():
 
 
 def test_ranged_spawn_follows_registry_weights():
-    game = Game()
+    # Кастер появляется со Средней сложности: берём tier 2
+    game = Game(difficulty_tier=2)
     manager = game.enemy_manager
 
     # Выбор класса идёт через random.choices с весами из реестра:
@@ -113,9 +114,15 @@ def test_ranged_spawn_follows_registry_weights():
         isinstance(enemy, CasterEnemy) for enemy in manager.enemies
     )
     weights = choices_mock.call_args.kwargs["weights"]
+    pool = [
+        enemy_class
+        for enemy_class in ENEMY_POOL
+        if ENEMY_TYPES[enemy_class.type_key].min_tier
+        <= manager.difficulty_tier
+    ]
     assert weights == [
         ENEMY_TYPES[enemy_class.type_key].spawn_weight
-        for enemy_class in ENEMY_POOL
+        for enemy_class in pool
     ]
 
 

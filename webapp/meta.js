@@ -313,7 +313,7 @@ export function migrateBlob(raw) {
     version: 4,
     gold: Number.isFinite(raw?.gold) ? raw.gold : (Number.isFinite(raw?.coins) ? raw.coins : 0),
     runs: Number.isFinite(raw?.runs) ? raw.runs : 0,
-    tier: raw?.tier === 2 || raw?.tier === 3 ? raw.tier : 1,
+    tier: raw?.tier >= 1 && raw?.tier <= 4 && Number.isInteger(raw.tier) ? raw.tier : 1,
     tree: treeFrom(raw?.tree),
     owned_weapons: ownedFrom(raw?.owned_weapons),
     materials: countFrom(raw?.materials, MATERIAL_IDS),

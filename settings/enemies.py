@@ -3,9 +3,7 @@ from dataclasses import dataclass
 from settings.colors import BLUE, DARK_GREEN, GREEN, ORANGE, PURPLE, RED, WHITE
 
 
-# Враги и спавн
-SPAWN_RATE = 400  # ms
-MAX_ENEMIES_ON_SCREEN = 150
+# Враги и спавн: интервал и лимит задаёт выбранная сложность (DIFFICULTY_TIERS)
 BASE_ENEMIES_NUMBER = 100
 
 # Дополнительный лимит врагов за каждый уровень игрока
@@ -30,6 +28,7 @@ class EnemyType:
     speed: float
     spawn_weight: float  # вес в пуле обычных спавнов
     title: str  # имя типа моба для имён элиток и HUD
+    min_tier: int = 1  # сложность, с которой тип появляется в спавнах
 
 
 ENEMY_TYPES = {
@@ -81,6 +80,7 @@ ENEMY_TYPES = {
         speed=0.8,
         spawn_weight=10,
         title="Летучая мышь",
+        min_tier=2,
     ),
     "zombie": EnemyType(
         sprite="assets/enemies/zombie.png",
@@ -93,6 +93,7 @@ ENEMY_TYPES = {
         speed=0.3,
         spawn_weight=40,
         title="Зомби",
+        min_tier=2,
     ),
     "skeleton": EnemyType(
         sprite="assets/enemies/skeleton.png",
@@ -105,6 +106,7 @@ ENEMY_TYPES = {
         speed=0.6,
         spawn_weight=35,
         title="Скелет",
+        min_tier=2,
     ),
     # Дальнобойный скелет: поведение лучника в классе (наследует кастер-мышь)
     "skeleton_archer": EnemyType(
@@ -118,6 +120,7 @@ ENEMY_TYPES = {
         speed=0.7,
         spawn_weight=8,
         title="Скелет-лучник",
+        min_tier=2,
     ),
     "skeleton_knight": EnemyType(
         sprite="assets/enemies/skeleton_knight.png",
@@ -130,6 +133,7 @@ ENEMY_TYPES = {
         speed=0.45,
         spawn_weight=10,
         title="Скелет-рыцарь",
+        min_tier=3,
     ),
     "ghost": EnemyType(
         sprite="assets/enemies/ghoste.png",
@@ -154,6 +158,7 @@ ENEMY_TYPES = {
         speed=0.35,
         spawn_weight=2,  # сундук редкий и как моб, и как элитка
         title="Мимик",
+        min_tier=3,
     ),
 }
 
@@ -176,8 +181,6 @@ AFFIX_REFLECT_RATIO = 0.15  # доля урона, возвращаемая "О�
 # Плавный рост сложности: раз в минуту мир становится злее
 DIFFICULTY_INCREASE_INTERVAL = 60_000  # ms между ступенями роста
 DIFFICULTY_INCREASE_AMOUNT = 0.2  # рост числа "сложности" за ступень
-DIFFICULTY_HEALTH_PER_MINUTE = 0.25  # +25% здоровья мобов за минуту
-DIFFICULTY_DAMAGE_PER_MINUTE = 0.12  # +12% урона мобов за минуту
 DIFFICULTY_EXP_PER_MINUTE = 20.0  # рост множителя опыта за минуту
 DIFFICULTY_SPEED_PER_MINUTE = 0.05  # +5% скорости мобов за минуту
 
@@ -186,11 +189,10 @@ SPAWN_MIN_DISTANCE = 460  # чуть больше половины ширины 
 SPAWN_MAX_DISTANCE = 700
 DESPAWN_DISTANCE = 1000
 
-# Элитные враги (в стиле Diablo III): редкие, эпические, легендарные
-ELITE_SPAWN_INTERVAL = 35_000  # ms между спавнами элит (пак жирнее одиночного)
+# Элитные враги (в стиле Diablo III): редкие, эпические, легендарные.
+# Интервал спавна и лимит на карте - у каждой сложности свои
 ELITE_AGGRO_RADIUS = 200  # радиус агрессии элиты
 ELITE_DESPAWN_DISTANCE = 2000  # элиты живут дольше обычных
-ELITE_MAX_ON_MAP = 5
 
 # Пак элиты (в стиле Diablo): предводитель + свита из 2-4 миньонов
 ELITE_PACK_MIN = 2
@@ -208,16 +210,80 @@ ENEMY_PROJECTILE_SPEED = 4  # px за кадр
 ENEMY_PROJECTILE_MAX_DISTANCE = 600
 ENEMY_PROJECTILE_LIFETIME = 3000  # ms
 
-# Тиры сложности: каждые DIFFICULTY_TIER_INTERVAL мс мир становится злее -
-# мобы жирнее, элитки редче, золото с элит обильнее
-DIFFICULTY_TIER_INTERVAL = 120_000  # ms между тирами
-DIFFICULTY_TIER_HEALTH_BONUS = 0.4  # разовый бамп множителя HP мобов за тир
-DIFFICULTY_TIER_DAMAGE_BONUS = 0.2  # разовый бамп множителя урона за тир
-ELITE_RARE_WEIGHT_FLOOR = 30  # редкие не исчезают совсем
-ELITE_RARE_WEIGHT_DROP = 5  # вес редких элиток падает за тир
-ELITE_EPIC_WEIGHT_RISE = 3  # вес эпических растёт за тир
-ELITE_LEGENDARY_WEIGHT_RISE = 1  # вес легендарных растёт за тир
-ELITE_COIN_BONUS_PER_TIER = 0.25  # +25% золота с элит за тир
+@dataclass(frozen=True)
+class DifficultyTier:
+    """Сложность забега: ручки баланса под ступень экипировки.
+
+    1 Лёгкая - от голого героя до фулла белых предметов; 2 Средняя -
+    синие/начало фиолетовых; 3 Сложная - фиолетовые/начало оранжевых;
+    4 Кошмар - оранжевые (полировка идеалов, эндгейм). Стартовый тир
+    фиксирован на весь забег, внутри забега мобы крепнут по минутам.
+    """
+
+    name: str
+    health_start: float
+    health_per_minute: float
+    damage_start: float
+    damage_per_minute: float
+    spawn_rate_ms: int
+    max_enemies_base: int
+    elite_interval_ms: int
+    elite_max_on_map: int
+    elite_rarity_weights: tuple[int, int, int]  # (rare, epic, legendary)
+
+
+DIFFICULTY_TIERS = {
+    1: DifficultyTier(
+        name="Лёгкая",
+        health_start=1.0,
+        health_per_minute=0.15,
+        damage_start=1.0,
+        damage_per_minute=0.08,
+        spawn_rate_ms=550,
+        max_enemies_base=100,
+        elite_interval_ms=45_000,
+        elite_max_on_map=3,
+        elite_rarity_weights=(85, 14, 1),
+    ),
+    2: DifficultyTier(
+        name="Средняя",
+        health_start=1.3,
+        health_per_minute=0.25,
+        damage_start=1.15,
+        damage_per_minute=0.12,
+        spawn_rate_ms=480,
+        max_enemies_base=125,
+        elite_interval_ms=38_000,
+        elite_max_on_map=4,
+        elite_rarity_weights=(70, 25, 5),
+    ),
+    3: DifficultyTier(
+        name="Сложная",
+        health_start=1.6,
+        health_per_minute=0.35,
+        damage_start=1.3,
+        damage_per_minute=0.18,
+        spawn_rate_ms=400,
+        max_enemies_base=150,
+        elite_interval_ms=35_000,
+        elite_max_on_map=5,
+        elite_rarity_weights=(55, 32, 13),
+    ),
+    4: DifficultyTier(
+        name="Кошмар",
+        health_start=2.0,
+        health_per_minute=0.5,
+        damage_start=1.5,
+        damage_per_minute=0.25,
+        spawn_rate_ms=320,
+        max_enemies_base=180,
+        elite_interval_ms=25_000,
+        elite_max_on_map=6,
+        elite_rarity_weights=(35, 40, 25),
+    ),
+}
+
+ELITE_COIN_BONUS_PER_TIER = 0.25  # +25% золота с элит за тир сложности
 
 # Отладочная стрелка к ближайшей элите (только на время разработки)
 DEBUG_ELITE_ARROW = True

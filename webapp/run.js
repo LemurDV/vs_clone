@@ -4,7 +4,7 @@
 
 import {
   FRAME_MS, PLAYER_BASE, ENEMY_RADIUS, ENEMY_TYPES, SPAWN, ELITE, RARITIES,
-  RANGED, MAGNET_SPEED, COIN_CHANCE, POTION, WEAPONS, ENEMY_HALF_SIZE_MARGIN,
+  TIERS, RANGED, MAGNET_SPEED, COIN_CHANCE, POTION, WEAPONS, ENEMY_HALF_SIZE_MARGIN,
   multipliersAt, spawnStats, randInt, pickRarity, potionDrop, weaponDamage, xpLevelUp,
   rollChoices, applyUpgrade, pointSegmentDist, angleDiffDeg,
   STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
@@ -75,9 +75,9 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
     pops: [],
     swings: [],
     arcs: [],
+    spawnAt: TIERS[tier].spawnMs,
 
-    spawnAt: SPAWN.intervalMs,
-    eliteAt: ELITE.intervalMs,
+    eliteAt: TIERS[tier].eliteEveryMs,
     regenAt: 5000,
     pending: null,
     kills: 0,
@@ -130,24 +130,27 @@ function checkLevelUp(state) {
 
 function spawnRegular(state) {
   const p = state.player
-  const cap = SPAWN.capBase + SPAWN.capPerLevel * p.level
+  const tier = TIERS[state.tier]
+  const cap = tier.capBase + SPAWN.capPerLevel * p.level
   if (state.enemies.length >= cap) return
   const m = multipliersAt(state.t, state.tier)
-  const typeKey = weightedTypePick(state.rand)
+  const typeKey = weightedTypePick(state.rand, state.tier)
   const s = spawnStats(typeKey, m)
   const [x, y] = ringPoint(state, SPAWN.minDist, SPAWN.maxDist)
   state.enemies.push(makeEnemy(state, typeKey, x, y, s))
 }
 
-function weightedTypePick(rand) {
+function weightedTypePick(rand, tier) {
+  // Тяжёлые типы появляются со своих сложностей (enemy_manager.py:259-266)
+  const pool = Object.keys(ENEMY_TYPES).filter((key) => ENEMY_TYPES[key].minTier <= tier)
   let total = 0
-  for (const key in ENEMY_TYPES) total += ENEMY_TYPES[key].weight
+  for (const key of pool) total += ENEMY_TYPES[key].weight
   let roll = rand() * total
-  for (const key in ENEMY_TYPES) {
+  for (const key of pool) {
     roll -= ENEMY_TYPES[key].weight
     if (roll < 0) return key
   }
-  return 'slime'
+  return pool[0] ?? 'slime'
 }
 
 function ringPoint(state, minDist, maxDist) {
@@ -184,9 +187,9 @@ function makeEnemy(state, typeKey, x, y, s, extra = {}) {
 // (enemy_manager.py:157-212); мимик — сундук: монеты чаще и жирнее
 function spawnElite(state) {
   const elites = state.enemies.filter((e) => e.elite)
-  if (elites.length >= ELITE.maxOnMap) return
+  if (elites.length >= TIERS[state.tier].eliteMax) return
   const m = multipliersAt(state.t, state.tier)
-  const typeKey = weightedTypePick(state.rand)
+  const typeKey = weightedTypePick(state.rand, state.tier)
   const rarity = pickRarity(state.rand, m.tier)
   const r = RARITIES[rarity]
   const s = spawnStats(typeKey, m)
@@ -201,7 +204,7 @@ function spawnElite(state) {
   const count = randInt(state.rand, ELITE.packMin, ELITE.packMax)
   for (let i = 0; i < count; i++) {
     // Тип каждого миньона свой: у слайма-элиты в свите могут быть мыши
-    const minionKey = weightedTypePick(state.rand)
+    const minionKey = weightedTypePick(state.rand, state.tier)
     const ms = spawnStats(minionKey, m)
     const minion = makeEnemy(state, minionKey,
       elite.x + randInt(state.rand, -ELITE.spread, ELITE.spread),
@@ -254,7 +257,7 @@ export function killEnemy(state, e) {
   }
   // Предмет экипировки: обычные мобы — редкий шанс (белый/синий),
   // элиты — по своей редкости (loot_system.py try_drop_item)
-  const itemRoll = itemRollFor(e)
+  const itemRoll = itemRollFor(e, state.tier)
   if (itemRoll && state.rand() < itemRoll.chance) {
     const slotId = ITEM_SLOT_IDS[Math.floor(state.rand() * ITEM_SLOT_IDS.length)]
     const rarity = weightedRarity(state.rand, itemRoll.weights)
@@ -726,11 +729,11 @@ export function stepRun(state, frames = 1) {
     }
 
     while (state.t >= state.spawnAt) {
-      state.spawnAt += SPAWN.intervalMs
+      state.spawnAt += TIERS[state.tier].spawnMs
       spawnRegular(state)
     }
     if (state.t >= state.eliteAt) {
-      state.eliteAt += ELITE.intervalMs
+      state.eliteAt += TIERS[state.tier].eliteEveryMs
       spawnElite(state)
     }
 

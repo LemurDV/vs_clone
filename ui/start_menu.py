@@ -10,15 +10,19 @@ from ui.weapon_menu import WeaponMenu
 # Варианты сложности: стартовый тир врагов в забеге
 DIFFICULTY_OPTIONS = [
     ("Лёгкая", 1),
-    ("Обычная", 2),
+    ("Средняя", 2),
     ("Сложная", 3),
+    ("Кошмар", 4),
 ]
 
 # Сетка меню: компактные ячейки с воздухом между рядами
 CELL_WIDTH = 200
 CELL_HEIGHT = 42
 CELL_GAP = 40
-GRID_X = SCREEN_WIDTH // 2 - (3 * CELL_WIDTH + 2 * CELL_GAP) // 2
+GRID_X = SCREEN_WIDTH // 2 - (
+    len(DIFFICULTY_OPTIONS) * CELL_WIDTH
+    + (len(DIFFICULTY_OPTIONS) - 1) * CELL_GAP
+) // 2
 
 # Сетка героев: 2 колонки, 2 ряда, воздух между рядами
 CHARACTER_GRID_Y = 150

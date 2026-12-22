@@ -1,10 +1,11 @@
 import pygame
 
 from game import Game
+from main import bank_run_results
 from meta.characters import CHARACTERS
+from meta.items import roll_item
 from meta.save import MetaSave
 from meta.weapons import get_starter_weapon
-from settings import DIFFICULTY_TIER_DAMAGE_BONUS, DIFFICULTY_TIER_HEALTH_BONUS
 from ui.character_menu import CharacterMenu
 from ui.skill_tree_menu import SkillTreeMenu
 from ui.start_menu import StartMenu
@@ -16,8 +17,8 @@ def test_start_menu_builds_and_draws(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    # 4 персонажа + 7 оружий пула + подпись + 3 сложности + 3 действия
-    assert len(menu.buttons) == 18
+    # 4 персонажа + 7 оружий пула + подпись + 4 сложности + 3 действия
+    assert len(menu.buttons) == 19
     menu.draw(pygame.display.get_surface())
 
 
@@ -86,15 +87,42 @@ def test_start_menu_selection_flow(tmp_path):
     assert tier == 3
 
 
+def test_start_menu_has_four_difficulties(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    menu = StartMenu(meta)
+
+    menu._select_difficulty(4)
+    menu._start_run()
+    assert menu.result[2] == 4
+
+
+def test_bank_run_results_multiplies_by_tier(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    game = Game()
+    game.player.coins = 100
+    game.player.materials = {"scraps_common": 4}
+    game.player.gems = {"fire": 2}
+    item = roll_item("boots", "white", uid=1)
+    game.player.run_inventory = [item]
+
+    bank_run_results(meta, game, 3)   # Сложная: множитель 1.5
+
+    assert meta.gold == 150
+    assert meta.materials["scraps_common"] == 6
+    # Самоцветы и предметы - без множителя
+    assert meta.gems["fire"] == 2
+    assert [saved.uid for saved in meta.inventory] == [1]
+
+
 def test_difficulty_tier_applied_to_run(tmp_path):
     game = Game(difficulty_tier=3)
 
     assert game.enemy_manager.difficulty_tier == 3
-    assert game.enemy_manager.health_multiplier == 1 + 2 * (
-        DIFFICULTY_TIER_HEALTH_BONUS
+    assert game.enemy_manager.health_multiplier == (
+        game.enemy_manager.tier_data.health_start
     )
-    assert game.enemy_manager.damage_multiplier == 1 + 2 * (
-        DIFFICULTY_TIER_DAMAGE_BONUS
+    assert game.enemy_manager.damage_multiplier == (
+        game.enemy_manager.tier_data.damage_start
     )
 
 

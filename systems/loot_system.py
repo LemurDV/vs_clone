@@ -12,13 +12,13 @@ from meta.items import roll_item
 from settings import (
     ELITE_COIN_BONUS_PER_TIER,
     ELITE_DROP_TABLE,
-    ELITE_ITEM_DROPS,
-    EQUIPMENT_DROP_CHANCE,
+    ELITE_ITEM_DROPS_BY_TIER,
+    EQUIPMENT_DROP_CHANCE_BY_TIER,
     GEM_DROP_CHANCES,
     GEM_IDS,
     MIMIC_COIN_CHANCE,
     MIMIC_COIN_VALUE_MULTIPLIER,
-    NORMAL_ITEM_RARITY_WEIGHTS,
+    NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
 )
 
 
@@ -33,18 +33,22 @@ def _weighted_rarity(weights: dict) -> str:
     return sorted(weights)[-1]
 
 
-def item_roll_for(enemy):
+def item_roll_for(enemy, difficulty_tier: int = 1):
     """Шанс и веса редкостей дропа предмета для врага или None.
 
-    Обычный моб - общий шанс и веса; элитка - по своему drop_key.
-    Неизвестная редкость элитки или ключ таблицы - None: дропа нет.
+    Обычный моб - общий шанс и веса сложности; элитка - по своему
+    drop_key в таблице сложности. Неизвестная редкость элитки или ключ
+    таблицы - None: дропа нет.
     """
     if not enemy.is_elite:
-        return EQUIPMENT_DROP_CHANCE, NORMAL_ITEM_RARITY_WEIGHTS
+        return (
+            EQUIPMENT_DROP_CHANCE_BY_TIER[difficulty_tier - 1],
+            NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER[difficulty_tier - 1],
+        )
     profile = ELITE_RARITIES.get(enemy.rarity)
     if profile is None:
         return None
-    return ELITE_ITEM_DROPS.get(profile.drop_key)
+    return ELITE_ITEM_DROPS_BY_TIER[difficulty_tier - 1].get(profile.drop_key)
 
 
 class LootSystem:
@@ -139,8 +143,10 @@ class LootSystem:
         # Задел под будущий лут: ключи таблицы расширяются без правки логики
 
     def try_drop_item(self, enemy, game, x, y):
-        """Предмет экипировки: шанс по типу врага, редкость по весам"""
-        roll = item_roll_for(enemy)
+        """Предмет экипировки: шанс и редкости по сложности забега"""
+        roll = item_roll_for(
+            enemy, game.enemy_manager.difficulty_tier
+        )
         if roll is None:
             return
         chance, weights = roll

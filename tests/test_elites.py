@@ -10,23 +10,15 @@ from settings import (
     AFFIX_FIRE_DAMAGE,
     AFFIX_SWIFT_MAX_SPEED_BONUS,
     DEBUG_ELITE_ARROW_RADIUS,
-    DIFFICULTY_TIER_DAMAGE_BONUS,
-    DIFFICULTY_TIER_HEALTH_BONUS,
-    DIFFICULTY_TIER_INTERVAL,
+    DIFFICULTY_TIERS,
     ELITE_DESPAWN_DISTANCE,
-    ELITE_EPIC_WEIGHT_RISE,
-    ELITE_LEGENDARY_WEIGHT_RISE,
-    ELITE_MAX_ON_MAP,
     ELITE_PACK_MAX,
     ELITE_PACK_MIN,
-    ELITE_RARE_WEIGHT_DROP,
-    ELITE_RARE_WEIGHT_FLOOR,
-    ELITE_SPAWN_INTERVAL,
     ENEMY_TYPES,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
 )
-from systems.enemy_manager import ENEMY_POOL
+from systems.enemy_manager import ENEMY_POOL, EnemyManager
 
 
 def test_difficulty_tick_does_not_spawn_extra_enemies():
@@ -47,11 +39,12 @@ def test_try_spawn_elite_respects_interval():
     game = Game()
     manager = game.enemy_manager
     now = pygame.time.get_ticks()
+    interval = manager.tier_data.elite_interval_ms
 
     manager.try_spawn_elite(game.player, now)
     assert not manager.enemies  # только что инициализирован таймер
 
-    manager.try_spawn_elite(game.player, now + ELITE_SPAWN_INTERVAL + 1)
+    manager.try_spawn_elite(game.player, now + interval + 1)
     elites = [enemy for enemy in manager.enemies if enemy.is_elite]
     assert len(elites) == 1
     # Спавнится пак: предводитель + свита 2-4 миньона
@@ -60,7 +53,7 @@ def test_try_spawn_elite_respects_interval():
     )
 
     count_before = len(manager.enemies)
-    manager.try_spawn_elite(game.player, now + ELITE_SPAWN_INTERVAL + 2)
+    manager.try_spawn_elite(game.player, now + interval + 2)
     assert len(manager.enemies) == count_before  # интервал ещё не прошёл
 
 
@@ -88,14 +81,14 @@ def test_elites_capped_on_map():
     game = Game()
     manager = game.enemy_manager
     now = pygame.time.get_ticks()
+    interval = manager.tier_data.elite_interval_ms
+    cap = manager.tier_data.elite_max_on_map
 
-    for i in range(ELITE_MAX_ON_MAP + 3):
-        manager.try_spawn_elite(
-            game.player, now + i * (ELITE_SPAWN_INTERVAL + 1)
-        )
+    for i in range(cap + 3):
+        manager.try_spawn_elite(game.player, now + i * (interval + 1))
 
     elites = [enemy for enemy in manager.enemies if enemy.is_elite]
-    assert len(elites) == ELITE_MAX_ON_MAP
+    assert len(elites) == cap
 
 
 def test_elite_aura_draw_does_not_crash():
@@ -154,46 +147,51 @@ def test_elite_arrow_can_be_disabled():
         game.hud.draw_ui()  # выключена - не рисуется и не падает
 
 
-def test_difficulty_tier_scales_mobs_weights_and_gold():
+def test_difficulty_tier_tables():
+    """Каждая сложность: стартовые множители и веса элиток из таблицы"""
+    expected_hp = {1: 1.0, 2: 1.3, 3: 1.6, 4: 2.0}
+    expected_weights = {
+        1: [85, 14, 1],
+        2: [70, 25, 5],
+        3: [55, 32, 13],
+        4: [35, 40, 25],
+    }
+    for tier, tier_data in DIFFICULTY_TIERS.items():
+        manager = EnemyManager(start_tier=tier)
+        assert manager.health_multiplier == expected_hp[tier]
+        assert manager.damage_multiplier == tier_data.damage_start
+        assert manager.elite_rarity_weights() == expected_weights[tier]
+
+
+def test_difficulty_grows_per_minute_without_tier_jumps():
+    """Минутный рост по таблице сложности; стартовый тир фиксирован"""
     game = Game()
     manager = game.enemy_manager
 
-    # Базовые веса при тире 1
-    assert manager.elite_rarity_weights() == [70, 25, 5]
-
-    # Прошло 4 тира (8 минут) - тир подскочил, мобы жирнее
-    health_before = manager.health_multiplier
-    damage_before = manager.damage_multiplier
-    manager.start_time = pygame.time.get_ticks() - 4 * DIFFICULTY_TIER_INTERVAL
+    manager.start_time = pygame.time.get_ticks() - 60_000  # прошла минута
     manager.update_difficulty(game.player)
-    assert manager.difficulty_tier == 5
-    # За событие: минутный рост + разовый тировый бамп
+
+    assert manager.difficulty_tier == 1
     assert manager.health_multiplier == (
-        health_before
-        + manager.health_increase_per_minute
-        + DIFFICULTY_TIER_HEALTH_BONUS
+        manager.tier_data.health_start + manager.tier_data.health_per_minute
     )
     assert manager.damage_multiplier == (
-        damage_before
-        + manager.damage_increase_per_minute
-        + DIFFICULTY_TIER_DAMAGE_BONUS
+        manager.tier_data.damage_start + manager.tier_data.damage_per_minute
     )
 
-    # Редкие остаются основой почти всю игру, эпики догоняют к эндгейму
-    rare, epic, legendary = manager.elite_rarity_weights()
-    assert rare == max(ELITE_RARE_WEIGHT_FLOOR, 70 - 4 * ELITE_RARE_WEIGHT_DROP)
-    assert epic == 25 + 4 * ELITE_EPIC_WEIGHT_RISE
-    assert legendary == 5 + 4 * ELITE_LEGENDARY_WEIGHT_RISE
 
-    # Золото с элитки растёт с тиром: редкий 3-5 * (1 + 0.25*4) = 6-10
-    manager.enemies.clear()
+def test_elite_gold_scales_with_tier():
+    """Кошмар: монеты с редкой элиты x1.75 - 3-5 превращаются в 5-8"""
+    game = Game(difficulty_tier=4)
     slime = SlimeEnemy(400, 300)
     slime.apply_elite(Rarity.RARE)
+
     game.enemy_died(slime)
+
     coins = [
         item for item in game.loot_items if item.__class__.__name__ == "Coin"
     ]
-    assert 6 <= len(coins) <= 10
+    assert 5 <= len(coins) <= 8
 
 
 def test_elite_stands_until_aggro_then_chases():
@@ -297,11 +295,47 @@ def test_elite_type_follows_spawn_weights():
 
     elite = next(enemy for enemy in manager.enemies if enemy.is_elite)
     assert isinstance(elite, MimicChestEnemy)
-    # Тип элиты выбирается тем же взвешенным выбором, что и обычные мобы
+    # Тип элиты выбирается тем же взвешенным выбором, что и обычные мобы:
+    # пул ограничен сложностью забега
+    pool = [
+        enemy_class
+        for enemy_class in ENEMY_POOL
+        if ENEMY_TYPES[enemy_class.type_key].min_tier
+        <= manager.difficulty_tier
+    ]
     assert calls[0] == [
         ENEMY_TYPES[enemy_class.type_key].spawn_weight
-        for enemy_class in ENEMY_POOL
+        for enemy_class in pool
     ]
+
+
+def test_enemy_pool_unlocks_by_tier():
+    """Тяжёлые типы врагов появляются со своих сложностей"""
+    seen = {}
+
+    def fake_choices_for(tier):
+        def fake_choices(population, **kwargs):
+            seen[tier] = population
+            return [population[0]]
+
+        return fake_choices
+
+    for tier in (1, 2, 3):
+        manager = EnemyManager(start_tier=tier)
+        with patch(
+            "systems.enemy_manager.random.choices",
+            side_effect=fake_choices_for(tier),
+        ):
+            manager.pick_enemy_type(0, 0)
+
+    keys_t1 = {enemy_class.type_key for enemy_class in seen[1]}
+    keys_t2 = {enemy_class.type_key for enemy_class in seen[2]}
+    keys_t3 = {enemy_class.type_key for enemy_class in seen[3]}
+
+    assert keys_t1 == {"slime", "big_slime", "bat", "ghost"}
+    assert {"zombie", "skeleton", "caster", "skeleton_archer"} <= keys_t2
+    assert "zombie" in keys_t2 and keys_t2 - keys_t1
+    assert {"skeleton_knight", "mimic_chest"} <= keys_t3
 
 
 def test_fire_affix_explodes_on_death():

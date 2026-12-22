@@ -2,9 +2,25 @@ import pygame
 
 from game import Game
 from meta.save import MetaSave
-from settings import SCREEN_HEIGHT, SCREEN_WIDTH
+from settings import SCREEN_HEIGHT, SCREEN_WIDTH, TIER_REWARD_MULTIPLIERS
 from ui.game_over_menu import GameOverMenu
 from ui.start_menu import StartMenu
+
+
+def bank_run_results(meta: MetaSave, game: Game, difficulty_tier: int) -> None:
+    """Золото и тряпки забега уходят в банк мета-прогрессии
+    с множителем выбранной сложности; самоцветы и предметы - как есть"""
+    reward = TIER_REWARD_MULTIPLIERS[difficulty_tier - 1]
+    meta.bank_gold(int(game.player.coins * reward))
+    meta.bank_materials(
+        {
+            material_id: int(count * reward)
+            for material_id, count in game.player.materials.items()
+        }
+    )
+    meta.bank_gems(game.player.gems)
+    meta.bank_items(game.player.run_inventory)
+    meta.save()
 
 
 def main():
@@ -33,12 +49,8 @@ def main():
         )
         game.run()
 
-        # Золото и материалы забега уходят в общий банк мета-прогрессии
-        meta.bank_gold(game.player.coins)
-        meta.bank_materials(game.player.materials)
-        meta.bank_gems(game.player.gems)
-        meta.bank_items(game.player.run_inventory)
-        meta.save()
+        # Золото и тряпки забега уходят в банк мета-прогрессии
+        bank_run_results(meta, game, difficulty_tier)
 
         if game.player_died:
             if GameOverMenu(meta, game).run() == "quit":

@@ -14,28 +14,56 @@ export const PLAYER_BASE = {
 
 export const ENEMY_RADIUS = 10
 
-// type_key → спрайт-размер в игре, статы и вес спавна (settings/enemies.py:35-158)
+// type_key → спрайт-размер в игре, статы и вес спавна (settings/enemies.py:35-158);
+// minTier — сложность, с которой тип появляется в спавнах
 export const ENEMY_TYPES = {
-  slime:            { w: 25, h: 25, hp: 60,  dmg: 8,  xp: 2,  speed: 0.5,  weight: 50 },
-  big_slime:        { w: 40, h: 40, hp: 120, dmg: 12, xp: 15, speed: 0.4,  weight: 15 },
-  bat:              { w: 20, h: 20, hp: 50,  dmg: 6,  xp: 5,  speed: 0.8,  weight: 35 },
-  caster:           { w: 20, h: 20, hp: 50,  dmg: 6,  xp: 8,  speed: 0.8,  weight: 10, ranged: true },
-  zombie:           { w: 26, h: 26, hp: 90,  dmg: 10, xp: 3,  speed: 0.3,  weight: 40 },
-  skeleton:         { w: 22, h: 22, hp: 45,  dmg: 9,  xp: 4,  speed: 0.6,  weight: 35 },
-  skeleton_archer:  { w: 22, h: 22, hp: 55,  dmg: 8,  xp: 8,  speed: 0.7,  weight: 8,  ranged: true },
-  skeleton_knight:  { w: 28, h: 28, hp: 160, dmg: 16, xp: 12, speed: 0.45, weight: 10 },
-  ghost:            { w: 20, h: 20, hp: 35,  dmg: 7,  xp: 6,  speed: 1.1,  weight: 20 },
-  mimic_chest:      { w: 30, h: 30, hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 2 },
+  slime:            { w: 25, h: 25, hp: 60,  dmg: 8,  xp: 2,  speed: 0.5,  weight: 50, minTier: 1 },
+  big_slime:        { w: 40, h: 40, hp: 120, dmg: 12, xp: 15, speed: 0.4,  weight: 15, minTier: 1 },
+  bat:              { w: 20, h: 20, hp: 50,  dmg: 6,  xp: 5,  speed: 0.8,  weight: 35, minTier: 1 },
+  caster:           { w: 20, h: 20, hp: 50,  dmg: 6,  xp: 8,  speed: 0.8,  weight: 10, ranged: true, minTier: 2 },
+  zombie:           { w: 26, h: 26, hp: 90,  dmg: 10, xp: 3,  speed: 0.3,  weight: 40, minTier: 2 },
+  skeleton:         { w: 22, h: 22, hp: 45,  dmg: 9,  xp: 4,  speed: 0.6,  weight: 35, minTier: 2 },
+  skeleton_archer:  { w: 22, h: 22, hp: 55,  dmg: 8,  xp: 8,  speed: 0.7,  weight: 8,  ranged: true, minTier: 2 },
+  skeleton_knight:  { w: 28, h: 28, hp: 160, dmg: 16, xp: 12, speed: 0.45, weight: 10, minTier: 3 },
+  ghost:            { w: 20, h: 20, hp: 35,  dmg: 7,  xp: 6,  speed: 1.1,  weight: 20, minTier: 1 },
+  mimic_chest:      { w: 30, h: 30, hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 2, minTier: 3 },
 }
 
-export const SPAWN = { intervalMs: 400, minDist: 460, maxDist: 700, capBase: 150, capPerLevel: 5, despawnDist: 1000, eliteDespawnDist: 2000 }
+// Кольцо спавна и лимиты, общие для всех сложностей
+export const SPAWN = { minDist: 460, maxDist: 700, capPerLevel: 5, despawnDist: 1000, eliteDespawnDist: 2000 }
 export const MINUTE_MS = 60000
-export const PER_MINUTE = { hp: 0.25, dmg: 0.12, xp: 20, speed: 0.05 }
-export const TIER_MS = 120000
-export const TIER_BONUS = { hp: 0.4, dmg: 0.2 }
+export const PER_MINUTE = { xp: 20, speed: 0.05 }
+
+// Сложности забега (settings/enemies.py DIFFICULTY_TIERS): ручки баланса
+// под ступень экипировки. 1 Лёгкая - голый герой до фулла белых предметов,
+// 2 Средняя - синие/начало фиолетовых, 3 Сложная - фиолетовые/начало
+// оранжевых, 4 Кошмар - оранжевые (эндгейм). Стартовый тир фиксирован на
+// весь забег, внутри забега мобы крепнут по минутам
+export const TIERS = {
+  1: {
+    name: 'Лёгкая', hpStart: 1, hpPerMin: 0.15, dmgStart: 1, dmgPerMin: 0.08,
+    spawnMs: 550, capBase: 100, eliteEveryMs: 45000, eliteMax: 3,
+    eliteWeights: [85, 14, 1],
+  },
+  2: {
+    name: 'Средняя', hpStart: 1.3, hpPerMin: 0.25, dmgStart: 1.15, dmgPerMin: 0.12,
+    spawnMs: 480, capBase: 125, eliteEveryMs: 38000, eliteMax: 4,
+    eliteWeights: [70, 25, 5],
+  },
+  3: {
+    name: 'Сложная', hpStart: 1.6, hpPerMin: 0.35, dmgStart: 1.3, dmgPerMin: 0.18,
+    spawnMs: 400, capBase: 150, eliteEveryMs: 35000, eliteMax: 5,
+    eliteWeights: [55, 32, 13],
+  },
+  4: {
+    name: 'Кошмар', hpStart: 2, hpPerMin: 0.5, dmgStart: 1.5, dmgPerMin: 0.25,
+    spawnMs: 320, capBase: 180, eliteEveryMs: 25000, eliteMax: 6,
+    eliteWeights: [35, 40, 25],
+  },
+}
 
 export const ELITE = {
-  intervalMs: 35000, maxOnMap: 5, size: 1.4,
+  size: 1.4,
   packMin: 2, packMax: 4, spread: 60, minionRatio: 0.5,
   aggroDist: 200, coinTierFactor: 0.25,
 }
@@ -375,14 +403,37 @@ export const AFFIX_RANGES = {
   speed: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.2, 0.3] },
 }
 
-// Дроп: обычные мобы редки, элиты — по своей редкости (loot_system.py)
-export const EQUIPMENT_DROP_CHANCE = 0.02
-export const NORMAL_ITEM_RARITY_WEIGHTS = { white: 90, blue: 10 }
-export const ELITE_ITEM_DROPS = {
-  rare: { chance: 0.15, weights: { blue: 85, purple: 15 } },
-  epic: { chance: 0.35, weights: { purple: 70, orange: 30 } },
-  legendary: { chance: 0.6, weights: { orange: 60, purple: 40 } },
-}
+// Дроп по тирам сложности: обычные мобы, элиты — по своей редкости
+// (loot_system.py). Выше сложность - чаще предметы и богаче редкости
+export const EQUIPMENT_DROP_CHANCE_BY_TIER = [0.02, 0.03, 0.04, 0.05]
+export const NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER = [
+  { white: 90, blue: 10 },
+  { white: 65, blue: 30, purple: 5 },
+  { white: 40, blue: 35, purple: 20, orange: 5 },
+  { white: 15, blue: 30, purple: 35, orange: 20 },
+]
+export const ELITE_ITEM_DROPS_BY_TIER = [
+  {
+    rare: { chance: 0.15, weights: { blue: 100 } },
+    epic: { chance: 0.35, weights: { purple: 100 } },
+    legendary: { chance: 0.6, weights: { purple: 70, orange: 30 } },
+  },
+  {
+    rare: { chance: 0.15, weights: { blue: 100 } },
+    epic: { chance: 0.35, weights: { purple: 70, orange: 30 } },
+    legendary: { chance: 0.6, weights: { orange: 60, purple: 40 } },
+  },
+  {
+    rare: { chance: 0.15, weights: { blue: 85, purple: 15 } },
+    epic: { chance: 0.35, weights: { purple: 70, orange: 30 } },
+    legendary: { chance: 0.6, weights: { orange: 60, purple: 40 } },
+  },
+  {
+    rare: { chance: 0.15, weights: { blue: 50, purple: 50 } },
+    epic: { chance: 0.35, weights: { purple: 50, orange: 50 } },
+    legendary: { chance: 0.6, weights: { orange: 80, purple: 20 } },
+  },
+]
 
 // Разбор и реролл: тряпки того же цвета, что редкость предмета
 export const SALVAGE_REWARDS = {
@@ -455,11 +506,17 @@ export function itemToDict(item) {
   }
 }
 
-// Откуда предмету выпадать: неэлита — общий шанс, элита — по редкости
-// (systems/loot_system.py item_roll_for). Неизвестная редкость — null
-export function itemRollFor(enemy) {
-  if (!enemy.elite) return { chance: EQUIPMENT_DROP_CHANCE, weights: NORMAL_ITEM_RARITY_WEIGHTS }
-  return ELITE_ITEM_DROPS[enemy.rarity] ?? null
+// Откуда предмету выпадать: неэлита — общий шанс сложности, элита — по
+// редкости в таблице сложности (systems/loot_system.py item_roll_for).
+// Неизвестная редкость — null
+export function itemRollFor(enemy, tier = 1) {
+  if (!enemy.elite) {
+    return {
+      chance: EQUIPMENT_DROP_CHANCE_BY_TIER[tier - 1],
+      weights: NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER[tier - 1],
+    }
+  }
+  return ELITE_ITEM_DROPS_BY_TIER[tier - 1][enemy.rarity] ?? null
 }
 
 // Взвешенный выбор редкости: сумма весов произвольна (loot_system.py)
@@ -501,24 +558,25 @@ function round10(x) {
   return Math.round(x * 1e10) / 1e10
 }
 
-// Каждую минуту +0.25 HP / +0.12 урон / +20 опыт / +0.05 скорость;
-// каждые 120 с тир: ещё +0.4 HP и +0.2 урон (systems/enemy_manager.py:127-155).
-// startTier — выбранный тир сложности (spec §12): предумножение на старте.
+// Сложность задаёт старт множителей и минутный рост (settings/enemies.py
+// DIFFICULTY_TIERS, enemy_manager.py:127-146). Стартовый тир фиксирован
+// на весь забег
 export function multipliersAt(ms, startTier = 1) {
+  const tier = TIERS[startTier]
   const minutes = Math.floor(ms / MINUTE_MS)
-  const tier = startTier + Math.floor(ms / TIER_MS)
   return {
-    hp: round10(1 + PER_MINUTE.hp * minutes + TIER_BONUS.hp * (tier - 1)),
-    dmg: round10(1 + PER_MINUTE.dmg * minutes + TIER_BONUS.dmg * (tier - 1)),
+    hp: round10(tier.hpStart + tier.hpPerMin * minutes),
+    dmg: round10(tier.dmgStart + tier.dmgPerMin * minutes),
     xp: 1 + PER_MINUTE.xp * minutes,
     speed: round10(1 + PER_MINUTE.speed * minutes),
-    tier,
+    tier: startTier,
   }
 }
 
-// Множители выбранного тира на старте забега: HP ×(1+0.4(t−1)), урон ×(1+0.2(t−1))
+// Множители выбранной сложности на старте забега
 export function tierMult(tier) {
-  return { hp: 1 + TIER_BONUS.hp * (tier - 1), dmg: 1 + TIER_BONUS.dmg * (tier - 1) }
+  const t = TIERS[tier]
+  return { hp: t.hpStart, dmg: t.dmgStart }
 }
 
 // stat = int(base × multiplier), скорость без int (enemy_manager.py:262-273)
@@ -532,14 +590,11 @@ export function spawnStats(typeKey, m) {
   }
 }
 
+// Веса редкостей элиток выбранной сложности: чем выше, тем реже редкие
 export function eliteRarityWeights(tier) {
-  const shift = tier - 1
-  return [
-    Math.max(30, 70 - 5 * shift),
-    25 + 3 * shift,
-    5 + 1 * shift,
-  ]
+  return [...TIERS[tier].eliteWeights]
 }
+
 
 export function pickRarity(rand, tier) {
   const keys = ['rare', 'epic', 'legendary']

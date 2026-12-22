@@ -8,10 +8,10 @@ from meta.equipment import EQUIPMENT_SLOT_IDS
 from meta.items import roll_item
 from meta.save import MetaSave
 from settings import (
-    ELITE_ITEM_DROPS,
-    EQUIPMENT_DROP_CHANCE,
+    ELITE_ITEM_DROPS_BY_TIER,
+    EQUIPMENT_DROP_CHANCE_BY_TIER,
     ITEM_RARITIES,
-    NORMAL_ITEM_RARITY_WEIGHTS,
+    NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
 )
 from systems.loot_system import item_roll_for
 
@@ -23,20 +23,34 @@ _RARITY_NAMES = {rarity.id: rarity.name for rarity in ITEM_RARITIES}
 def test_item_roll_for_normal_enemy():
     slime = SlimeEnemy(400, 300)
 
+    # Дефолт - лёгкая сложность
     assert item_roll_for(slime) == (
-        EQUIPMENT_DROP_CHANCE,
-        NORMAL_ITEM_RARITY_WEIGHTS,
+        EQUIPMENT_DROP_CHANCE_BY_TIER[0],
+        NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER[0],
     )
 
 
-def test_item_roll_for_elite_by_drop_key():
-    for rarity in ELITE_RARITIES:
-        slime = SlimeEnemy(400, 300)
-        slime.apply_elite(rarity)
+def test_item_roll_for_normal_enemy_scales_with_tier():
+    slime = SlimeEnemy(400, 300)
 
-        assert item_roll_for(slime) == ELITE_ITEM_DROPS[
-            ELITE_RARITIES[rarity].drop_key
-        ]
+    for tier in range(1, 5):
+        assert item_roll_for(slime, tier) == (
+            EQUIPMENT_DROP_CHANCE_BY_TIER[tier - 1],
+            NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER[tier - 1],
+        )
+    # Кошмар: шанс в 2.5 раза выше лёгкой
+    assert item_roll_for(slime, 4)[0] == 0.05
+
+
+def test_item_roll_for_elite_by_drop_key():
+    for tier in range(1, 5):
+        for rarity in ELITE_RARITIES:
+            slime = SlimeEnemy(400, 300)
+            slime.apply_elite(rarity)
+
+            assert item_roll_for(slime, tier) == ELITE_ITEM_DROPS_BY_TIER[
+                tier - 1
+            ][ELITE_RARITIES[rarity].drop_key]
 
 
 def test_item_roll_for_unknown_elite_rarity_is_none():
@@ -60,7 +74,7 @@ def test_normal_enemy_drops_item_by_chance():
     ]
     assert len(drops) == 1
     item = drops[0].item
-    assert item.rarity in NORMAL_ITEM_RARITY_WEIGHTS
+    assert item.rarity in NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER[0]
     assert item.slot_id in EQUIPMENT_SLOT_IDS
 
 
@@ -79,25 +93,27 @@ def test_normal_enemy_item_can_fail_to_drop():
 
 
 def test_elite_item_rarity_follows_weights():
-    for drop_key, (_, weights) in ELITE_ITEM_DROPS.items():
-        game = Game()
-        slime = SlimeEnemy(400, 300)
-        slime.apply_elite(Rarity(drop_key))
-        game.loot_items.clear()
+    for tier in range(1, 5):
+        for drop_key, (_, weights) in ELITE_ITEM_DROPS_BY_TIER[tier - 1].items():
+            game = Game(difficulty_tier=tier)
+            slime = SlimeEnemy(400, 300)
+            slime.apply_elite(Rarity(drop_key))
+            game.loot_items.clear()
 
-        with patch("random.random", return_value=0.0):
-            game.enemy_died(slime)
+            with patch("random.random", return_value=0.0):
+                game.enemy_died(slime)
 
-        drops = [
-            item for item in game.loot_items
-            if isinstance(item, EquipmentDrop)
-        ]
-        assert len(drops) == 1, drop_key
-        assert drops[0].item.rarity in weights, drop_key
+            drops = [
+                item for item in game.loot_items
+                if isinstance(item, EquipmentDrop)
+            ]
+            assert len(drops) == 1, drop_key
+            assert drops[0].item.rarity in weights, drop_key
 
 
 def test_legendary_elite_drops_orange_item():
-    game = Game()
+    # На Сложной легендарная элита первым весом роняет оранжевый предмет
+    game = Game(difficulty_tier=3)
     slime = SlimeEnemy(400, 300)
     slime.apply_elite(Rarity.LEGENDARY)
 

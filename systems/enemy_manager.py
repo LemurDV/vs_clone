@@ -23,28 +23,17 @@ from entities.enemy_rarity import (
 )
 from settings import (
     DESPAWN_DISTANCE,
-    DIFFICULTY_DAMAGE_PER_MINUTE,
     DIFFICULTY_EXP_PER_MINUTE,
-    DIFFICULTY_HEALTH_PER_MINUTE,
     DIFFICULTY_INCREASE_AMOUNT,
     DIFFICULTY_INCREASE_INTERVAL,
     DIFFICULTY_SPEED_PER_MINUTE,
-    DIFFICULTY_TIER_DAMAGE_BONUS,
-    DIFFICULTY_TIER_HEALTH_BONUS,
-    DIFFICULTY_TIER_INTERVAL,
+    DIFFICULTY_TIERS,
     ELITE_DESPAWN_DISTANCE,
-    ELITE_EPIC_WEIGHT_RISE,
-    ELITE_LEGENDARY_WEIGHT_RISE,
-    ELITE_MAX_ON_MAP,
     ELITE_PACK_MAX,
     ELITE_PACK_MIN,
     ELITE_PACK_SPREAD,
-    ELITE_RARE_WEIGHT_DROP,
-    ELITE_RARE_WEIGHT_FLOOR,
-    ELITE_SPAWN_INTERVAL,
     ENEMY_TYPES,
     MAX_ENEMIES_EXTRA_PER_LEVEL,
-    MAX_ENEMIES_ON_SCREEN,
     SPAWN_MAX_DISTANCE,
     SPAWN_MIN_DISTANCE,
 )
@@ -75,28 +64,24 @@ class EnemyManager:
         self.current_difficulty = 1.0
         self.difficulty_check_time = 0
         self.elapsed_minutes = 0
-        # Стартовый тир выбранной сложности, дальше растёт со временем
+        # Стартовый тир выбранной сложности: фиксирован на весь забег
         self.difficulty_tier = start_tier
+        self.tier_data = DIFFICULTY_TIERS[start_tier]
         self.last_elite_spawn_time = pygame.time.get_ticks()
 
         # Настройки прогрессии сложности
         self.difficulty_increase_interval = DIFFICULTY_INCREASE_INTERVAL
         self.difficulty_increase_amount = DIFFICULTY_INCREASE_AMOUNT
 
-        # Множители для разных параметров врагов:
-        # выбранная сложность сразу даёт буст за каждый тир выше первого
-        self.health_multiplier = 1.0 + DIFFICULTY_TIER_HEALTH_BONUS * (
-            start_tier - 1
-        )
-        self.damage_multiplier = 1.0 + DIFFICULTY_TIER_DAMAGE_BONUS * (
-            start_tier - 1
-        )
+        # Множители врагов: выбранная сложность задаёт старт и минутный рост
+        self.health_multiplier = self.tier_data.health_start
+        self.damage_multiplier = self.tier_data.damage_start
         self.experience_multiplier = 1.0  # Начинаем с 1.0!
         self.speed_multiplier = 1.0
 
         # На сколько увеличивать каждый множитель за минуту
-        self.health_increase_per_minute = DIFFICULTY_HEALTH_PER_MINUTE
-        self.damage_increase_per_minute = DIFFICULTY_DAMAGE_PER_MINUTE
+        self.health_increase_per_minute = self.tier_data.health_per_minute
+        self.damage_increase_per_minute = self.tier_data.damage_per_minute
         self.exp_increase_per_minute = DIFFICULTY_EXP_PER_MINUTE
         self.speed_increase_per_minute = DIFFICULTY_SPEED_PER_MINUTE
 
@@ -145,18 +130,11 @@ class EnemyManager:
             logger.info(f"Множитель здоровья: x{self.health_multiplier:.1f}")
             logger.info(f"Текущая сложность: {self.current_difficulty:.1f}")
 
-        new_tier = (
-            current_time - self.start_time
-        ) // DIFFICULTY_TIER_INTERVAL + 1
-        if new_tier > self.difficulty_tier:
-            self.difficulty_tier = new_tier
-            self.health_multiplier += DIFFICULTY_TIER_HEALTH_BONUS
-            self.damage_multiplier += DIFFICULTY_TIER_DAMAGE_BONUS
-            logger.info(f"Уровень сложности: {self.difficulty_tier}!")
-
     def try_spawn_elite(self, player, current_time):
-        """Раз в ELITE_SPAWN_INTERVAL спавнить элиту около игрока"""
-        if current_time - self.last_elite_spawn_time < ELITE_SPAWN_INTERVAL:
+        """Раз в элитный интервал выбранной сложности спавнить элиту"""
+        if current_time - self.last_elite_spawn_time < (
+            self.tier_data.elite_interval_ms
+        ):
             return
 
         self.last_elite_spawn_time = current_time
@@ -165,7 +143,7 @@ class EnemyManager:
     def spawn_elite(self, player):
         """Создать элитного врага со случайной редкостью"""
         elite_count = sum(1 for enemy in self.enemies if enemy.is_elite)
-        if elite_count >= ELITE_MAX_ON_MAP:
+        if elite_count >= self.tier_data.elite_max_on_map:
             return
 
         x, y = self.randomize_x_y(player)
@@ -227,23 +205,17 @@ class EnemyManager:
         return int(x), int(y)
 
     def elite_rarity_weights(self) -> list[int]:
-        """Веса редкостей элиток: чем выше тир, тем реже редкие.
+        """Веса редкостей элиток выбранной сложности.
 
-        Базовые веса (70/25/5) сдвигаются к эпик/легендарным с каждым
-        тиром сложности.
+        Чем выше сложность, тем меньше редких и больше эпик/легендарных.
         """
-        tier_shift = self.difficulty_tier - 1
-        return [
-            max(ELITE_RARE_WEIGHT_FLOOR, 70 - ELITE_RARE_WEIGHT_DROP * tier_shift),
-            25 + ELITE_EPIC_WEIGHT_RISE * tier_shift,
-            5 + ELITE_LEGENDARY_WEIGHT_RISE * tier_shift,
-        ]
+        return list(self.tier_data.elite_rarity_weights)
 
     def spawn_enemy(self, current_level: int, player):
         """Создание нового врага с учетом сложности"""
         self.update_difficulty(player)
 
-        max_enemies = MAX_ENEMIES_ON_SCREEN + (
+        max_enemies = self.tier_data.max_enemies_base + (
             current_level * MAX_ENEMIES_EXTRA_PER_LEVEL
         )
         if len(self.enemies) >= max_enemies:
@@ -257,12 +229,21 @@ class EnemyManager:
         self.enemies.append(base_enemy)
 
     def pick_enemy_type(self, x, y):
-        """Взвешенный выбор моба: веса в реестре ENEMY_TYPES.spawn_weight"""
+        """Взвешенный выбор моба: веса в реестре ENEMY_TYPES.spawn_weight.
+
+        Пул ограничен сложностью: тяжёлые типы появляются со своих тиров.
+        """
+        pool = [
+            enemy_class
+            for enemy_class in ENEMY_POOL
+            if ENEMY_TYPES[enemy_class.type_key].min_tier
+            <= self.difficulty_tier
+        ]
         weights = [
             ENEMY_TYPES[enemy_class.type_key].spawn_weight
-            for enemy_class in ENEMY_POOL
+            for enemy_class in pool
         ]
-        enemy_class = random.choices(ENEMY_POOL, weights=weights)[0]
+        enemy_class = random.choices(pool, weights=weights)[0]
         return enemy_class(x, y)
 
     def apply_difficulty_modifiers(self, enemy):
