@@ -1,0 +1,35 @@
+weapons/knife_weapon.py
+  s_161dc770910472::t_455bdde745843a 13-30,32-33,76-78,83-84,89-90
+webapp/logic.js
+  s_6f644bda1d3e47::t_4548354e2fa177 80-81,84,87,324-334
+webapp/meta.js
+  s_6f644bda1d3e47::t_f9300546a08420 7,88
+webapp/run.js
+  s_6f644bda1d3e47::t_6f319037f2fd09 13-14,18,309,323,327-329,351-353,475-481,484,495-496,498-499,501
+webapp/scene.js
+  s_6f644bda1d3e47::t_662a3c4fb46033 7,9-10,216,336-337,339,347-354
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4109337959d8b16845f5a438921bd907295573cf",
+  "prompts": {},
+  "sessions": {
+    "s_161dc770910472": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d678437b7ffejQaA2FGiJ4hjnu",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
