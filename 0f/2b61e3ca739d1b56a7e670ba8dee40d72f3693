@@ -1,0 +1,31 @@
+plans/2026-12-21-d3-equipment-items.md
+  s_9944a987e1caca::t_cbdd053771a5ad 41
+ui/reroll_menu.py
+  s_161dc770910472::t_e8f9016e0a9385 1-117
+ui/salvage_menu.py
+  s_161dc770910472::t_b969e5a40e5eea 1-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0f2b61e3ca739d1b56a7e670ba8dee40d72f3693",
+  "prompts": {},
+  "sessions": {
+    "s_161dc770910472": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d678437b7ffejQaA2FGiJ4hjnu",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_9944a987e1caca": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d67637c9bffeoZ7942dyu7RPa6",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
