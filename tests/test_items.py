@@ -10,7 +10,13 @@ from meta.items import (
     roll_item,
 )
 from meta.save import MetaSave
-from settings.items import AFFIX_POOLS, AFFIX_RANGES, ITEM_RARITIES
+from settings.items import (
+    AFFIX_POOLS,
+    AFFIX_RANGES,
+    ITEM_RARITIES,
+    REROLL_COST,
+    SALVAGE_REWARDS,
+)
 
 
 def test_affix_count_matches_rarity():
@@ -251,3 +257,136 @@ def test_meta_save_skips_corrupted_equipped_structure(tmp_path):
         json.dump(broken, file)
     meta = MetaSave(broken_path)
     assert meta.item_equipped == {}
+
+
+# --- Разбор предметов на материалы ---
+
+
+def test_salvage_credits_materials_per_rarity(tmp_path):
+    # Разбор начисляет материалы ровно по SALVAGE_REWARDS для каждой редкости
+    for rarity_id, (material_id, count) in SALVAGE_REWARDS.items():
+        meta = MetaSave(str(tmp_path / f"{rarity_id}.json"))
+        item = roll_item("gloves", rarity_id, uid=1)
+        meta.bank_items([item])
+        assert meta.salvage_item(1)
+        assert meta.materials.get(material_id, 0) == count
+
+
+def test_salvage_removes_item_from_pool(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("boots", "purple", uid=3)
+    meta.bank_items([item])
+
+    assert meta.salvage_item(3)
+    assert [pool.uid for pool in meta.inventory] == []
+    # Повторный разбор того же uid - отказ
+    assert not meta.salvage_item(3)
+
+
+def test_salvage_unknown_uid_keeps_materials(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    meta.materials["scraps_rare"] = 5
+    assert not meta.salvage_item(999)
+    assert meta.materials["scraps_rare"] == 5
+
+
+def test_salvage_equipped_item_impossible(tmp_path):
+    # Надетый предмет не в пуле инвентаря, поэтому разбору не поддаётся
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("helmet", "orange", uid=4)
+    meta.bank_items([item])
+    meta.equip_item("barbarian", 4)
+    meta.inventory.clear()
+
+    assert not meta.salvage_item(4)
+    assert meta.materials == {}
+    assert meta.equipped_item("barbarian", "helmet") == item
+
+
+def test_salvaged_materials_survive_save_load(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    meta.bank_items([roll_item("gloves", "white", uid=1)])
+    assert meta.salvage_item(1)
+    meta.save()
+
+    loaded = MetaSave(path)
+    assert loaded.materials["scraps_common"] == 1
+
+
+# --- Реролл аффиксов предметов ---
+
+
+def test_reroll_replaces_affixes_and_keeps_identity(tmp_path):
+    import random
+
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("gloves", "blue", uid=7)
+    meta.bank_items([item])
+    meta.materials["scraps_rare"] = 10
+
+    # Засеянный ролл: реролл внутри метода выдаёт ровно тот же предмет,
+    # что и контрольный roll_item с той же последовательностью RNG
+    random.seed(123)
+    assert meta.reroll_item(7)
+    random.seed(123)
+    expected = roll_item("gloves", "blue", uid=7)
+
+    rerolled = meta.inventory[0]
+    assert rerolled.uid == 7
+    assert rerolled.slot_id == "gloves"
+    assert rerolled.rarity == "blue"
+    assert rerolled == expected
+    # Старый предмет заменён, а не дополнен
+    assert len(meta.inventory) == 1
+
+
+def test_reroll_deducts_cost(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("gloves", "blue", uid=1)
+    meta.bank_items([item])
+    meta.materials["scraps_rare"] = 10
+
+    assert meta.reroll_item(1)
+    material_id, count = REROLL_COST[item.rarity]
+    assert meta.materials[material_id] == 10 - count
+
+
+def test_reroll_without_materials_fails(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("gloves", "purple", uid=1)
+    meta.bank_items([item])
+
+    before = meta.inventory[0]
+    assert not meta.reroll_item(1)
+    # Предмет не тронут, материалы не ушли в минус
+    assert meta.inventory[0] == before
+    assert meta.materials.get("scraps_epic", 0) == 0
+
+
+def test_reroll_unknown_uid_and_equipped_fail(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("boots", "white", uid=2)
+    meta.bank_items([item])
+    meta.equip_item("barbarian", 2)
+    meta.inventory.clear()
+    meta.materials["scraps_common"] = 100
+
+    assert not meta.reroll_item(2)
+    assert not meta.reroll_item(999)
+    # Надетый предмет остался на месте, тряпки не списаны
+    assert meta.equipped_item("barbarian", "boots") is item
+    assert meta.materials["scraps_common"] == 100
+
+
+def test_rerolled_materials_survive_save_load(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    meta.bank_items([roll_item("gloves", "blue", uid=5)])
+    meta.materials["scraps_rare"] = 3
+    assert meta.reroll_item(5)
+    meta.save()
+
+    loaded = MetaSave(path)
+    assert loaded.inventory[0].uid == 5
+    assert loaded.materials["scraps_rare"] == 3 - REROLL_COST["blue"][1]

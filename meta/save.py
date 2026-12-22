@@ -6,11 +6,19 @@ from meta.items import (
     Item,
     item_from_dict,
     item_to_dict,
+    roll_item,
     seed_uid_counter,
 )
 from meta.tree import META_UPGRADES
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
-from settings import FIRE_MAX_LEVEL, GEM_FIRE, GEM_IDS, gem_upgrade_cost
+from settings import (
+    FIRE_MAX_LEVEL,
+    GEM_FIRE,
+    GEM_IDS,
+    REROLL_COST,
+    SALVAGE_REWARDS,
+    gem_upgrade_cost,
+)
 
 
 class MetaSave:
@@ -220,6 +228,61 @@ class MetaSave:
         self.item_equipped.setdefault(character_id, {})[
             item.slot_id
         ] = item
+        return True
+
+    def salvage_item(self, uid: int) -> bool:
+        """Разобрать предмет из пула инвентаря на материалы брони.
+
+        Предмет исчезает из пула, а его редкость определяет, какой
+        материал и сколько начисляется (см. SALVAGE_REWARDS).
+        Надетые предметы не разбираются: они не в пуле инвентаря.
+        """
+        index = next(
+            (
+                i
+                for i, item in enumerate(self.inventory)
+                if item.uid == uid
+            ),
+            None,
+        )
+        if index is None:
+            return False
+        reward = SALVAGE_REWARDS.get(self.inventory[index].rarity)
+        if reward is None:
+            return False
+        material_id, count = reward
+        self.inventory.pop(index)
+        self.materials[material_id] = (
+            self.materials.get(material_id, 0) + count
+        )
+        return True
+
+    def reroll_item(self, uid: int) -> bool:
+        """Перероллить аффиксы предмета из пула за тряпки.
+
+        Слот, редкость и uid предмета сохраняются, аффиксы выпадают
+        заново (состав и значения - см. REROLL_COST по редкости).
+        Надетые предметы не рероллятся: они не в пуле инвентаря.
+        """
+        index = next(
+            (
+                i
+                for i, item in enumerate(self.inventory)
+                if item.uid == uid
+            ),
+            None,
+        )
+        if index is None:
+            return False
+        cost = REROLL_COST.get(self.inventory[index].rarity)
+        if cost is None:
+            return False
+        material_id, count = cost
+        if self.materials.get(material_id, 0) < count:
+            return False
+        old = self.inventory[index]
+        self.materials[material_id] -= count
+        self.inventory[index] = roll_item(old.slot_id, old.rarity, uid=old.uid)
         return True
 
     def unequip_item(self, character_id: str, slot_id: str) -> bool:

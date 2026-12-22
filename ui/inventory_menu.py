@@ -16,6 +16,8 @@ from settings import (
 )
 from ui.button import Button
 from ui.button_menu import ButtonMenu
+from ui.reroll_menu import RerollMenu
+from ui.salvage_menu import SalvageMenu
 
 
 # Раскладка слотов-манекена как в экипировке: три ровные колонны,
@@ -62,12 +64,15 @@ class InventoryMenu(ButtonMenu):
     в цвете редкости - редкость видна сразу. Клик по занятому слоту
     снимает предмет в пул, клик по предмету пула надевает его
     в свой слот (прежний предмет слота возвращается в пул).
+    Реролл аффиксов и разбор на тряпки - в отдельных меню
+    (кнопки «Реролл» и «Разбор» под пулом).
     """
 
     def __init__(self, meta_save):
         super().__init__("ИНВЕНТАРЬ")
         self.meta_save = meta_save
         self.selected_character = CHARACTERS[0]
+        self.app_running = True
         # Выбор типа камня для пустого сокета (несколько типов камней)
         self.choosing_gem = False
         # Шрифты кубиков: имя покрупнее, служебные строки мелкие
@@ -167,16 +172,26 @@ class InventoryMenu(ButtonMenu):
             self.buttons.append(button)
             self._pool_buttons[item.uid] = button
 
-        self.buttons.append(
-            self.make_button(
-                POOL_X,
-                POOL_FIRST_Y + POOL_MAX_ROWS * POOL_ROW_STEP + 6,
-                POOL_ROW_WIDTH,
-                36,
-                "Назад",
-                self.go_back,
+        # Кнопки реролла, разбора и выхода: три части в ряд под пулом
+        third_width = (POOL_ROW_WIDTH - 16) // 3
+        bottom_y = POOL_FIRST_Y + POOL_MAX_ROWS * POOL_ROW_STEP + 6
+        for index, (label, on_click) in enumerate(
+            [
+                ("Реролл", self._open_reroll),
+                ("Разбор", self._open_salvage),
+                ("Назад", self.go_back),
+            ]
+        ):
+            self.buttons.append(
+                self.make_button(
+                    POOL_X + index * (third_width + 8),
+                    bottom_y,
+                    third_width,
+                    36,
+                    label,
+                    on_click,
+                )
             )
-        )
 
     def _owned_gem_ids(self) -> list[str]:
         """Типы камней в наличии, по возрастанию имени"""
@@ -187,15 +202,14 @@ class InventoryMenu(ButtonMenu):
         ]
 
     def _materials_label(self) -> str:
-        counts = [
-            self.meta_save.materials.get(material.id, 0)
+        parts = [
+            f"{material.short_name.capitalize()}: "
+            f"{self.meta_save.materials.get(material.id, 0)}"
             for material in ARMOR_MATERIALS.values()
         ]
         total_gems = sum(self.meta_save.gems.values())
-        return (
-            f"Золото: {self.meta_save.gold} | Синие: {counts[0]} | "
-            f"Фиолетовые: {counts[1]} | Оранжевые: {counts[2]} | "
-            f"Камни: {total_gems}"
+        return f"Золото: {self.meta_save.gold} | " + " | ".join(parts) + (
+            f" | Камни: {total_gems}"
         )
 
     def _socket_disabled(self) -> bool:
@@ -263,6 +277,26 @@ class InventoryMenu(ButtonMenu):
         self.choosing_gem = False
         self._build_buttons()
 
+    def run(self) -> bool:
+        """False - приложение закрывают крестом в подменю"""
+        super().run()
+        return self.app_running
+
+    def _open_salvage(self):
+        """Открыть меню разбора предметов; после выхода - перестроиться"""
+        if not SalvageMenu(self.meta_save).run():
+            # Крест окна в подменю - закрываем приложение
+            self.app_running = False
+            self.active = False
+        self._build_buttons()
+
+    def _open_reroll(self):
+        """Открыть меню реролла аффиксов; после выхода - перестроиться"""
+        if not RerollMenu(self.meta_save).run():
+            self.app_running = False
+            self.active = False
+        self._build_buttons()
+
     def _click_slot(self, slot_id: str):
         """Клик по занятому слоту: снять предмет в пул инвентаря"""
         if self.meta_save.unequip_item(self.selected_character.id, slot_id):
@@ -270,13 +304,12 @@ class InventoryMenu(ButtonMenu):
         self._build_buttons()
 
     def _click_item(self, uid: int):
-        """Клик по предмету пула: надеть на выбранного героя.
+        """Клик по предмету пула: надеть его в свой слот на героя.
 
         Предмет не подходит (занят в другом месте и т.п.) - без действий.
         """
-        if not self.meta_save.equip_item(self.selected_character.id, uid):
-            return
-        self.meta_save.save()
+        if self.meta_save.equip_item(self.selected_character.id, uid):
+            self.meta_save.save()
         self._build_buttons()
 
     def _affix_line(self, affix) -> str:

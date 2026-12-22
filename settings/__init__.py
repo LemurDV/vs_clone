@@ -117,6 +117,8 @@ from settings.items import (
     ITEM_RARITIES,
     ITEM_RARITY_IDS,
     NORMAL_ITEM_RARITY_WEIGHTS,
+    REROLL_COST,
+    SALVAGE_REWARDS,
     ItemRarity,
 )
 from settings.loot import (

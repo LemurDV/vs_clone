@@ -39,6 +39,12 @@ class ArmorMaterial:
 
 # Ресурсы прокачки по качеству: редкие элитки - синие тряпки и т.д.
 ARMOR_MATERIALS = {
+    "scraps_common": ArmorMaterial(
+        id="scraps_common",
+        name="Белые тряпки",
+        short_name="белых",
+        color=(230, 230, 230),
+    ),
     "scraps_rare": ArmorMaterial(
         id="scraps_rare",
         name="Синие тряпки",

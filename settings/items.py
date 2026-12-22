@@ -23,11 +23,11 @@ ITEM_RARITY_IDS = {rarity.id for rarity in ITEM_RARITIES}
 
 # Пулы статов для аффиксов по слотам
 AFFIX_POOLS = {
-    "gloves": ["base_damage", "crit_chance", "crit_damage"],
+    "gloves": ["base_damage", "crit_chance"],
     "body": ["base_damage", "max_health"],
-    "weapon": ["base_damage", "crit_chance"],
+    "weapon": ["base_damage", "crit_chance", "crit_damage"],
     "helmet": ["cooldown", "max_health"],
-    "shoulders": ["attack_size", "speed"],
+    "shoulders": ["attack_size", "cooldown"],
     "bracers": ["crit_damage", "crit_chance"],
     "boots": ["speed", "max_health"],
     "legs": ["speed", "max_health"],
@@ -96,6 +96,24 @@ EQUIPMENT_DROP_CHANCE = 0.02
 
 # Веса редкостей для обычного дропа
 NORMAL_ITEM_RARITY_WEIGHTS = {"white": 90, "blue": 10}
+
+# Награда за разбор предмета из пула: редкость → (материал, количество).
+# Цвет тряпок совпадает с редкостью предмета; значения настраиваются
+SALVAGE_REWARDS = {
+    "white": ("scraps_common", 1),
+    "blue": ("scraps_rare", 2),
+    "purple": ("scraps_epic", 2),
+    "orange": ("scraps_legendary", 2),
+}
+
+# Цена реролла аффиксов предмета: редкость → (материал, количество).
+# Материал - тряпки того же цвета, что и редкость предмета
+REROLL_COST = {
+    "white": ("scraps_common", 2),
+    "blue": ("scraps_rare", 3),
+    "purple": ("scraps_epic", 4),
+    "orange": ("scraps_legendary", 5),
+}
 
 # Дроп с элиток: drop_key → (шанс дропа, веса редкостей).
 # Шанс — вероятность, что элитка вообще уронит предмет; веса — раскладка
