@@ -4,7 +4,7 @@
 import {
   itemFromDict, rollItem, ITEM_RARITIES,
   SALVAGE_REWARDS, REROLL_COST, seedItemUidCounter,
-} from './logic.js?v=7'
+} from './logic.js?v=8'
 
 export const META_TREE = [
   { id: 'base_health', name: 'Живучесть', max: 5, base: 50, growth: 25, delta: '+10 HP', apply: (p, n) => { p.maxHp += 10 * n; p.hp += 10 * n } },
@@ -85,7 +85,7 @@ export function applyCharacterBonuses(player, characterId) {
 export const STARTER_WEAPONS = [
   { id: 'magic_bullet', name: 'Магические пульки', cost: 0 },
   { id: 'aura', name: 'Аура', cost: 150 },
-  { id: 'axe', name: 'Метательный топор', cost: 200 },
+  { id: 'axe', name: 'Топор', cost: 200 },
   { id: 'scythe', name: 'Смертельная коса', cost: 250 },
   { id: 'knives', name: 'Метательные ножи', cost: 150 },
   { id: 'lightning_ball', name: 'Шар молний', cost: 300 },

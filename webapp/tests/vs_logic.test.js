@@ -162,13 +162,13 @@ describe('Пул апгрейдов', () => {
     expect(p.weapons.knives).toMatchObject({ level: 5, damage: 11, cooldown: 300, count: 3 })
   })
 
-  it('пуля: +2 урона, +1 пуля, откат −30 без пола; топор: +3, на 2-м уровне +1, дистанция +25, пол 1200', () => {
+  it('пуля: +2 урона, +1 пуля, откат −30 без пола; топор: +3 урона, радиус +25, пол 1200', () => {
     const p = freshPlayer()
     for (let i = 0; i < 5; i++) applyUpgrade(p, 'magic_bullet')
     expect(p.weapons.magic_bullet).toMatchObject({ level: 5, damage: 15, cooldown: 880, count: 7 })
     const a = freshPlayer()
     for (let i = 0; i < 5; i++) applyUpgrade(a, 'axe')
-    expect(a.weapons.axe).toMatchObject({ level: 5, damage: 18, cooldown: 1600, count: 2, maxDist: 225 })
+    expect(a.weapons.axe).toMatchObject({ level: 5, damage: 19, cooldown: 1400, range: 210, inner: 35, angle: 120 })
   })
 
   it('свежему игроку доступны 7 оружий и все пассивки', () => {

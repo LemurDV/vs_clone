@@ -4,10 +4,10 @@
 // Фон — тайл map_1 как 800×600; HUD, джойстик и оверлеи — DOM во вью.
 
 import { FixedStepper } from './fixedStep.js?v=1'
-import { FRAME_MS, POTION, ITEM_RARITIES, itemToDict } from './logic.js?v=7'
+import { FRAME_MS, POTION, ITEM_RARITIES, itemToDict } from './logic.js?v=8'
 
-import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=10'
-import { MATERIALS } from './meta.js?v=5'
+import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=11'
+import { MATERIALS } from './meta.js?v=6'
 const ASSETS = [
   ['wizard', 'wizard.png'], ['barbarian', 'barbarian.png'], ['rogue', 'rogue.png'],
   ['necromancer', 'necromancer.png'],
@@ -185,7 +185,6 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         if (!img) continue
         img.setPosition(pr.x, pr.y)
         if (pr.kind === 'knife') img.rotation = Math.atan2(pr.vy, pr.vx)
-        if (pr.kind === 'axe') img.rotation = pr.spin
       }
       for (const [id, img] of S.projImgs) {
         if (!seenProj.has(id)) {
@@ -214,7 +213,7 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
       }
     }
 
-    // Нож, пуля и топор — процедурные фигуры, спрайтов у них нет (спека §10);
+    // Нож и пуля — процедурные фигуры, спрайтов у них нет (спека §10);
     // шаровая молния рисуется в drawFx — пульс и искры меняются каждый кадр
     makeProjectile(pr) {
       const S = this
@@ -226,8 +225,6 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         img.halo = S.add.circle(pr.x, pr.y, pr.radius * 1.8, 0xffa040, 0.25).setDepth(79)
       } else if (pr.kind === 'ball') {
         return null
-      } else if (pr.kind === 'axe') {
-        img = S.add.rectangle(pr.x, pr.y, 20, 10, 0xb0b6c0).setDepth(80)
       } else {
         img = S.add.circle(pr.x, pr.y, 6, 0xff5566).setDepth(80)
       }
@@ -336,17 +333,25 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
       }
       for (const s of S.run.swings) {
         const half = s.half * Math.PI / 180
+        // мёртвая зона топора: у косы inner=0, полигон сходится в центр
+        const inner = s.inner ?? 0
         g.fillStyle(0xffffff, 100 / 255)
-        if (half >= Math.PI) {
+        if (half >= Math.PI && !inner) {
           g.fillCircle(s.x, s.y, s.range)
           continue
         }
         g.beginPath()
-        g.moveTo(s.x, s.y)
         const steps = Math.max(2, Math.ceil(half / (Math.PI / 12)))
         for (let i = 0; i <= steps; i++) {
           const a = s.angle - half + (2 * half * i) / steps
-          g.lineTo(s.x + Math.cos(a) * s.range, s.y + Math.sin(a) * s.range)
+          const px = s.x + Math.cos(a) * s.range
+          const py = s.y + Math.sin(a) * s.range
+          if (!i) g.moveTo(px, py)
+          else g.lineTo(px, py)
+        }
+        for (let i = steps; i >= 0; i--) {
+          const a = s.angle - half + (2 * half * i) / steps
+          g.lineTo(s.x + Math.cos(a) * inner, s.y + Math.sin(a) * inner)
         }
         g.closePath()
         g.fillPath()

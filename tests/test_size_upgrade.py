@@ -69,8 +69,8 @@ def test_size_upgrade_scales_bullets_and_axe():
 
     axe_weapon.last_attack_time = -10_000
     axe_weapon.update(game)
-    assert axe_weapon.projectiles
-    assert axe_weapon.projectiles[0].radius == int(14 * 1.15)
+    base_axe_range = AxeWeapon().attack_range
+    assert axe_weapon.attack_range == int(base_axe_range * 1.15)
 
 
 def test_size_upgrade_draw_does_not_crash():

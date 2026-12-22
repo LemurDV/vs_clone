@@ -153,7 +153,7 @@ from settings.player import (
 from settings.weapons import (
     AURA_MULTIPLIER_DAMAGE,
     AURA_MULTIPLIER_RADIUS,
-    AXE_MULTIPLIER_AXES,
+    AXE_INNER_RANGE,
     AXE_MULTIPLIER_COOLDOWN,
     AXE_MULTIPLIER_DAMAGE,
     AXE_MULTIPLIER_RANGE,

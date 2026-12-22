@@ -9,15 +9,7 @@ from settings import (
     KNIVES_MULTIPLIER_DAMAGE,
 )
 from upgrades.weapons import KnifeUpgrade
-from weapons.knife_weapon import KnifeWeapon
-
-
-@pytest.fixture(autouse=True)
-def straight_throw(monkeypatch):
-    """Направление броска детерминировано: угол 0 - нож летит вправо"""
-    monkeypatch.setattr(
-        "weapons.knife_weapon.random.uniform", lambda a, b: 0.0
-    )
+from weapons.knife_weapon import KNIFE_DIRECTIONS, KnifeWeapon
 
 
 def make_arena_with_row_of_enemies(game):
@@ -71,24 +63,26 @@ def test_knife_thrown_even_without_enemies():
     assert len(knives.projectiles) == 1
 
 
-def test_knife_directions_are_random(monkeypatch):
-    import math
-
+def test_knife_directions_are_fixed_compass():
     game = Game()
     knives, _ = make_arena_with_row_of_enemies(game)
-    knives.max_projectiles = 2
-
-    angles = iter([0.0, math.pi])
-    monkeypatch.setattr(
-        "weapons.knife_weapon.random.uniform", lambda a, b: next(angles)
-    )
+    knives.max_projectiles = 5
 
     knives.last_attack_time = -10_000
     knives.update(game)
-    assert len(knives.projectiles) == 2
-    first, second = knives.projectiles
-    assert first.velocity_x == -second.velocity_x
-    assert first.velocity_y == pytest.approx(-second.velocity_y)
+    assert len(knives.projectiles) == 5
+    for index, knife in enumerate(knives.projectiles):
+        dx, dy = KNIFE_DIRECTIONS[index]
+        assert knife.velocity_x == pytest.approx(dx * knives.knife_speed)
+        assert knife.velocity_y == pytest.approx(dy * knives.knife_speed)
+
+    # Порядок фиксирован: первый нож летит на восток, пятый - на СВ
+    east, west, north, south, northeast = knives.projectiles
+    assert east.velocity_x > 0 and east.velocity_y == pytest.approx(0)
+    assert west.velocity_x < 0 and west.velocity_y == pytest.approx(0)
+    assert north.velocity_y < 0 and north.velocity_x == pytest.approx(0)
+    assert south.velocity_y > 0 and south.velocity_x == pytest.approx(0)
+    assert northeast.velocity_x > 0 and northeast.velocity_y < 0
 
 
 def test_knife_does_not_home():

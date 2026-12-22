@@ -46,9 +46,9 @@ LASER_BURN_DAMAGE = 2
 LASER_BURN_DURATION = 3000
 
 AXE_MULTIPLIER_DAMAGE = 3
-AXE_MULTIPLIER_AXES = 1
 AXE_MULTIPLIER_COOLDOWN = 100
-AXE_MULTIPLIER_RANGE = 25  # прибавка дальности броска за уровень
+AXE_MULTIPLIER_RANGE = 25  # прибавка радиуса сектора за уровень
+AXE_INNER_RANGE = 35  # мёртвая зона (рукоятка) - урон не наносится
 
 KNIVES_MULTIPLIER_DAMAGE = 2
 KNIVES_MULTIPLIER_COOLDOWN = 100

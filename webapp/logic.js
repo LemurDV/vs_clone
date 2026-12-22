@@ -77,13 +77,14 @@ export const WEAPONS = {
       w.cooldown -= 30
     },
   },
+  // кольцевой сектор ближнего боя (axe_weapon.py): inner — мёртвая зона
+  // (рукоятка), в ней урона нет; angle — полный угол
   axe: {
     name: 'Топор', unit: 'топор', maxLevel: 5,
-    level1: { damage: 6, cooldown: 2000, count: 1, speed: 6, maxDist: 125, radius: 14 },
+    level1: { damage: 7, cooldown: 1800, range: 110, inner: 35, angle: 120, swingMs: 350 },
     levelUp(w) {
       w.damage += 3
-      if (w.level === 2) w.count += 1
-      w.maxDist += 25
+      w.range += 25
       w.cooldown = Math.max(1200, w.cooldown - 100)
     },
   },
@@ -319,6 +320,17 @@ export function rollScraps(rand, rarity) {
   if (rand() >= ELITE_SCRAPS.chance) return null
   return { matId: RARITY_MATERIALS[rarity], count: randInt(rand, 1, 2) }
 }
+
+// Фиксированные направления ножей (knife_weapon.py KNIFE_DIRECTIONS):
+// нож с номером N всегда летит в N-е направление - восток первым,
+// новые ножи не смещают старые. Экранная ось Y вниз: север = -π/2
+export const KNIFE_ANGLES = [
+  0, Math.PI, -Math.PI / 2, Math.PI / 2,                // В, З, С, Ю
+  -Math.PI / 4, 3 * Math.PI / 4,                        // СВ, ЮЗ
+  -3 * Math.PI / 4, Math.PI / 4,                        // СЗ, ЮВ
+  -Math.PI / 8, 7 * Math.PI / 8,                        // В-СВ, З-ЮЗ
+  -5 * Math.PI / 8, 3 * Math.PI / 8,                    // С-СЗ, Ю-ЮВ
+]
 
 // ── Предметы экипировки (settings/items.py): редкости, пулы аффиксов,
 // диапазоны роллов и константы дропа ────────────────────────────────────────
