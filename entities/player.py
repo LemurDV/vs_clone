@@ -46,6 +46,8 @@ class Player(Entity):
         self.coin_multiplier = 1.0
         self.materials: dict[str, int] = {}
         self.gems: dict[str, int] = {}
+        # Предметы экипировки, собранные за забег
+        self.run_inventory: list = []
         self.experience = 0
         self.experience_needed = BASE_EXPERIENCE
         self.experience_multiplier = EXPERIENCE_MULTIPLIER

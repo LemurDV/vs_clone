@@ -1,5 +1,4 @@
 import math
-import random
 
 from settings import (
     KNIVES_MAX_PROJECTILES,
@@ -11,9 +10,27 @@ from weapons.types.knife_projectile import KnifeProjectile
 from weapons.weapon import Weapon, WeaponTypes
 
 
+# Фиксированные направления броска (экранная ось Y вниз): нож с номером N
+# всегда летит в N-е направление - новые ножи не смещают старые
+KNIFE_DIRECTIONS = [
+    (1.0, 0.0),                                          # восток
+    (-1.0, 0.0),                                         # запад
+    (0.0, -1.0),                                         # север
+    (0.0, 1.0),                                          # юг
+    (math.cos(-math.pi / 4), math.sin(-math.pi / 4)),    # северо-восток
+    (math.cos(3 * math.pi / 4), math.sin(3 * math.pi / 4)),    # юго-запад
+    (math.cos(-3 * math.pi / 4), math.sin(-3 * math.pi / 4)),  # северо-запад
+    (math.cos(math.pi / 4), math.sin(math.pi / 4)),      # юго-восток
+    (math.cos(-math.pi / 8), math.sin(-math.pi / 8)),    # между востоком и СВ
+    (math.cos(7 * math.pi / 8), math.sin(7 * math.pi / 8)),    # между западом и ЮЗ
+    (math.cos(-5 * math.pi / 8), math.sin(-5 * math.pi / 8)),  # между севером и СЗ
+    (math.cos(3 * math.pi / 8), math.sin(3 * math.pi / 8)),    # между югом и ЮВ
+]
+
+
 class KnifeWeapon(Weapon):
-    """Метательные ножи: летят по прямой в случайном направлении,
-    без наведения; пробивают всех врагов на пути."""
+    """Метательные ножи: летят по прямой в фиксированных направлениях
+    (первый - на восток), без наведения; пробивают всех врагов на пути."""
 
     def __init__(
         self,
@@ -56,22 +73,21 @@ class KnifeWeapon(Weapon):
                 self.add_enemy_to_hit(enemy)
 
     def throw_knives(self):
-        """Бросаем ножи в случайных направлениях: направление фиксируется
-        в момент броска, дальше нож летит по прямой"""
+        """Бросаем ножи по фиксированным направлениям: нож с номером N
+        летит в N-е направление списка (восток первым), направление
+        фиксируется в момент броска, дальше нож летит по прямой"""
         knives_to_throw = (
             self.max_projectiles + self.projectile_bonus()
             - len(self.projectiles)
         )
-        for _ in range(max(0, knives_to_throw)):
-            angle = random.uniform(0, math.tau)
+        for index in range(max(0, knives_to_throw)):
+            dx, dy = KNIFE_DIRECTIONS[index % len(KNIFE_DIRECTIONS)]
             self.projectiles.append(
                 KnifeProjectile(
                     self.owner.rect.centerx,
                     self.owner.rect.centery,
-                    self.owner.rect.centerx
-                    + math.cos(angle) * self.max_distance,
-                    self.owner.rect.centery
-                    + math.sin(angle) * self.max_distance,
+                    self.owner.rect.centerx + dx * self.max_distance,
+                    self.owner.rect.centery + dy * self.max_distance,
                     self.knife_speed,
                     self.max_distance,
                 )

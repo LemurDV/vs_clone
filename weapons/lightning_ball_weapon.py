@@ -1,13 +1,16 @@
 import math
 import random
 
-from loguru import logger
 import pygame
 
 from settings import (
+    ENEMY_HALF_SIZE_MARGIN,
     LIGHT_BLUE,
+    LIGHTNING_BALL_AOE_RADIUS,
+    LIGHTNING_BALL_MULTIPLIER_AOE,
     LIGHTNING_BALL_MULTIPLIER_COOLDOWN,
     LIGHTNING_BALL_MULTIPLIER_DAMAGE,
+    LIGHTNING_BALL_PULSE_INTERVAL,
     WEAPON_LIGHTNING_BALL,
 )
 from weapons.types.lightning_ball_projectile import LightningBallProjectile
@@ -15,8 +18,8 @@ from weapons.weapon import Weapon, WeaponTypes
 
 
 class LightningBallWeapon(Weapon):
-    """Шары молний летят по прямой в случайном направлении, без наведения;
-    попав в врага, запускают цепную молнию."""
+    """Шары молний летят по прямой в случайном направлении, не гаснут
+    об врагов; каждый шар периодически бьёт всех врагов рядом (пульс)"""
 
     def __init__(
         self,
@@ -44,16 +47,16 @@ class LightningBallWeapon(Weapon):
         self.max_projectiles = 1
         self.ball_speed: float = 3.0
         self.max_distance = 300
-        self.chain_range = 150
-        self.max_chain_targets = 3
-        self.chain_damage_reduction = 0.7
+        self.aoe_radius = LIGHTNING_BALL_AOE_RADIUS
+        self.pulse_interval = LIGHTNING_BALL_PULSE_INTERVAL
 
     def update(self, game):
-        """По кулдауну стреляем, каждый кадр двигаем шары и обрабатываем цепную молнию"""
+        """По кулдауну стреляем, каждый кадр двигаем шары и пульсируем"""
         if self.can_attack():
             self.action_after_deal_damage()
             self.shoot()
 
+        current_time = pygame.time.get_ticks()
         for ball in self.projectiles[:]:
             ball.update_position()
 
@@ -61,86 +64,40 @@ class LightningBallWeapon(Weapon):
                 self.projectiles.remove(ball)
                 continue
 
-            for enemy in ball.find_hits(game.enemy_manager.spatial_grid):
-                self.add_enemy_to_hit(enemy)
-                self.apply_chain_lightning(ball, enemy, game)
-                ball.active = False
-
-    def apply_chain_lightning(self, source_ball, hit_enemy, game):
-        """Применяем цепную молнию от пораженной цели"""
-        current_target = hit_enemy
-        current_damage = source_ball.damage
-        used_targets = {current_target}  # Уже пораженные цели
-        chain_count = 0
-
-        # Рисуем первую вспышку
-        self.create_lightning_effect(source_ball, current_target)
-
-        # Ищем следующие цели
-        while chain_count < self.max_chain_targets:
-            # Находим ближайшего врага в радиусе
-            next_target = self.find_next_chain_target(
-                current_target, used_targets, game.enemy_manager.enemies
-            )
-
-            if not next_target:
-                break
-
-            # Уменьшаем урон для следующей цели
-            current_damage = int(current_damage * self.chain_damage_reduction)
-            if current_damage < 1:
-                break
-
-            self.add_enemy_to_hit(enemy=next_target)
-
-            # Рисуем молнию между целями
-            self.create_lightning_effect(current_target, next_target)
-
-            # Обновляем для следующего перехода
-            used_targets.add(next_target)
-            current_target = next_target
-            chain_count += 1
-
-    def find_next_chain_target(self, source, used_targets, all_enemies):
-        """Находит следующую цель для цепной молнии"""
-        potential_targets = []
-
-        for enemy in all_enemies:
-            if not enemy.active or enemy in used_targets:
+            if current_time - ball.last_pulse_at < self.pulse_interval:
                 continue
+            ball.last_pulse_at = current_time
+            self.pulse_damage(ball, game)
 
-            # Проверяем расстояние
-            distance = math.sqrt(
-                (source.rect.centerx - enemy.rect.centerx) ** 2
-                + (source.rect.centery - enemy.rect.centery) ** 2
-            )
+    def pulse_damage(self, ball, game):
+        """Пульс шара: урон всем активным врагам в радиусе, дуга молнии
+        от шара к каждому задетому"""
+        candidates = game.enemy_manager.spatial_grid.query(
+            ball.x, ball.y, self.aoe_radius + ENEMY_HALF_SIZE_MARGIN
+        )
+        for enemy in candidates:
+            if not enemy.active:
+                continue
+            if (
+                math.hypot(
+                    enemy.rect.centerx - ball.x, enemy.rect.centery - ball.y
+                )
+                > self.aoe_radius + enemy.radius
+            ):
+                continue
+            self.add_enemy_to_hit(enemy)
+            self.create_lightning_effect(ball, enemy)
 
-            if distance <= self.chain_range:
-                potential_targets.append((enemy, distance))
-
-        if not potential_targets:
-            return None
-
-        # Берем ближайшего
-        potential_targets.sort(key=lambda x: x[1])
-        return potential_targets[0][0]
-
-    def create_lightning_effect(self, source, target):
-        """Создает визуальный эффект молнии между двумя точками"""
-        # Это можно реализовать разными способами:
-        # 1. Линия с зигзагами
-        # 2. Анимация частиц
-        # 3. Простая линия со свечением
-
-        # Для простоты - добавим в список эффектов для отрисовки
-        effect = {
-            "start_pos": (source.rect.centerx, source.rect.centery),
-            "end_pos": (target.rect.centerx, target.rect.centery),
-            "lifetime": 3,  # кадров
-            "width": 3,
-        }
-
-        self.lightning_effects.append(effect)
+    def create_lightning_effect(self, ball, target):
+        """Визуальный эффект молнии от шара к задетому врагу"""
+        self.lightning_effects.append(
+            {
+                "start_pos": (ball.x, ball.y),
+                "end_pos": (target.rect.centerx, target.rect.centery),
+                "lifetime": 3,  # кадров
+                "width": 3,
+            }
+        )
 
     def shoot(self):
         """Выстрел шарами молний в случайных направлениях"""
@@ -174,46 +131,44 @@ class LightningBallWeapon(Weapon):
             ball.draw(screen, camera)
 
         # Отрисовываем эффекты молний
-        if hasattr(self, "lightning_effects"):
-            for effect in self.lightning_effects[:]:
-                start_pos = camera.apply_point(*effect["start_pos"])
-                end_pos = camera.apply_point(*effect["end_pos"])
-                # Рисуем молнию
-                pygame.draw.line(
-                    screen,
-                    LIGHT_BLUE,
-                    start_pos,
-                    end_pos,
-                    effect["width"],
-                )
+        for effect in self.lightning_effects[:]:
+            start_pos = camera.apply_point(*effect["start_pos"])
+            end_pos = camera.apply_point(*effect["end_pos"])
+            # Молния
+            pygame.draw.line(
+                screen,
+                LIGHT_BLUE,
+                start_pos,
+                end_pos,
+                effect["width"],
+            )
+            # Свечение (более тонкая белая линия)
+            pygame.draw.line(
+                screen,
+                (255, 255, 255),
+                start_pos,
+                end_pos,
+                max(1, effect["width"] - 2),
+            )
 
-                # Добавляем свечение (более тонкую белую линию)
-                pygame.draw.line(
-                    screen,
-                    (255, 255, 255),
-                    start_pos,
-                    end_pos,
-                    max(1, effect["width"] - 2),
-                )
-
-                # Уменьшаем время жизни
-                effect["lifetime"] -= 1
-                if effect["lifetime"] <= 0:
-                    self.lightning_effects.remove(effect)
+            effect["lifetime"] -= 1
+            if effect["lifetime"] <= 0:
+                self.lightning_effects.remove(effect)
 
     def get_base_description(self) -> str:
         return (
-            f"Урон {self.damage}, {self.max_projectiles} шара, цепная "
-            f"молния до {self.max_chain_targets} врагов в радиусе "
-            f"{self.chain_range}"
+            f"Урон {self.damage}, {self.max_projectiles} шара: летит по "
+            f"прямой, радиус пульса {self.aoe_radius}, бьёт всех рядом "
+            f"каждые {self.pulse_interval / 1000:.1f}с, откат "
+            f"{self.cooldown / 1000:.1f}с"
         )
 
     def get_level_up_description(self) -> str:
         parts = [f"Урон {self.damage + LIGHTNING_BALL_MULTIPLIER_DAMAGE}"]
         if (self.level + 1) % 2 == 0:
-            parts.append(f"цепь до {self.max_chain_targets + 1} врагов")
-        if (self.level + 1) % 5 == 0:
-            parts.append(f"радиус цепи {self.chain_range + 30}")
+            parts.append(
+                f"радиус пульса {self.aoe_radius + LIGHTNING_BALL_MULTIPLIER_AOE}"
+            )
         parts.append(
             f"откат "
             f"{max(700, self.cooldown - LIGHTNING_BALL_MULTIPLIER_COOLDOWN)} мс"
@@ -230,14 +185,7 @@ class LightningBallWeapon(Weapon):
         )
 
         if self.level % 2 == 0:
-            self.max_chain_targets += 1
-            logger.info(
-                f"Цепная молния теперь поражает {self.max_chain_targets} целей!"
-            )
-
-        if self.level % 5 == 0:
-            self.chain_range += 30
-            logger.info(f"Дальность молнии увеличена до {self.chain_range}!")
+            self.aoe_radius += LIGHTNING_BALL_MULTIPLIER_AOE
 
         return True
 

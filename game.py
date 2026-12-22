@@ -20,7 +20,6 @@ from settings import (
     GEM_WIND,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
-    SPAWN_RATE,
 )
 from systems.camera import Camera
 from systems.collision_system import CollisionSystem
@@ -287,9 +286,12 @@ class Game:
             if notification.is_alive(current_time)
         ]
 
-        # Спавн новых врагов
+        # Спавн новых врагов: интервал задаёт сложность забега
         current_time = pygame.time.get_ticks()
-        if current_time - self.last_spawn_time > SPAWN_RATE:
+        if (
+            current_time - self.last_spawn_time
+            > self.enemy_manager.tier_data.spawn_rate_ms
+        ):
             self.enemy_manager.spawn_enemy(
                 current_level=self.player.level, player=self.player
             )

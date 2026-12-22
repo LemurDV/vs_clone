@@ -20,7 +20,7 @@ class AxeUpgrade(Upgrade):
             weapon.level_up()
             logger.info(
                 f"{weapon.name_ui} улучшен! {weapon.damage=}, "
-                f"{weapon.max_projectiles=}"
+                f"{weapon.attack_range=}"
             )
             return
         player.add_weapon(AxeWeapon())

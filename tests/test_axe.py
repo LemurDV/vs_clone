@@ -8,22 +8,14 @@ from upgrades.weapons import AxeUpgrade
 from weapons.axe_weapon import AxeWeapon
 
 
-@pytest.fixture(autouse=True)
-def straight_throw(monkeypatch):
-    """Направление броска детерминировано: угол 0 - топор летит вправо"""
-    monkeypatch.setattr(
-        "weapons.axe_weapon.random.uniform", lambda a, b: 0.0
-    )
-
-
 def make_arena_with_row_of_enemies(game):
     axe = AxeWeapon()
     game.player.weapons.clear()
     game.player.add_weapon(axe)
 
     enemies = []
-    for i in range(5):
-        enemy = BatEnemy(x=460 + i * 30, y=300)
+    for i in range(3):
+        enemy = BatEnemy(x=445 + i * 30, y=300)
         enemy.health = 10
         enemy.max_health = 10
         game.enemy_manager.enemies.append(enemy)
@@ -33,58 +25,41 @@ def make_arena_with_row_of_enemies(game):
     return axe, enemies
 
 
-def test_axe_throws_pierces_and_returns():
+def test_axe_hits_sector_and_skips_dead_zone():
     game = Game()
-    axe, enemies = make_arena_with_row_of_enemies(game)
+    axe = AxeWeapon()
+    game.player.weapons.clear()
+    game.player.add_weapon(axe)
 
-    axe.last_attack_time = -10_000  # выстрел сразу
+    in_sector = BatEnemy(x=460, y=300)   # центр в ~71 пкс вправо - в секторе
+    dead_zone = BatEnemy(x=410, y=300)   # центр в ~22 пкс вправо - мёртвая зона
+    behind = BatEnemy(x=330, y=300)      # ~71 пкс влево - за углом сектора
+    too_far = BatEnemy(x=580, y=300)     # ~192 пкс вправо - вне радиуса
+    enemies = [in_sector, dead_zone, behind, too_far]
+    game.enemy_manager.enemies.extend(enemies)
+    game.enemy_manager.refresh_active()
+    game.enemy_manager.rebuild_grid()
+
+    axe.last_attack_time = -10_000  # атака сразу
     axe.update(game)
-    assert len(axe.projectiles) == 1
 
-    hit_ids = set()
-    for _ in range(100):
-        axe.update(game)
-        for enemy in list(axe.hit_enemies):
-            hit_ids.add(id(enemy))
-        if axe.projectiles and axe.projectiles[0].state == 1:
-            break
-    assert len(hit_ids) >= 3, "Топор не пробил ряд врагов"
-
-    for _ in range(200):
-        axe.update(game)
-        if not axe.projectiles:
-            break
-    assert not axe.projectiles, "Топор не вернулся к хозяину"
+    assert axe.is_attacking
+    assert axe.hit_enemies == [in_sector], (
+        "Топор должен бить только врагов в секторе за мёртвой зоной"
+    )
 
 
-def test_axe_thrown_even_without_enemies():
+def test_axe_no_attack_without_enemies():
     game = Game()
     axe, _ = make_arena_with_row_of_enemies(game)
     game.enemy_manager.enemies.clear()
+    game.enemy_manager.refresh_active()
+    game.enemy_manager.rebuild_grid()
 
     axe.last_attack_time = -10_000
     axe.update(game)
-    assert len(axe.projectiles) == 1
-
-
-def test_axe_directions_are_random(monkeypatch):
-    import math
-
-    game = Game()
-    axe, _ = make_arena_with_row_of_enemies(game)
-    axe.max_projectiles = 2
-
-    angles = iter([0.0, math.pi])
-    monkeypatch.setattr(
-        "weapons.axe_weapon.random.uniform", lambda a, b: next(angles)
-    )
-
-    axe.last_attack_time = -10_000
-    axe.update(game)
-    assert len(axe.projectiles) == 2
-    first, second = axe.projectiles
-    assert first.velocity_x == -second.velocity_x
-    assert first.velocity_y == -second.velocity_y
+    assert not axe.is_attacking
+    assert not axe.hit_enemies
 
 
 def test_axe_damage_applied_through_collision_system():
@@ -92,8 +67,7 @@ def test_axe_damage_applied_through_collision_system():
     axe, enemies = make_arena_with_row_of_enemies(game)
 
     axe.last_attack_time = -10_000
-    for _ in range(150):
-        axe.update(game)
+    axe.update(game)
 
     game.collision_system.update()
     damaged = [e for e in enemies if e.health < 10]
@@ -108,27 +82,29 @@ def test_axe_descriptions():
 
     game.player.weapons.clear()
     new_description = AxeUpgrade().get_description_for(game.player)
-    assert "метательный топор" in new_description
-    assert "пробивает" in new_description
+    assert "сектор" in new_description
+    assert "мёртвой зон" in new_description
 
 
 def test_axe_level_up():
     game = Game()
     axe, _ = make_arena_with_row_of_enemies(game)
-    axes_before = axe.max_projectiles
-    distance_before = axe.max_distance
+    damage_before = axe.damage
+    range_before = axe.attack_range
+    cooldown_before = axe.cooldown
 
-    axe.level_up()
-    assert axe.damage == 6 + 3
-    assert axe.max_distance == distance_before + AXE_MULTIPLIER_RANGE
-    if axe.level == 2:
-        assert axe.max_projectiles == axes_before + 1
+    assert axe.level_up()
+    assert axe.damage == damage_before + 3
+    assert axe.attack_range == range_before + AXE_MULTIPLIER_RANGE
+    assert axe.cooldown == cooldown_before - 100
 
-    # С 3-го уровня новых топоров больше нет
+    # Пол 1200 мс
+    axe.cooldown = 1250
     axe.level_up()
-    axe.level_up()
-    axe.level_up()
-    assert axe.max_projectiles == 2
+    assert axe.cooldown == 1200
+
+    axe.level = axe.max_level
+    assert not axe.level_up()
 
 
 def test_axe_draw_does_not_crash():

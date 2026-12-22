@@ -1,6 +1,10 @@
 // Метапрогресс «Выживача»: дерево (§13), персонажи (§15.4), стартовое оружие
-// (§15.5), снаряжение (§15.6) и сейв-блоб v3 (§15.7). Чистые данные и операции
-// над блобом — без Phaser и DOM; серверу блоб прозрачен, валидация здесь.
+// (§15.5), предметы экипировки с аффиксами (§15.9) и сейв-блоб v4. Чистые
+// данные и операции над блобом — без Phaser и DOM; серверу блоб прозрачен.
+import {
+  itemFromDict, rollItem, ITEM_RARITIES,
+  SALVAGE_REWARDS, REROLL_COST, seedItemUidCounter,
+} from './logic.js?v=8'
 
 export const META_TREE = [
   { id: 'base_health', name: 'Живучесть', max: 5, base: 50, growth: 25, delta: '+10 HP', apply: (p, n) => { p.maxHp += 10 * n; p.hp += 10 * n } },
@@ -81,7 +85,7 @@ export function applyCharacterBonuses(player, characterId) {
 export const STARTER_WEAPONS = [
   { id: 'magic_bullet', name: 'Магические пульки', cost: 0 },
   { id: 'aura', name: 'Аура', cost: 150 },
-  { id: 'axe', name: 'Метательный топор', cost: 200 },
+  { id: 'axe', name: 'Топор', cost: 200 },
   { id: 'scythe', name: 'Смертельная коса', cost: 250 },
   { id: 'knives', name: 'Метательные ножи', cost: 150 },
   { id: 'lightning_ball', name: 'Шар молний', cost: 300 },
@@ -97,82 +101,109 @@ export function buyWeaponOp(blob, id) {
   return true
 }
 
-// ── Материалы и снаряжение (§15.6, meta/equipment.py) ──────────────────────
+// ── Материалы и предметы экипировки (meta/equipment.py, meta/items.py) ─────
 export const MATERIALS = {
+  scraps_common: { name: 'Белые тряпки', short: 'бел', color: [230, 230, 230] },
   scraps_rare: { name: 'Синие тряпки', short: 'син', color: [60, 140, 255] },
   scraps_epic: { name: 'Фиолетовые тряпки', short: 'фиол', color: [170, 0, 255] },
   scraps_legendary: { name: 'Оранжевые тряпки', short: 'оранж', color: [255, 165, 0] },
 }
 export const MATERIAL_IDS = Object.keys(MATERIALS)
 
+// Слоты без статики: состав и величина бонусов живут в аффиксах предметов
 export const EQUIPMENT_SLOTS = [
-  { id: 'body', name: 'Нагрудник', perLevel: 2, pct: false, fmt: (n) => `+${n} HP` },
-  { id: 'gloves', name: 'Перчатки', perLevel: 0.01, pct: true, fmt: (n) => `+${n}% крита` },
-  { id: 'weapon', name: 'Оружие', perLevel: 1, pct: false, fmt: (n) => `+${n} урона` },
-  { id: 'shoulders', name: 'Плечи', perLevel: 0.015, pct: true, fmt: (n) => `+${n}% размера` },
-  { id: 'bracers', name: 'Наручи', perLevel: 0.03, pct: true, fmt: (n) => `+${n}% крит. урона` },
-  { id: 'helmet', name: 'Шлем', perLevel: -0.015, pct: true, fmt: (n) => `−${n}% отката` },
-  { id: 'boots', name: 'Обувь', perLevel: 0.02, pct: true, fmt: (n) => `+${n}% скорости` },
-  // поножи без статов: прокачиваются, но на забег не влияют
-  { id: 'legs', name: 'Поножи', perLevel: 0, pct: false, fmt: () => '—' },
+  { id: 'body', name: 'Нагрудник' },
+  { id: 'gloves', name: 'Перчатки' },
+  { id: 'weapon', name: 'Оружие' },
+  { id: 'shoulders', name: 'Плечи' },
+  { id: 'bracers', name: 'Наручи' },
+  { id: 'helmet', name: 'Шлем' },
+  { id: 'boots', name: 'Обувь' },
+  { id: 'legs', name: 'Поножи' },
 ]
 export const SLOT_IDS = EQUIPMENT_SLOTS.map((s) => s.id)
-export const EQUIP_MAX_LEVEL = 15
 
-export const TIER_NAMES = ['Белый', 'Синий', 'Фиолетовый', 'Оранжевый']
-export const TIER_COLORS = [[230, 230, 230], [60, 140, 255], [170, 0, 255], [255, 165, 0]]
-export const TIER_MATERIALS = ['scraps_rare', 'scraps_epic', 'scraps_legendary']
-
-export function tierForLevel(level) {
-  return Math.min(Math.floor(level / 5), 3)
+export function itemDisplayName(item) {
+  const slot = EQUIPMENT_SLOTS.find((s) => s.id === item.slotId)
+  return slot ? slot.name : item.slotId
 }
 
-// Уровень L → L+1: материал тира min(L//5, 2), штук L%5+1, золото 50×(L%5+1)
-export function equipCost(slotId, level) {
-  const count = (level % 5) + 1
-  return { material: TIER_MATERIALS[Math.min(Math.floor(level / 5), 2)], count, gold: 50 * count }
+// Пул предметов; надетое — {characterId: {slotId: item}} (meta/save.py)
+export function bankItemsOp(blob, items) {
+  for (const item of items || []) {
+    if (item && SLOT_IDS.includes(item.slotId)
+      && Object.keys(ITEM_RARITIES).includes(item.rarity)) {
+      blob.inventory.push(item)
+    }
+  }
 }
 
-// Строка стата: проценты ×100 (§15.8)
-export function equipStatLine(slotId, level) {
-  const slot = EQUIPMENT_SLOTS.find((s) => s.id === slotId)
-  if (!slot) return ''
-  const n = slot.pct ? Math.round(Math.abs(slot.perLevel) * level * 100) : Math.abs(slot.perLevel) * level
-  return slot.fmt(n)
+export function equippedItemOf(blob, characterId, slotId) {
+  return blob.equipped_items[characterId]?.[slotId] ?? null
 }
 
-// Снаряжение на старте забега (meta/tree.py:138-173)
-export function applyEquipment(player, equipment) {
-  for (const [slotId, level] of Object.entries(equipment || {})) {
-    if (!level) continue
-    const bonus = (EQUIPMENT_SLOTS.find((s) => s.id === slotId)?.perLevel || 0) * level
-    if (slotId === 'body') { player.maxHp += Math.trunc(bonus); player.hp += Math.trunc(bonus) }
-    else if (slotId === 'weapon') player.baseDamage += Math.trunc(bonus)
-    else if (slotId === 'gloves') player.critChance += bonus
-    else if (slotId === 'bracers') player.critDamage += bonus
-    else if (slotId === 'helmet') player.cooldownMult += bonus
-    else if (slotId === 'shoulders') player.sizeMult += bonus
-    else if (slotId === 'boots') player.speed += bonus
-    // поножи без статов: прокачиваются, но на забег не влияют
+// Надевание в собственный слот предмета; прежний предмет слота в пул
+export function equipItemOp(blob, characterId, uid) {
+  const index = blob.inventory.findIndex((it) => it.uid === uid)
+  if (index < 0) return false
+  const item = blob.inventory[index]
+  const slots = blob.equipped_items[characterId] || {}
+  const previous = slots[item.slotId]
+  const rest = blob.inventory.filter((it) => it.uid !== uid)
+  blob.inventory = previous ? [...rest, previous] : rest
+  blob.equipped_items[characterId] = { ...slots, [item.slotId]: item }
+  return true
+}
+
+export function unequipItemOp(blob, characterId, slotId) {
+  const slots = blob.equipped_items[characterId]
+  if (!slots || !slots[slotId]) return false
+  blob.inventory.push(slots[slotId])
+  const rest = { ...slots }
+  delete rest[slotId]
+  if (Object.keys(rest).length) blob.equipped_items[characterId] = rest
+  else delete blob.equipped_items[characterId]
+  return true
+}
+
+// Разбор предмета пула на тряпки по редкости (meta/save.py salvage_item)
+export function salvageItemOp(blob, uid) {
+  const index = blob.inventory.findIndex((it) => it.uid === uid)
+  if (index < 0) return false
+  const reward = SALVAGE_REWARDS[blob.inventory[index].rarity]
+  if (!reward) return false
+  blob.inventory.splice(index, 1)
+  blob.materials[reward.matId] = (blob.materials[reward.matId] || 0) + reward.count
+  return true
+}
+
+// Реролл: слот/редкость/uid сохраняются, аффиксы выпадают заново
+// (meta/save.py reroll_item). rand — внедрённый генератор забега
+export function rerollItemOp(blob, uid, rand) {
+  const current = blob.inventory.find((it) => it.uid === uid)
+  if (!current) return false
+  const cost = REROLL_COST[current.rarity]
+  if (!cost || (blob.materials[cost.matId] || 0) < cost.count) return false
+  blob.materials[cost.matId] -= cost.count
+  blob.inventory = blob.inventory.map((it) =>
+    it.uid === uid ? rollItem(rand, current.slotId, current.rarity, uid) : it)
+  return true
+}
+
+// Аффиксы надетых предметов на старте забега (meta/tree.py apply_item_affixes)
+export function applyItemAffixes(player, equippedItems) {
+  for (const item of Object.values(equippedItems || {})) {
+    for (const affix of item.affixes || []) {
+      if (affix.statId === 'max_health') { const bonus = Math.trunc(affix.value); player.maxHp += bonus; player.hp += bonus }
+      else if (affix.statId === 'crit_chance') player.critChance += affix.value
+      else if (affix.statId === 'base_damage') player.baseDamage += Math.trunc(affix.value)
+      else if (affix.statId === 'attack_size') player.sizeMult += affix.value
+      else if (affix.statId === 'crit_damage') player.critDamage += affix.value
+      else if (affix.statId === 'speed') player.speed += affix.value
+      else if (affix.statId === 'cooldown') player.cooldownMult -= affix.value
+    }
   }
   return player
-}
-
-export function canUpgradeEquip(blob, characterId, slotId) {
-  const level = blob.equipment[characterId]?.[slotId] || 0
-  if (level >= EQUIP_MAX_LEVEL) return false
-  const cost = equipCost(slotId, level)
-  return blob.gold >= cost.gold && (blob.materials[cost.material] || 0) >= cost.count
-}
-
-export function upgradeEquipOp(blob, characterId, slotId) {
-  if (!canUpgradeEquip(blob, characterId, slotId)) return false
-  const level = blob.equipment[characterId]?.[slotId] || 0
-  const cost = equipCost(slotId, level)
-  blob.gold -= cost.gold
-  blob.materials[cost.material] -= cost.count
-  blob.equipment[characterId] = { ...blob.equipment[characterId], [slotId]: level + 1 }
-  return true
 }
 
 // ── Самоцветы и сокеты (§15.3, meta/save.py) ───────────────────────────────
@@ -264,20 +295,63 @@ function ownedFrom(raw) {
   return [...new Set([...known, 'magic_bullet'])].sort()
 }
 
-// Блоб {version 3, gold, runs, tier, tree, owned_weapons, materials, gems,
-// sockets, equipment}. Старые блобы: {version, gold, runs}, итерация-1
-// {runs, coins}: coins → gold, недостающее — нули/пустые карты, тир — 1.
+// Блоб {version 4, gold, runs, tier, tree, owned_weapons, materials, gems,
+// sockets, inventory, equipped_items}. Предметы и аффиксы — §15.9;
+// старые блобы v3 с уровнями слотов (equipment) мигрируют со сбросом
+// прокачки без компенсаций; ещё более старые — {version, gold, runs},
+// итерация-1 {runs, coins}: coins → gold, недостающее — нули/пустые карты.
 export function migrateBlob(raw) {
+  const inventory = itemsFrom(raw?.inventory)
+  const equipped_items = equippedItemsFrom(raw?.equipped_items)
+  const maxUid = Math.max(
+    0,
+    ...inventory.map((it) => it.uid),
+    ...Object.values(equipped_items).flatMap((slots) => Object.values(slots).map((it) => it.uid)),
+  )
+  seedItemUidCounter(maxUid + 1)
   return {
-    version: 3,
+    version: 4,
     gold: Number.isFinite(raw?.gold) ? raw.gold : (Number.isFinite(raw?.coins) ? raw.coins : 0),
     runs: Number.isFinite(raw?.runs) ? raw.runs : 0,
-    tier: raw?.tier === 2 || raw?.tier === 3 ? raw.tier : 1,
+    tier: raw?.tier >= 1 && raw?.tier <= 4 && Number.isInteger(raw.tier) ? raw.tier : 1,
     tree: treeFrom(raw?.tree),
     owned_weapons: ownedFrom(raw?.owned_weapons),
     materials: countFrom(raw?.materials, MATERIAL_IDS),
     gems: countFrom(raw?.gems, Object.keys(GEM_NAMES)),
     sockets: levelMap(raw?.sockets, CHARACTER_IDS, Object.keys(GEM_NAMES), 1, GEM_MAX_LEVEL),
-    equipment: levelMap(raw?.equipment, CHARACTER_IDS, SLOT_IDS, 0, EQUIP_MAX_LEVEL),
+    inventory,
+    equipped_items,
   }
+}
+
+// Предметы из сейва: битые записи молча пропускаются (meta/save.py)
+function itemsFrom(raw) {
+  const out = []
+  for (const data of Array.isArray(raw) ? raw : []) {
+    try {
+      out.push(itemFromDict(data))
+    } catch {
+      // битая запись предмета — пропускаем
+    }
+  }
+  return out
+}
+
+function equippedItemsFrom(raw) {
+  const out = {}
+  for (const [charId, slots] of Object.entries(raw || {})) {
+    if (!slots || typeof slots !== 'object') continue
+    const row = {}
+    for (const [slotId, data] of Object.entries(slots)) {
+      if (!SLOT_IDS.includes(slotId)) continue
+      try {
+        const item = itemFromDict(data)
+        if (item.slotId === slotId) row[slotId] = item
+      } catch {
+        // битая запись предмета — пропускаем
+      }
+    }
+    if (Object.keys(row).length) out[charId] = row
+  }
+  return out
 }

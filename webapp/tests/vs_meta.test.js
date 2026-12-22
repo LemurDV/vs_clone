@@ -26,33 +26,34 @@ function freshPlayer() {
 }
 
 describe('Тир сложности (spec §12)', () => {
-  it('множители старта: HP ×(1+0.4(t−1)), урон ×(1+0.2(t−1))', () => {
+  it('множители старта из таблицы сложностей', () => {
     expect(tierMult(1)).toEqual({ hp: 1, dmg: 1 })
-    expect(tierMult(2)).toEqual({ hp: 1.4, dmg: 1.2 })
-    expect(tierMult(3)).toEqual({ hp: 1.8, dmg: 1.4 })
+    expect(tierMult(2)).toEqual({ hp: 1.3, dmg: 1.15 })
+    expect(tierMult(3)).toEqual({ hp: 1.6, dmg: 1.3 })
+    expect(tierMult(4)).toEqual({ hp: 2, dmg: 1.5 })
   })
 
   it('тир 1 — текущее поведение итерации 1', () => {
     expect(multipliersAt(0)).toEqual({ hp: 1, dmg: 1, xp: 1, speed: 1, tier: 1 })
   })
 
-  it('стартовый тир складывается с поминутным ростом', () => {
+  it('стартовый тир фиксирован, минутный рост по его таблице', () => {
     const m = multipliersAt(0, 3)
     expect(m.tier).toBe(3)
-    expect(m.hp).toBeCloseTo(1.8, 10)
-    expect(m.dmg).toBeCloseTo(1.4, 10)
+    expect(m.hp).toBeCloseTo(1.6, 10)
+    expect(m.dmg).toBeCloseTo(1.3, 10)
     const later = multipliersAt(120000, 3)
-    expect(later.tier).toBe(4)
-    expect(later.hp).toBeCloseTo(1 + 0.25 * 2 + 0.4 * 3, 10)   // 2 минуты + тир 3
-    expect(later.dmg).toBeCloseTo(1 + 0.12 * 2 + 0.2 * 3, 10)
+    expect(later.tier).toBe(3)
+    expect(later.hp).toBeCloseTo(1.6 + 0.35 * 2, 10)
+    expect(later.dmg).toBeCloseTo(1.3 + 0.18 * 2, 10)
   })
 
   it('забег на «Сложной» спавнит усиленных врагов', () => {
     const run = createRun(seqRand([0.1]), { tier: 3 })
     stepRun(run, 27)   // первый спавн на 400 мс; 0.1 → slime
     expect(run.enemies.length).toBe(1)
-    expect(run.enemies[0].hp).toBe(Math.trunc(60 * 1.8))
-    expect(run.enemies[0].dmg).toBe(Math.trunc(8 * 1.4))
+    expect(run.enemies[0].hp).toBe(Math.trunc(60 * 1.6))
+    expect(run.enemies[0].dmg).toBe(Math.trunc(8 * 1.3))
   })
 })
 
@@ -168,12 +169,12 @@ describe('Метадерево (spec §13)', () => {
 describe('Миграция блоба', () => {
   it('старый блоб {version, gold, runs} → новая форма', () => {
     expect(migrateBlob({ version: 1, gold: 30, runs: 2 })).toEqual({
-      version: 3, gold: 30, runs: 2, tier: 1,
+      version: 4, gold: 30, runs: 2, tier: 1,
       tree: { base_health: 0, base_damage: 0, crit_chance: 0, magnet_radius: 0, hp_regen: 0, coin_luck: 0, exp_gain: 0, gem_hunting: 0 },
       owned_weapons: ['magic_bullet'],
-      materials: { scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
+      materials: { scraps_common: 0, scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
       gems: { fire: 0, toxic: 0, blood: 0, water: 0, wind: 0 },
-      sockets: {}, equipment: {},
+      sockets: {}, inventory: [], equipped_items: {},
     })
   })
 
@@ -184,16 +185,17 @@ describe('Миграция блоба', () => {
     expect(b.tier).toBe(1)
   })
 
-  it('дерево обрезается до максимума, тир вне 1–3 → 1', () => {
+  it('дерево обрезается до максимума, тир вне 1–4 → 1, тир 4 принимается', () => {
     const b = migrateBlob({ gold: 5, runs: 0, tier: 7, tree: { base_health: 2, crit_chance: 99, unknown: 3 } })
     expect(b.tier).toBe(1)
+    expect(migrateBlob({ tier: 4 }).tier).toBe(4)
     expect(b.tree.base_health).toBe(2)
     expect(b.tree.crit_chance).toBe(10)
     expect(Object.keys(b.tree)).toHaveLength(8)
   })
 
   it('пустой блоб — нули', () => {
-    expect(migrateBlob(undefined)).toMatchObject({ version: 3, gold: 0, runs: 0, tier: 1 })
+    expect(migrateBlob(undefined)).toMatchObject({ version: 4, gold: 0, runs: 0, tier: 1 })
   })
 })
 
@@ -208,7 +210,7 @@ describe('Строки эффектов карт', () => {
 
   it('пуля и топор по своим правилам', () => {
     expect(weaponDelta('magic_bullet', 1)).toBe('+2 урона · +1 пуля · −30 мс')
-    expect(weaponDelta('axe', 1)).toBe('+3 урона · +1 топор · +25 пкс · −100 мс')
+    expect(weaponDelta('axe', 1)).toBe('+3 урона · +25 пкс · −100 мс')
   })
 
   it('у всех семи апгрейдов дерева непустая подпись эффекта', () => {

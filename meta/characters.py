@@ -42,6 +42,7 @@ CHARACTERS = [
             "cooldown_multiplier": -0.1,  # 1.0 -> 0.9
             "exp_boost": 0.2,  # 1 -> 1.2: +20% опыта
             "size_multiplier": 0.1,  # 1 -> 1.1: заклинания крупнее
+            "bonus_projectiles": 1,  # +1 проджектейл
         },
     ),
     Character(

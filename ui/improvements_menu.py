@@ -1,11 +1,11 @@
 from settings import SCREEN_WIDTH
 from ui.button_menu import ButtonMenu
-from ui.equipment_menu import EquipmentMenu
+from ui.inventory_menu import InventoryMenu
 from ui.skill_tree_menu import SkillTreeMenu
 
 
 class ImprovementsMenu(ButtonMenu):
-    """Улучшения: дерево улучшений и экипировка героев"""
+    """Улучшения: дерево улучшений и инвентарь героев"""
 
     def __init__(self, meta_save):
         super().__init__("УЛУЧШЕНИЯ")
@@ -29,8 +29,8 @@ class ImprovementsMenu(ButtonMenu):
                 228,
                 360,
                 44,
-                "2 - Экипировка",
-                self._open_equipment,
+                "2 - Инвентарь",
+                self._open_inventory,
             ),
             self.make_button(
                 SCREEN_WIDTH // 2 - 70,
@@ -49,8 +49,8 @@ class ImprovementsMenu(ButtonMenu):
             self.active = False
         self._build_buttons()
 
-    def _open_equipment(self):
-        if not EquipmentMenu(self.meta_save).run():
+    def _open_inventory(self):
+        if not InventoryMenu(self.meta_save).run():
             self.app_running = False
             self.active = False
         self._build_buttons()

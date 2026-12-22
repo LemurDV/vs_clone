@@ -4,13 +4,18 @@
 
 import {
   FRAME_MS, PLAYER_BASE, ENEMY_RADIUS, ENEMY_TYPES, SPAWN, ELITE, RARITIES,
-  RANGED, MAGNET_SPEED, COIN_CHANCE, POTION, WEAPONS, ENEMY_HALF_SIZE_MARGIN,
+  TIERS, RANGED, MAGNET_SPEED, COIN_CHANCE, POTION, WEAPONS, ENEMY_HALF_SIZE_MARGIN,
   multipliersAt, spawnStats, randInt, pickRarity, potionDrop, weaponDamage, xpLevelUp,
   rollChoices, applyUpgrade, pointSegmentDist, angleDiffDeg,
   STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
   CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS,
-} from './logic.js?v=6'
-import { applyMetaTree, applyCharacterBonuses, applyEquipment, GEM_NAMES, MATERIALS } from './meta.js?v=4'
+  ITEM_RARITIES, ITEM_SLOT_IDS, itemRollFor, rollItem, weightedRarity,
+  KNIFE_ANGLES,
+} from './logic.js?v=8'
+import {
+  applyMetaTree, applyCharacterBonuses, applyItemAffixes, itemDisplayName,
+  GEM_NAMES, MATERIALS,
+} from './meta.js?v=6'
 
 const OVERLAP_PLAYER_ORB = { x: (PLAYER_BASE.spriteW + 20) / 2, y: (PLAYER_BASE.spriteH + 20) / 2 }
 const OVERLAP_PLAYER_COIN = { x: (PLAYER_BASE.spriteW + 10) / 2, y: (PLAYER_BASE.spriteH + 10) / 2 }
@@ -19,6 +24,8 @@ const GEM_SIZE = 20
 const MATERIAL_SIZE = 12
 const OVERLAP_PLAYER_GEM = { x: (PLAYER_BASE.spriteW + GEM_SIZE) / 2, y: (PLAYER_BASE.spriteH + GEM_SIZE) / 2 }
 const OVERLAP_PLAYER_MAT = { x: (PLAYER_BASE.spriteW + MATERIAL_SIZE) / 2, y: (PLAYER_BASE.spriteH + MATERIAL_SIZE) / 2 }
+const ITEM_SIZE = 20
+const OVERLAP_PLAYER_ITEM = { x: (PLAYER_BASE.spriteW + ITEM_SIZE) / 2, y: (PLAYER_BASE.spriteH + ITEM_SIZE) / 2 }
 const FEED_MS = 5000
 const FEED_ROWS = 5
 const POP_MS = 900
@@ -26,10 +33,11 @@ const GOLD_POP_MS = 2000
 // Шар молний гаснет, пролетев 300 пкс (weapons/lightning_ball_weapon.py)
 const BALL_MAX_DIST = 300
 
-// tier — сложность, tree — метадерево, characterId — герой, equipment — уровни
-// слотов героя, gem — сокет-самоцвет героя, owned — купленное стартовое оружие
-// (§15.4–15.7). Порядок старта: персонаж → дерево → снаряжение → самоцвет.
-export function createRun(rand, { tier = 1, tree = {}, characterId = null, equipment = null, gem = null, owned = ['magic_bullet'] } = {}) {
+// tier — сложность, tree — метадерево, characterId — герой, equippedItems —
+// надетые предметы героя ({слот: предмет}), gem — сокет-самоцвет героя,
+// owned — купленное стартовое оружие (§15.4–15.7, §15.9).
+// Порядок старта: персонаж → дерево → предметы → самоцвет.
+export function createRun(rand, { tier = 1, tree = {}, characterId = null, equippedItems = null, gem = null, owned = ['magic_bullet'] } = {}) {
   const state = {
     rand,
     tier,
@@ -59,14 +67,17 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
     potions: [],
     gemsArr: [],
     materialsArr: [],
+    itemsArr: [],
     feed: [],
     gemsCollected: {},
     materialsCollected: {},
+    itemsCollected: [],
     pops: [],
     swings: [],
     arcs: [],
-    spawnAt: SPAWN.intervalMs,
-    eliteAt: ELITE.intervalMs,
+    spawnAt: TIERS[tier].spawnMs,
+
+    eliteAt: TIERS[tier].eliteEveryMs,
     regenAt: 5000,
     pending: null,
     kills: 0,
@@ -75,7 +86,7 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
   }
   applyCharacterBonuses(state.player, characterId)
   applyMetaTree(state.player, tree)
-  applyEquipment(state.player, equipment)
+  applyItemAffixes(state.player, equippedItems)
   // Стартовое оружие выдаётся сразу, как в Python (game.py:128 init_game);
   // меню выбора стартового в вебе нет — дефолт magic_bullet (weapons.py:62)
   state.player.weapons.magic_bullet = { key: 'magic_bullet', level: 1, ...WEAPONS.magic_bullet.level1 }
@@ -119,24 +130,27 @@ function checkLevelUp(state) {
 
 function spawnRegular(state) {
   const p = state.player
-  const cap = SPAWN.capBase + SPAWN.capPerLevel * p.level
+  const tier = TIERS[state.tier]
+  const cap = tier.capBase + SPAWN.capPerLevel * p.level
   if (state.enemies.length >= cap) return
   const m = multipliersAt(state.t, state.tier)
-  const typeKey = weightedTypePick(state.rand)
+  const typeKey = weightedTypePick(state.rand, state.tier)
   const s = spawnStats(typeKey, m)
   const [x, y] = ringPoint(state, SPAWN.minDist, SPAWN.maxDist)
   state.enemies.push(makeEnemy(state, typeKey, x, y, s))
 }
 
-function weightedTypePick(rand) {
+function weightedTypePick(rand, tier) {
+  // Тяжёлые типы появляются со своих сложностей (enemy_manager.py:259-266)
+  const pool = Object.keys(ENEMY_TYPES).filter((key) => ENEMY_TYPES[key].minTier <= tier)
   let total = 0
-  for (const key in ENEMY_TYPES) total += ENEMY_TYPES[key].weight
+  for (const key of pool) total += ENEMY_TYPES[key].weight
   let roll = rand() * total
-  for (const key in ENEMY_TYPES) {
+  for (const key of pool) {
     roll -= ENEMY_TYPES[key].weight
     if (roll < 0) return key
   }
-  return 'slime'
+  return pool[0] ?? 'slime'
 }
 
 function ringPoint(state, minDist, maxDist) {
@@ -173,9 +187,9 @@ function makeEnemy(state, typeKey, x, y, s, extra = {}) {
 // (enemy_manager.py:157-212); мимик — сундук: монеты чаще и жирнее
 function spawnElite(state) {
   const elites = state.enemies.filter((e) => e.elite)
-  if (elites.length >= ELITE.maxOnMap) return
+  if (elites.length >= TIERS[state.tier].eliteMax) return
   const m = multipliersAt(state.t, state.tier)
-  const typeKey = weightedTypePick(state.rand)
+  const typeKey = weightedTypePick(state.rand, state.tier)
   const rarity = pickRarity(state.rand, m.tier)
   const r = RARITIES[rarity]
   const s = spawnStats(typeKey, m)
@@ -190,7 +204,7 @@ function spawnElite(state) {
   const count = randInt(state.rand, ELITE.packMin, ELITE.packMax)
   for (let i = 0; i < count; i++) {
     // Тип каждого миньона свой: у слайма-элиты в свите могут быть мыши
-    const minionKey = weightedTypePick(state.rand)
+    const minionKey = weightedTypePick(state.rand, state.tier)
     const ms = spawnStats(minionKey, m)
     const minion = makeEnemy(state, minionKey,
       elite.x + randInt(state.rand, -ELITE.spread, ELITE.spread),
@@ -241,6 +255,14 @@ export function killEnemy(state, e) {
     const gem = rollGemDrop(state.rand, state.tree?.gem_hunting || 0, e.rarity)
     if (gem) state.gemsArr.push({ id: state.nextId++, x: e.x, y: e.y, gemId: gem.gemId })
   }
+  // Предмет экипировки: обычные мобы — редкий шанс (белый/синий),
+  // элиты — по своей редкости (loot_system.py try_drop_item)
+  const itemRoll = itemRollFor(e, state.tier)
+  if (itemRoll && state.rand() < itemRoll.chance) {
+    const slotId = ITEM_SLOT_IDS[Math.floor(state.rand() * ITEM_SLOT_IDS.length)]
+    const rarity = weightedRarity(state.rand, itemRoll.weights)
+    state.itemsArr.push({ id: state.nextId++, x: e.x, y: e.y, item: rollItem(state.rand, slotId, rarity) })
+  }
 }
 
 function damageEnemy(state, e, rawDamage) {
@@ -288,7 +310,7 @@ function fireWeapon(state, key, w) {
   } else {
     for (let i = 0; i < quota; i++) {
       fired += 1
-      spawnProjectile(state, key, w, null)
+      spawnProjectile(state, key, w, null, i)
     }
   }
   if (fired > 0) w.lastAt = state.t
@@ -302,12 +324,13 @@ function nearestEnemies(state, n) {
     .map(([, e]) => e)
 }
 
-function spawnProjectile(state, key, w, target) {
+function spawnProjectile(state, key, w, target, volleyIndex = 0) {
   const p = state.player
   const id = state.nextId++
   if (key === 'knives') {
-    // случайное направление фиксируется в момент броска
-    const angle = state.rand() * Math.PI * 2
+    // фиксированные направления по сторонам света: нож с номером N летит
+    // в N-е направление (восток первым), новые ножи не смещают старые
+    const angle = KNIFE_ANGLES[volleyIndex % KNIFE_ANGLES.length]
     state.projectiles.push({
       id, kind: 'knife', weapon: key, x: p.x, y: p.y,
       vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
@@ -323,22 +346,15 @@ function spawnProjectile(state, key, w, target) {
     state.projectiles.push({
       id, kind: 'ball', weapon: key, x: p.x, y: p.y,
       vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
-      speed: w.speed, traveled: 0, maxDist: BALL_MAX_DIST,
+      speed: w.speed, traveled: 0, maxDist: BALL_MAX_DIST, lastPulse: -Infinity,
       radius: w.radius * p.sizeMult,
-    })
-  } else if (key === 'axe') {
-    const angle = state.rand() * Math.PI * 2
-    state.projectiles.push({
-      id, kind: 'axe', weapon: key, x: p.x, y: p.y,
-      vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
-      speed: w.speed, traveled: 0, maxDist: w.maxDist, phase: 'out',
-      hit: new Set(), radius: w.radius * p.sizeMult, spin: 0,
     })
   }
 }
 
-// Оружие без снарядов (§14): аура тикает, лазер крутит залп, семейство косы машет конусом
-const AREA_WEAPONS = new Set(['aura', 'laser_beam', 'scythe', 'blood_scythe', 'demonic_scythe'])
+// Оружие без снарядов (§14): аура тикает, лазер крутит залп,
+// семейство косы и топор машут конусом/кольцевым сектором
+const AREA_WEAPONS = new Set(['axe', 'aura', 'laser_beam', 'scythe', 'blood_scythe', 'demonic_scythe'])
 
 // Волна урона: крит за удар, вампиризм после партии (collision_system.py:16-86)
 function applyBatches(state, hits) {
@@ -460,13 +476,16 @@ function updateAreaWeapons(state) {
       }
     }
   }
-  for (const key of ['scythe', 'blood_scythe', 'demonic_scythe']) {
-    const scythe = p.weapons[key]
-    if (!scythe || state.t - (scythe.lastAt ?? -Infinity) <= scythe.cooldown * p.cooldownMult) continue
-    const reach = scythe.range * p.sizeMult
+  for (const key of ['axe', 'scythe', 'blood_scythe', 'demonic_scythe']) {
+    const melee = p.weapons[key]
+    if (!melee || state.t - (melee.lastAt ?? -Infinity) <= melee.cooldown * p.cooldownMult) continue
+    const reach = melee.range * p.sizeMult
+    // у топора мёртвая зона у хозяина (axe_weapon.py) - там рукоятка;
+    // как и в Python, пассивкой размера не растёт
+    const inner = melee.inner ?? 0
     const candidates = state.enemies.filter((e) => e.hp > 0 && dist(e, p) <= reach + ENEMY_HALF_SIZE_MARGIN)
     if (!candidates.length) continue
-    scythe.lastAt = state.t
+    melee.lastAt = state.t
     // замах в сторону ближайшего врага всего поля (scythe.py:94-118)
     let near = null
     let nearD = Infinity
@@ -477,40 +496,19 @@ function updateAreaWeapons(state) {
     }
     const angle = Math.atan2(near.y - p.y, near.x - p.x)
     for (const e of candidates) {
-      if (dist(e, p) > reach) continue
+      const d = dist(e, p)
+      if (d > reach || d <= inner) continue
       const deg = (a) => a * 180 / Math.PI
-      if (angleDiffDeg(deg(Math.atan2(e.y - p.y, e.x - p.x)), deg(angle)) > scythe.angle / 2) continue
-      pushHit(hits, key, e, weaponDamage(scythe, p))
+      if (angleDiffDeg(deg(Math.atan2(e.y - p.y, e.x - p.x)), deg(angle)) > melee.angle / 2) continue
+      pushHit(hits, key, e, weaponDamage(melee, p))
     }
-    state.swings.push({ id: state.nextId++, x: p.x, y: p.y, angle, until: state.t + scythe.swingMs, range: reach, half: scythe.angle / 2 })
+    state.swings.push({ id: state.nextId++, x: p.x, y: p.y, angle, until: state.t + melee.swingMs, range: reach, half: melee.angle / 2, inner })
   }
   applyBatches(state, hits)
 }
 
-// Цепная молния: ≤chainHops прыжков к ближайшему незадействованному врагу
-// в chainRange, int(урон × 0.7) за прыжок, стоп когда урон < 1 (§14.1)
-function chainLightning(state, hits, w, from) {
-  const p = state.player
-  const used = new Set([from.id])
-  let dmg = weaponDamage(w, p)
-  let cur = from
-  for (let hop = 0; hop < w.chainHops; hop++) {
-    let best = null
-    let bestD = Infinity
-    for (const e of state.enemies) {
-      if (e.hp <= 0 || used.has(e.id)) continue
-      const d = dist(e, cur)
-      if (d <= w.chainRange && d < bestD) { bestD = d; best = e }
-    }
-    if (!best) break
-    dmg = Math.trunc(dmg * 0.7)
-    if (dmg < 1) break
-    used.add(best.id)
-    pushHit(hits, w.key, best, dmg)
-    state.arcs.push({ id: state.nextId++, x1: cur.x, y1: cur.y, x2: best.x, y2: best.y, until: state.t + 3 * FRAME_MS })
-    cur = best
-  }
-}
+// Цепной молнии-механики больше нет: шар бьёт пульсами по окружении,
+// но каждый задетый враг получает дугу-вспышку от шара (§14.1)
 
 function updateProjectiles(state) {
   const p = state.player
@@ -543,44 +541,21 @@ function updateProjectiles(state) {
       pr.x += pr.vx
       pr.y += pr.vy
       pr.traveled += pr.speed
-      for (const e of state.enemies) {
-        if (e.hp <= 0) continue
-        if (dist(pr, e) < Math.max(pr.radius, e.size / 2)) {
-          pr.dead = true
+      // Пульс: урон всем врагам в радиусе, шар не гаснет об врагов (§14.1);
+      // к каждому задетому - дуга-вспышка молнии
+      if (state.t - pr.lastPulse >= w.pulseMs) {
+        pr.lastPulse = state.t
+        for (const e of state.enemies) {
+          if (e.hp <= 0) continue
+          if (dist(pr, e) > w.pulseRadius + e.size / 2) continue
           pushHit(hits, pr.weapon, e, weaponDamage(w, p))
-          chainLightning(state, hits, w, e)
-          break
+          state.arcs.push({
+            id: state.nextId++, x1: pr.x, y1: pr.y, x2: e.x, y2: e.y,
+            until: state.t + 3 * FRAME_MS,
+          })
         }
       }
       if (pr.traveled >= pr.maxDist) pr.dead = true
-    } else if (pr.kind === 'axe') {
-      if (pr.phase === 'out') {
-        pr.x += pr.vx
-        pr.y += pr.vy
-        pr.traveled += pr.speed
-        for (const e of state.enemies) {
-          if (pr.hit.has(e.id) || e.hp <= 0) continue
-          if (dist(e, pr) <= pr.radius + ENEMY_RADIUS) {
-            pr.hit.add(e.id)
-            pushHit(hits, pr.weapon, e, weaponDamage(w, p))
-          }
-        }
-        if (pr.traveled >= pr.maxDist) {
-          pr.phase = 'back'
-          pr.hit.clear()   // на обратном пути враги получают урон второй раз
-        }
-      } else {
-        moveToward(pr, p.x, p.y, pr.speed)
-        for (const e of state.enemies) {
-          if (pr.hit.has(e.id) || e.hp <= 0) continue
-          if (dist(e, pr) <= pr.radius + ENEMY_RADIUS) {
-            pr.hit.add(e.id)
-            pushHit(hits, pr.weapon, e, weaponDamage(w, p))
-          }
-        }
-        if (dist(pr, p) <= 20) pr.dead = true
-      }
-      pr.spin += 0.35
     }
   }
   state.projectiles = state.projectiles.filter((pr) => !pr.dead)
@@ -712,6 +687,17 @@ function updatePickups(state) {
     }
   }
   state.materialsArr = state.materialsArr.filter((m) => !m.dead)
+  // Предметы: магнит тянет, подбор — в забег-инвентарь и лут-ленту (§15.9)
+  for (const drop of state.itemsArr) {
+    if (dist(drop, p) < p.magnet) moveToward(drop, p.x, p.y, MAGNET_SPEED)
+    if (Math.abs(drop.x - p.x) < OVERLAP_PLAYER_ITEM.x && Math.abs(drop.y - p.y) < OVERLAP_PLAYER_ITEM.y) {
+      drop.dead = true
+      const rarity = ITEM_RARITIES[drop.item.rarity]
+      state.itemsCollected.push(drop.item)
+      feedPush(state, { kind: 'item', id: drop.id, text: `${itemDisplayName(drop.item)} [${rarity.name}]`, color: rarity.color })
+    }
+  }
+  state.itemsArr = state.itemsArr.filter((m) => !m.dead)
   state.pops = state.pops.filter((f) => f.until > state.t)
   state.feed = state.feed.filter((f) => f.until > state.t)
 }
@@ -743,11 +729,11 @@ export function stepRun(state, frames = 1) {
     }
 
     while (state.t >= state.spawnAt) {
-      state.spawnAt += SPAWN.intervalMs
+      state.spawnAt += TIERS[state.tier].spawnMs
       spawnRegular(state)
     }
     if (state.t >= state.eliteAt) {
-      state.eliteAt += ELITE.intervalMs
+      state.eliteAt += TIERS[state.tier].eliteEveryMs
       spawnElite(state)
     }
 
@@ -760,6 +746,7 @@ export function stepRun(state, frames = 1) {
     updateAreaWeapons(state)
     updateProjectiles(state)
     state.swings = state.swings.filter((s) => s.until > state.t)
+    state.pops = state.pops.filter((f) => f.until > state.t)
     state.arcs = state.arcs.filter((a) => a.until > state.t)
 
     for (const pr of state.eProjectiles) {

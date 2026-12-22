@@ -27,6 +27,8 @@
   #heroes button { display: flex; align-items: center; gap: 8px; }
   #heroes button img { width: 30px; height: 38px; display: block; }
   #heroes button.sel { border-color: #5a8cdc; background: #233764; }
+  #difficulty { display: flex; gap: 10px; }
+  #difficulty button.sel { border-color: #5a8cdc; background: #233764; }
   #hero-desc { font-size: 12px; opacity: .75; }
   #stick { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px;
     border: 2px solid rgba(255,255,255,.35); border-radius: 50%; pointer-events: none; }
@@ -59,13 +61,14 @@
   <div>Выживач · стенд vs_clone</div>
   <div id="heroes"></div>
   <div id="hero-desc"></div>
+  <div id="difficulty"></div>
   <button id="go">В бой</button>
 </div>
 <script src="/libs/phaser.min.js"></script>
 <script type="module">
 import { createVs } from './scene.js'
-import { migrateBlob, socketOf, CHARACTERS } from './meta.js'
-import { WEAPONS, UPGRADE_BY_KEY } from './logic.js'
+import { migrateBlob, socketOf, CHARACTERS } from './meta.js?v=6'
+import { WEAPONS, UPGRADE_BY_KEY, TIERS } from './logic.js?v=8'
 
 const el = (id) => document.getElementById(id)
 const cssColor = (rgb) => `rgb(${rgb ? rgb.join(',') : '255,255,255'})`
@@ -88,6 +91,19 @@ function buildHeroes() {
   el('hero-desc').textContent = selectedCharacter.delta
 }
 buildHeroes()
+
+// Выбор сложности: 4 тира под ступень экипировки (spec §12)
+let selectedTier = save.tier || 1
+function buildDifficulty() {
+  el('difficulty').replaceChildren(...Object.entries(TIERS).map(([tier, t]) => {
+    const b = document.createElement('button')
+    b.className = Number(tier) === selectedTier ? 'sel' : ''
+    b.textContent = t.name
+    b.onclick = () => { selectedTier = Number(tier); buildDifficulty() }
+    return b
+  }))
+}
+buildDifficulty()
 
 const world = createVs(el('scene'), {
   onHud(s) {
@@ -157,10 +173,10 @@ function startRun() {
   // Как VsView.startRun: тир, дерево, герой, снаряжение и сокет из сейва (spec §12–§13)
   const heroId = selectedCharacter.id
   world.start({
-    tier: save.tier,
+    tier: selectedTier,
     tree: save.tree,
     characterId: heroId,
-    equipment: save.equipment[heroId] || {},
+    equippedItems: save.equipped_items[heroId] || {},
     gem: socketOf(save, heroId),
     owned: save.owned_weapons,
   })

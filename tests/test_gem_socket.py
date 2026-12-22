@@ -9,7 +9,7 @@ from meta.characters import CHARACTERS
 from meta.save import MetaSave
 from settings import GEM_FIRE, GEM_TOXIC
 from systems.effect_manager import EffectType
-from ui.equipment_menu import EquipmentMenu
+from ui.inventory_menu import InventoryMenu
 from weapons import AxeWeapon, ScytheWeapon
 
 
@@ -165,7 +165,7 @@ def test_socketed_toxic_applies_to_run(tmp_path):
 def test_socket_opens_gem_choice_for_multiple_types(tmp_path):
     meta = make_meta(tmp_path, gems=2)
     meta.gems[GEM_TOXIC] = 1
-    menu = EquipmentMenu(meta)
+    menu = InventoryMenu(meta)
 
     # Несколько типов камней - первый клик открывает выбор, не вставляет
     menu._click_socket()
@@ -187,7 +187,7 @@ def test_socket_opens_gem_choice_for_multiple_types(tmp_path):
 def test_socket_choice_cancels_on_second_socket_click(tmp_path):
     meta = make_meta(tmp_path, gems=2)
     meta.gems[GEM_TOXIC] = 1
-    menu = EquipmentMenu(meta)
+    menu = InventoryMenu(meta)
 
     menu._click_socket()  # открыли выбор
     menu._click_socket()  # повторный клик по сокету - отмена
@@ -227,7 +227,7 @@ def test_replace_button_swaps_socketed_gem(tmp_path):
     meta = make_meta(tmp_path, gems=2)
     meta.gems[GEM_TOXIC] = 1
     meta.socket_gem("barbarian", GEM_FIRE)
-    menu = EquipmentMenu(meta)
+    menu = InventoryMenu(meta)
 
     # У вставленного камня есть кнопка смены
     labels = [button.label for button in menu.buttons]
@@ -259,11 +259,11 @@ def test_replace_persists_after_save(tmp_path):
 
 def test_socket_click_sockets_then_upgrades(tmp_path):
     meta = make_meta(tmp_path, gems=3)
-    menu = EquipmentMenu(meta)
+    menu = InventoryMenu(meta)
     menu.draw(pygame.display.get_surface())
 
-    # 4 героя + 8 слотов + сокет + "Назад"
-    assert len(menu.buttons) == 14
+    # 4 героя + 8 слотов + сокет + "Реролл" + "Разбор" + "Назад"
+    assert len(menu.buttons) == 16
 
     menu._click_socket()
     assert meta.socketed_gem("barbarian") == (GEM_FIRE, 1)
@@ -277,7 +277,7 @@ def test_socket_click_sockets_then_upgrades(tmp_path):
 
 def test_socket_button_disabled_without_gems(tmp_path):
     meta = make_meta(tmp_path, gems=0)
-    menu = EquipmentMenu(meta)
+    menu = InventoryMenu(meta)
     menu.draw(pygame.display.get_surface())
 
     assert menu._socket_button.disabled
@@ -293,7 +293,7 @@ def test_socket_button_disabled_without_gems(tmp_path):
 def test_socket_lines_max_level(tmp_path):
     meta = make_meta(tmp_path)
     meta.sockets = {"barbarian": {GEM_FIRE: 5}}
-    menu = EquipmentMenu(meta)
+    menu = InventoryMenu(meta)
 
     assert menu._socket_lines("barbarian") == ["Огонь ур.5", "МАКС"]
     assert menu._socket_button.disabled

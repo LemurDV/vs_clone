@@ -4,10 +4,10 @@
 // Фон — тайл map_1 как 800×600; HUD, джойстик и оверлеи — DOM во вью.
 
 import { FixedStepper } from './fixedStep.js?v=1'
-import { FRAME_MS, POTION } from './logic.js?v=6'
+import { FRAME_MS, POTION, ITEM_RARITIES, itemToDict } from './logic.js?v=8'
 
-import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=9'
-import { MATERIALS } from './meta.js?v=4'
+import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=11'
+import { MATERIALS } from './meta.js?v=6'
 const ASSETS = [
   ['wizard', 'wizard.png'], ['barbarian', 'barbarian.png'], ['rogue', 'rogue.png'],
   ['necromancer', 'necromancer.png'],
@@ -185,7 +185,6 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         if (!img) continue
         img.setPosition(pr.x, pr.y)
         if (pr.kind === 'knife') img.rotation = Math.atan2(pr.vy, pr.vx)
-        if (pr.kind === 'axe') img.rotation = pr.spin
       }
       for (const [id, img] of S.projImgs) {
         if (!seenProj.has(id)) {
@@ -214,7 +213,7 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
       }
     }
 
-    // Нож, пуля и топор — процедурные фигуры, спрайтов у них нет (спека §10);
+    // Нож и пуля — процедурные фигуры, спрайтов у них нет (спека §10);
     // шаровая молния рисуется в drawFx — пульс и искры меняются каждый кадр
     makeProjectile(pr) {
       const S = this
@@ -226,8 +225,6 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         img.halo = S.add.circle(pr.x, pr.y, pr.radius * 1.8, 0xffa040, 0.25).setDepth(79)
       } else if (pr.kind === 'ball') {
         return null
-      } else if (pr.kind === 'axe') {
-        img = S.add.rectangle(pr.x, pr.y, 20, 10, 0xb0b6c0).setDepth(80)
       } else {
         img = S.add.circle(pr.x, pr.y, 6, 0xff5566).setDepth(80)
       }
@@ -285,6 +282,9 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
       for (const pr of S.run.projectiles) {
         if (pr.kind !== 'ball') continue
         const r = pr.radius + Math.sin((S.run.t + pr.id * 137) / 120) * 2   // пульс ±2 px
+        // Круг пульса: слабое свечение показывает радиус урона
+        g.fillStyle(0x4040ff, 0.12)
+        g.fillCircle(pr.x, pr.y, S.run.player.weapons[pr.weapon]?.pulseRadius || 60)
         g.fillStyle(0x0000ff, 0.8)
         g.fillCircle(pr.x, pr.y, r)
         g.fillStyle(0x8080ff, 0.9)
@@ -296,6 +296,7 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
           g.fillRect(pr.x + Math.cos(a) * d, pr.y + Math.sin(a) * d, 1, 1)
         }
       }
+      // Дуги молний от пульса шара: живут 3 кадра
       for (const arc of S.run.arcs) {
         g.lineStyle(3, 0x64c8ff, 0.9)
         g.beginPath(); g.moveTo(arc.x1, arc.y1); g.lineTo(arc.x2, arc.y2); g.strokePath()
@@ -318,19 +319,43 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         g.lineStyle(1, 0xffffff, 0.5)
         g.strokePath()
       }
+      // Предметы: серый ромб с рамкой цвета редкости (equipment_drop.py)
+      for (const drop of S.run.itemsArr) {
+        const [r, gr, b] = ITEM_RARITIES[drop.item.rarity].color
+        const border = (r << 16) | (gr << 8) | b
+        const s = 10
+        g.fillStyle(0x969696, 0.9)
+        g.beginPath()
+        g.moveTo(drop.x, drop.y - s)
+        g.lineTo(drop.x + s, drop.y)
+        g.lineTo(drop.x, drop.y + s)
+        g.lineTo(drop.x - s, drop.y)
+        g.closePath()
+        g.fillPath()
+        g.lineStyle(2, border, 0.9)
+        g.strokePath()
+      }
       for (const s of S.run.swings) {
         const half = s.half * Math.PI / 180
+        // мёртвая зона топора: у косы inner=0, полигон сходится в центр
+        const inner = s.inner ?? 0
         g.fillStyle(0xffffff, 100 / 255)
-        if (half >= Math.PI) {
+        if (half >= Math.PI && !inner) {
           g.fillCircle(s.x, s.y, s.range)
           continue
         }
         g.beginPath()
-        g.moveTo(s.x, s.y)
         const steps = Math.max(2, Math.ceil(half / (Math.PI / 12)))
         for (let i = 0; i <= steps; i++) {
           const a = s.angle - half + (2 * half * i) / steps
-          g.lineTo(s.x + Math.cos(a) * s.range, s.y + Math.sin(a) * s.range)
+          const px = s.x + Math.cos(a) * s.range
+          const py = s.y + Math.sin(a) * s.range
+          if (!i) g.moveTo(px, py)
+          else g.lineTo(px, py)
+        }
+        for (let i = steps; i >= 0; i--) {
+          const a = s.angle - half + (2 * half * i) / steps
+          g.lineTo(s.x + Math.cos(a) * inner, s.y + Math.sin(a) * inner)
         }
         g.closePath()
         g.fillPath()
@@ -388,6 +413,7 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         })),
         gems: { ...S.run.gemsCollected },
         materials: { ...S.run.materialsCollected },
+        items: S.run.itemsCollected.map(itemToDict),
       }
     }
   }

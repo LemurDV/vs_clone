@@ -1,0 +1,266 @@
+import pygame
+
+from meta.characters import CHARACTERS
+from meta.equipment import ARMOR_MATERIALS
+from meta.items import ItemAffix, roll_item
+from meta.save import MetaSave
+from settings import REROLL_COST, SALVAGE_REWARDS
+from ui.inventory_menu import InventoryMenu
+from ui.reroll_menu import RerollMenu
+from ui.salvage_menu import SalvageMenu
+
+
+def make_meta(tmp_path):
+    return MetaSave(str(tmp_path / "meta_save.json"))
+
+
+def test_inventory_menu_bonus_lines_without_equipment(tmp_path):
+    menu = InventoryMenu(make_meta(tmp_path))
+    assert menu._bonus_lines() == ["Нет бонусов"]
+
+
+def test_inventory_menu_bonus_lines_sum_equipment_affixes(tmp_path):
+    import dataclasses
+
+    meta = make_meta(tmp_path)
+    first = roll_item("gloves", "white")
+    second = roll_item("body", "white")
+    first = dataclasses.replace(
+        first,
+        affixes=(ItemAffix("base_damage", 2), ItemAffix("crit_chance", 0.03)),
+    )
+    second = dataclasses.replace(
+        second,
+        affixes=(ItemAffix("base_damage", 3), ItemAffix("crit_chance", 0.02)),
+    )
+    meta.bank_items([first, second])
+    menu = InventoryMenu(meta)
+    menu._click_item(first.uid)
+    menu._click_item(second.uid)
+
+    # Одинаковые статы нескольких предметов суммируются
+    lines = menu._bonus_lines()
+    assert "урон +5" in lines
+    assert "крит.шанс +5%" in lines
+
+    # Переключение героя: у него экипировки нет, у варвара всё на месте
+    menu._select_character(CHARACTERS[1])
+    assert menu._bonus_lines() == ["Нет бонусов"]
+    menu._select_character(CHARACTERS[0])
+    assert "урон +5" in menu._bonus_lines()
+
+
+def test_inventory_menu_builds_and_draws_empty(tmp_path):
+    meta = make_meta(tmp_path)
+    menu = InventoryMenu(meta)
+
+    # 4 героя + 8 слотов манекена + сокет + "Реролл" + "Разбор" + "Назад"
+    assert len(menu.buttons) == 16
+    menu.draw(pygame.display.get_surface())
+
+    # Пустые слоты показывают "Пусто" и заблокированы
+    lines, rarity = menu._slot_content("gloves")
+    assert lines == ["Перчатки", "Пусто"]
+    assert rarity is None
+    assert menu._slot_buttons["gloves"].disabled
+
+
+def test_inventory_menu_equip_from_pool(tmp_path):
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue")
+    meta.bank_items([item])
+    menu = InventoryMenu(meta)
+
+    # Клик по предмету пула сразу надевает его
+    menu._click_item(item.uid)
+    assert meta.equipped_item("barbarian", "gloves") is item
+    assert meta.inventory == []
+    assert item.uid not in menu._pool_buttons
+    assert not menu._slot_buttons["gloves"].disabled
+
+    menu.draw(pygame.display.get_surface())
+
+
+def test_inventory_menu_swap_returns_previous_to_pool(tmp_path):
+    meta = make_meta(tmp_path)
+    first = roll_item("gloves", "blue")
+    second = roll_item("gloves", "purple")
+    meta.bank_items([first, second])
+    menu = InventoryMenu(meta)
+
+    menu._click_item(first.uid)
+    assert meta.equipped_item("barbarian", "gloves") is first
+
+    # Второй предмет того же слота: надевается, первый уходит в пул
+    menu._click_item(second.uid)
+    assert meta.equipped_item("barbarian", "gloves") is second
+    assert meta.inventory == [first]
+    assert first.uid in menu._pool_buttons
+
+
+def test_inventory_menu_unequip_returns_item_to_pool(tmp_path):
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue")
+    meta.bank_items([item])
+    menu = InventoryMenu(meta)
+    menu._click_item(item.uid)
+
+    # Клик по занятому слоту снимает предмет в пул
+    menu._click_slot("gloves")
+    assert meta.equipped_item("barbarian", "gloves") is None
+    assert meta.inventory == [item]
+    assert item.uid in menu._pool_buttons
+    assert menu._slot_buttons["gloves"].disabled
+
+
+def test_inventory_menu_switch_keeps_per_character_equipped(tmp_path):
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue")
+    meta.bank_items([item])
+    menu = InventoryMenu(meta)
+    menu._click_item(item.uid)
+
+    # Переключение на волшебника: его слоты пусты, надетое варвара цело
+    menu._select_character(CHARACTERS[1])
+    menu.draw(pygame.display.get_surface())
+    assert menu._slot_content("gloves") == (["Перчатки", "Пусто"], None)
+    assert meta.equipped_item("barbarian", "gloves") is item
+
+    # Возврат к варвару: надетый предмет снова в кубике слота
+    menu._select_character(CHARACTERS[0])
+    lines, rarity = menu._slot_content("gloves")
+    assert lines[0] == "Перчатки"
+    assert rarity is not None
+
+
+def test_inventory_menu_unequip_click_on_empty_slot_is_noop(tmp_path):
+    meta = make_meta(tmp_path)
+    menu = InventoryMenu(meta)
+
+    # Пустой слот не вызывает снятие и не меняет пул
+    menu._click_slot("gloves")
+    assert meta.equipped_item("barbarian", "gloves") is None
+    assert meta.inventory == []
+
+
+def test_inventory_menu_has_salvage_button(tmp_path):
+    meta = make_meta(tmp_path)
+    menu = InventoryMenu(meta)
+
+    labels = [button.label for button in menu.buttons]
+    assert "Разбор" in labels
+    assert "Реролл" in labels
+
+
+def test_reroll_menu_builds_and_draws_empty(tmp_path):
+    meta = make_meta(tmp_path)
+    menu = RerollMenu(meta)
+
+    # Пустой пул: только "Назад"
+    assert len(menu.buttons) == 1
+    menu.draw(pygame.display.get_surface())
+
+
+def test_reroll_menu_click_rerolls_item(tmp_path):
+    import random
+
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue", uid=1)
+    meta.bank_items([item])
+    meta.materials["scraps_rare"] = 10
+    menu = RerollMenu(meta)
+
+    # Клик по ряду сразу перероллит предмет: засеянный контрольный
+    # ролл даёт ровно тот же результат, что и реролл внутри метода
+    random.seed(123)
+    menu._click_reroll(1)
+    random.seed(123)
+    expected = roll_item("gloves", "blue", uid=1)
+    material_id, count = REROLL_COST[item.rarity]
+    assert meta.inventory[0].uid == 1
+    assert meta.inventory[0].affixes == expected.affixes
+    assert meta.materials[material_id] == 10 - count
+
+    menu.draw(pygame.display.get_surface())
+
+
+def test_reroll_menu_row_label_shows_cost(tmp_path):
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue")
+    meta.bank_items([item])
+    menu = RerollMenu(meta)
+
+    material_id, count = REROLL_COST[item.rarity]
+    expected = f"Реролл (-{count} {ARMOR_MATERIALS[material_id].short_name})"
+    labels = [button.label for button in menu.buttons]
+    assert expected in labels
+
+
+def test_reroll_menu_click_without_materials_is_noop(tmp_path):
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue", uid=1)
+    meta.bank_items([item])
+    menu = RerollMenu(meta)
+
+    # Тряпок нет: клик ничего не меняет
+    menu._click_reroll(1)
+    assert meta.inventory[0] == item
+    assert meta.materials == {}
+
+
+def test_salvage_menu_builds_and_draws_empty(tmp_path):
+    meta = make_meta(tmp_path)
+    menu = SalvageMenu(meta)
+
+    # Пустой пул: только "Назад"
+    assert len(menu.buttons) == 1
+    menu.draw(pygame.display.get_surface())
+
+
+def test_salvage_menu_click_salvages_item(tmp_path):
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue")
+    meta.bank_items([item])
+    menu = SalvageMenu(meta)
+
+    # Клик по ряду предмета сразу разбирает его
+    menu._click_salvage(item.uid)
+    material_id, count = SALVAGE_REWARDS[item.rarity]
+    assert meta.inventory == []
+    assert meta.materials[material_id] == count
+    assert item.uid not in menu._row_buttons
+
+    menu.draw(pygame.display.get_surface())
+
+
+def test_salvage_menu_row_label_shows_reward(tmp_path):
+    meta = make_meta(tmp_path)
+    blue = roll_item("gloves", "blue")
+    white = roll_item("body", "white")
+    meta.bank_items([blue, white])
+    menu = SalvageMenu(meta)
+
+    blue_material, blue_count = SALVAGE_REWARDS[blue.rarity]
+    expected_blue = (
+        f"Разобрать (+{blue_count} "
+        f"{ARMOR_MATERIALS[blue_material].short_name})"
+    )
+    labels = [button.label for button in menu.buttons]
+    assert expected_blue in labels
+
+    # Белый предмет разбирается на белые тряпки
+    white_material, white_count = SALVAGE_REWARDS[white.rarity]
+    assert white_material == "scraps_common"
+    assert white_count == 1
+
+
+def test_salvage_menu_back_button_and_rebuild(tmp_path):
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue")
+    meta.bank_items([item])
+    menu = SalvageMenu(meta)
+    menu._click_salvage(item.uid)
+
+    # После разбора кнопка ряда исчезла, "Назад" остался
+    assert len(menu.buttons) == 1
+    assert menu.buttons[0].label == "Назад"

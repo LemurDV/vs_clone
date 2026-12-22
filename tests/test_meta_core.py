@@ -17,7 +17,7 @@ def test_clean_save_has_zeroes(tmp_path):
     assert all(meta.meta_level(u.id) == 0 for u in META_UPGRADES)
     assert meta.owned_weapons == {DEFAULT_WEAPON_ID}
     assert meta.materials == {}
-    assert meta.equipment == {}
+    assert meta.item_equipped == {}
 
 
 def test_bank_gold_persists(tmp_path):

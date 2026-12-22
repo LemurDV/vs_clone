@@ -22,7 +22,7 @@ def test_base_descriptions_for_new_weapons():
         (AuraUpgrade(), "по площади"),
         (ScytheUpgrade(), "по площади"),
         (MagicBulletUpgrade(), "пули"),
-        (LightningBallUpgrade(), "цепная"),
+        (LightningBallUpgrade(), "радиус пульса"),
         (LaserBeamUpgrade(), "луч"),
         (AxeUpgrade(), "топор"),
     ]:

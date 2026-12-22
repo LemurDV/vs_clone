@@ -43,7 +43,7 @@ STARTER_WEAPONS = [
     ),
     StarterWeapon(
         id="axe",
-        name="Метательный топор",
+        name="Топор",
         short_name="Топор",
         weapon_class=AxeWeapon,
         cost=200,
