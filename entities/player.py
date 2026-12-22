@@ -164,6 +164,7 @@ class Player(Entity):
 
     def add_element(self, element):
         self.elements.append(element)
+        element.apply(self)
         self.check_weapon_evolutions()
 
     def check_weapon_evolutions(self):

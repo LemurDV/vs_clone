@@ -1,5 +1,10 @@
 from unittest.mock import patch
 
+from entities.enemies import (
+    BatEnemy,
+    SlimeEnemy,
+    ZombieEnemy,
+)
 from entities.enemy_rarity import ELITE_RARITIES, Rarity
 from entities.loot.material_drop import MaterialDrop
 from game import Game
@@ -7,10 +12,12 @@ from meta.equipment import RARITY_MATERIALS
 from settings import (
     ELITE_PACK_MAX,
     ELITE_PACK_MIN,
+    ELITE_SIZE_RATIO,
     MINION_DAMAGE_RATIO,
     MINION_HEALTH_RATIO,
     MINION_SIZE_RATIO,
 )
+from systems.enemy_manager import ENEMY_POOL
 
 
 def test_spawn_elite_creates_pack():
@@ -24,15 +31,43 @@ def test_spawn_elite_creates_pack():
 
     assert len(elites) == 1
     assert ELITE_PACK_MIN <= len(minions) <= ELITE_PACK_MAX
-    # Свита того же базового типа, что и предводитель
+    # Свита вперемешку: тип каждого миньона - любой из пула спавна
     assert all(
-        type(minion) is type(elites[0]) for minion in minions
+        type(minion) in ENEMY_POOL for minion in minions
     )
     # Эскорт подкрашен цветом редкости предводителя
     assert all(
         minion.escort_color == ELITE_RARITIES[elites[0].rarity].color
         for minion in minions
     )
+
+
+def test_minion_pack_is_mixed_types():
+    game = Game()
+    manager = game.enemy_manager
+    manager.enemies.clear()
+
+    # Детерминированный выбор типов: предводитель - слайм, свита - мыши
+    picks = iter(
+        [SlimeEnemy, Rarity.RARE, BatEnemy, BatEnemy, ZombieEnemy]
+    )
+    with patch(
+        "systems.enemy_manager.random.choices",
+        side_effect=lambda *args, **kwargs: [next(picks)],
+    ), patch(
+        "systems.enemy_manager.random.randint", return_value=3
+    ):
+        manager.spawn_elite(game.player)
+
+    elites = [enemy for enemy in manager.enemies if enemy.is_elite]
+    minions = [enemy for enemy in manager.enemies if not enemy.is_elite]
+
+    assert type(elites[0]) is SlimeEnemy
+    assert [type(m) for m in minions] == [
+        BatEnemy,
+        BatEnemy,
+        ZombieEnemy,
+    ]
 
 
 def test_minions_spawn_near_leader():
@@ -59,15 +94,19 @@ def test_minion_stats_between_mob_and_elite():
     profile = ELITE_RARITIES[leader.rarity]
     base = type(minion)(0, 0)
 
+    # Миньон слабее элиты своего же типа (свита теперь вперемешку)
     assert minion.health == int(
         base.health * profile.health_multiplier * MINION_HEALTH_RATIO
     )
-    assert base.health < minion.health < leader.health
+    assert base.health < minion.health
+    assert minion.health < int(
+        base.health * profile.health_multiplier
+    )
     assert minion.damage == int(
         base.damage * profile.damage_multiplier * MINION_DAMAGE_RATIO
     )
     # У редкой элиты 1.8 * 0.5 = 0.9 - миньон примерно как обычный моб
-    assert minion.damage <= leader.damage
+    assert minion.damage <= int(base.damage * profile.damage_multiplier)
 
 
 def test_minion_smaller_than_leader():
@@ -79,7 +118,11 @@ def test_minion_smaller_than_leader():
     leader = next(enemy for enemy in manager.enemies if enemy.is_elite)
     minion = next(enemy for enemy in manager.enemies if not enemy.is_elite)
 
-    assert minion.rect.width == int(leader.rect.width * MINION_SIZE_RATIO)
+    # Миньон масштабируется от своего базового типа: сначала элитный
+    # размер, затем уменьшение до размера свиты
+    base = type(minion)(0, 0)
+    expected = int(int(base.rect.width * ELITE_SIZE_RATIO) * MINION_SIZE_RATIO)
+    assert minion.rect.width == expected
 
 
 def test_escort_minions_stand_until_aggro():
@@ -96,7 +139,11 @@ def test_escort_minions_stand_until_aggro():
     for minion in minions:
         minion.update(game)
     assert all(not minion.aggressive for minion in minions)
-    assert [(m.x, m.y) for m in minions] == spawn_positions
+    # Допуск на расталкивание врагов в кучной точке спавна
+    assert all(
+        ((m.x - sx) ** 2 + (m.y - sy) ** 2) ** 0.5 < 2
+        for m, (sx, sy) in zip(minions, spawn_positions)
+    )
 
 
 def test_player_aggros_whole_pack_from_any_member():

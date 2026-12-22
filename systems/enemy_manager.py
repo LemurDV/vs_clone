@@ -169,7 +169,9 @@ class EnemyManager:
             return
 
         x, y = self.randomize_x_y(player)
-        base_enemy = random.choice((SlimeEnemy(x, y), BatEnemy(x, y)))
+        # Элитой может стать любой тип: тот же взвешенный выбор, что
+        # и для обычных волн
+        base_enemy = self.pick_enemy_type(x, y)
 
         # Сначала общая сложность забега, затем множители редкости
         self.apply_difficulty_modifiers(base_enemy)
@@ -192,24 +194,28 @@ class EnemyManager:
         self.spawn_minion_pack(base_enemy, rarity)
 
     def spawn_minion_pack(self, leader, rarity):
-        """Свита элиты в стиле Diablo: 2-4 усиленных миньона того же типа.
+        """Свита элиты в стиле Diablo: 2-4 усиленных миньона вперемешку.
 
-        Миньоны жирнее обычных мобов, но без аффиксов и элитного дропа -
-        ресурсы падают только с предводителя.
+        Тип каждого миньона выбирается случайно по весам спавна, поэтому
+        у слайма-элиты в свите могут быть мыши и зомби. Миньоны жирнее
+        обычных мобов, но без аффиксов и элитного дропа - ресурсы падают
+        только с предводителя.
         """
-        base_type = type(leader)
         count = random.randint(ELITE_PACK_MIN, ELITE_PACK_MAX)
         for _ in range(count):
             mx = leader.x + random.randint(-ELITE_PACK_SPREAD, ELITE_PACK_SPREAD)
             my = leader.y + random.randint(-ELITE_PACK_SPREAD, ELITE_PACK_SPREAD)
-            minion = base_type(mx, my)
+            minion = self.pick_enemy_type(mx, my)
             self.apply_difficulty_modifiers(minion)
             minion.apply_minion(rarity)
             minion.escort_color = ELITE_RARITIES[rarity].color
             minion.pack_leader = leader
             self.enemies.append(minion)
 
-        logger.info(f"Свита элиты: {count} миньонов ({base_type.__name__})")
+        logger.info(
+            f"Свита элиты: {count} миньонов "
+            f"({[m.__class__.__name__ for m in self.enemies[-count:]]})"
+        )
 
     def randomize_x_y(self, player):
         """Точка на кольце вокруг игрока за пределами экрана"""

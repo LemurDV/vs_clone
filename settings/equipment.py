@@ -9,11 +9,7 @@ EQUIPMENT_PER_LEVEL = {
     "bracers": 0.03,  # +Крит. урон
     "boots": 0.02,  # +Скорость бега
     "helmet": -0.015,  # −1.5% кулдаунов оружия за уровень
-    "legs": 1,  # +1 снаряд каждые PROJECTILE_BONUS_EVERY_LEVELS уровней
 }
-
-# Поножи: бонусный снаряд за каждые N уровней прокачки слота
-PROJECTILE_BONUS_EVERY_LEVELS = 5
 
 # Прокачка внутри тира: 5 проточек от белого до синего и т.д.
 LEVELS_PER_TIER = 5

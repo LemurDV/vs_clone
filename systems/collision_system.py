@@ -4,14 +4,10 @@ from elements.blood_element import BloodElement
 from elements.fire_element import FireElement
 from elements.toxic_element import ToxicElement
 from elements.water_element import WaterElement
-from elements.wind_element import WindElement
 from entities import Enemy
 from settings import (
     WATER_SPLASH_RADIUS,
     WATER_SPLASH_RATIO,
-    WIND_DAMAGE_RATIO,
-    WIND_KNOCKBACK_DISTANCE,
-    WIND_RADIUS,
 )
 from systems.effect_manager import EffectManager, EffectType
 
@@ -75,8 +71,6 @@ class CollisionSystem:
                 self._apply_blood_element(enemy, weapon, element)
             elif isinstance(element, WaterElement):
                 self._apply_water_element(enemy, weapon, element)
-            elif isinstance(element, WindElement):
-                self._apply_wind_element(enemy, weapon, element)
 
     def _apply_fire_element(self, enemy: Enemy, weapon, element):
         if EffectType.BURN in enemy.active_effects:
@@ -146,26 +140,6 @@ class CollisionSystem:
             if neighbor is enemy:
                 continue
             neighbor.take_damage(splash_damage, self.game)
-
-    def _apply_wind_element(self, enemy: Enemy, weapon, element):
-        """Вихрь: отбрасывает и ранит всех врагов вокруг точки попадания"""
-        if random.random() >= element.whirl_chance:
-            return
-
-        x, y = enemy.rect.center
-        whirl_damage = max(1, int(weapon.get_damage() * WIND_DAMAGE_RATIO))
-        player_center = self.player.rect.center
-        for target in self._enemies_near(x, y, WIND_RADIUS):
-            # Отброс от игрока: нормализованное направление на KNOCKBACK px
-            dx = target.rect.centerx - player_center[0]
-            dy = target.rect.centery - player_center[1]
-            distance = max(0.1, (dx**2 + dy**2) ** 0.5)
-            target.move(
-                dx / distance * WIND_KNOCKBACK_DISTANCE,
-                dy / distance * WIND_KNOCKBACK_DISTANCE,
-            )
-            if target.active:
-                target.take_damage(whirl_damage, self.game)
 
     def deal_damage(self, enemy, damage):
         if not enemy.active:

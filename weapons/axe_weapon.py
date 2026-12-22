@@ -1,3 +1,6 @@
+import math
+import random
+
 from settings import (
     AXE_MULTIPLIER_AXES,
     AXE_MULTIPLIER_COOLDOWN,
@@ -10,8 +13,8 @@ from weapons.weapon import Weapon, WeaponTypes
 
 
 class AxeWeapon(Weapon):
-    """Метательный топор-бумеранг: летит к врагам, пробивает их
-    на пути туда и обратно, затем возвращается к хозяину"""
+    """Метательный топор-бумеранг: летит в случайном направлении,
+    пробивает врагов на пути туда и обратно, затем возвращается к хозяину"""
 
     def __init__(
         self,
@@ -43,7 +46,7 @@ class AxeWeapon(Weapon):
         """По кулдауну метаем топоры, каждый кадр двигаем их и ищем попадания"""
         if self.can_attack():
             self.action_after_deal_damage()
-            self.shoot(game.enemy_manager.active_enemies)
+            self.shoot()
 
         owner_center = self.owner.rect.center
         grid = game.enemy_manager.spatial_grid
@@ -54,29 +57,22 @@ class AxeWeapon(Weapon):
             if axe.has_returned(owner_center):
                 self.projectiles.remove(axe)
 
-    def shoot(self, active_enemies):
-        """Метаем топоры в сторону ближайших врагов"""
+    def shoot(self):
+        """Метаем топоры в случайных направлениях"""
         axes_to_throw = (
             self.max_projectiles + self.projectile_bonus()
             - len(self.projectiles)
         )
-        if axes_to_throw <= 0:
-            return
-
-        if not active_enemies:
-            return
-
-        nearest_enemies = sorted(
-            active_enemies, key=lambda enemy: self.owner.distance_to(enemy)
-        )[:axes_to_throw]
-
-        for enemy in nearest_enemies:
+        for _ in range(max(0, axes_to_throw)):
+            angle = random.uniform(0, math.tau)
             self.projectiles.append(
                 AxeProjectile(
                     self.owner.rect.centerx,
                     self.owner.rect.centery,
-                    enemy.rect.centerx,
-                    enemy.rect.centery,
+                    self.owner.rect.centerx
+                    + math.cos(angle) * self.max_distance,
+                    self.owner.rect.centery
+                    + math.sin(angle) * self.max_distance,
                     self.throw_speed,
                     self.max_distance,
                     radius=int(AXE_RADIUS * self.size_multiplier),
@@ -101,7 +97,7 @@ class AxeWeapon(Weapon):
 
     def get_level_up_description(self) -> str:
         parts = [f"Урон {self.damage + AXE_MULTIPLIER_DAMAGE}"]
-        if (self.level + 1) % 2 == 0:
+        if self.level + 1 == 2:
             parts.append(
                 f"топоров {self.max_projectiles + AXE_MULTIPLIER_AXES}"
             )
@@ -116,7 +112,7 @@ class AxeWeapon(Weapon):
         """Улучшение топора"""
         self.level += 1
         self.damage += AXE_MULTIPLIER_DAMAGE
-        if self.level % 2 == 0:
+        if self.level == 2:
             self.max_projectiles += AXE_MULTIPLIER_AXES
         self.max_distance += AXE_MULTIPLIER_RANGE
         self.cooldown = max(1200, self.cooldown - AXE_MULTIPLIER_COOLDOWN)

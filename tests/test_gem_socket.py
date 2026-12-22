@@ -118,14 +118,14 @@ def test_socket_load_filters_unknown_and_invalid(tmp_path):
 def test_socketed_gem_applies_to_run(tmp_path):
     meta = make_meta(tmp_path)
     meta.socket_gem("barbarian", GEM_FIRE)
-    meta.upgrade_gem("barbarian")  # уровень 2 -> шанс 40%
+    meta.upgrade_gem("barbarian")  # уровень 2 -> шанс 20%
 
     game = Game(character=BARBARIAN, meta_save=meta)
 
     fires = [e for e in game.player.elements if isinstance(e, FireElement)]
     assert len(fires) == 1
     assert fires[0].level == 2
-    assert abs(fires[0].burn_chance - 0.4) < 1e-9
+    assert abs(fires[0].burn_chance - 0.2) < 1e-9
 
 
 def test_run_without_socket_has_no_elements(tmp_path):

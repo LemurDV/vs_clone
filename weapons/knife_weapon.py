@@ -1,3 +1,6 @@
+import math
+import random
+
 from settings import (
     KNIVES_MAX_PROJECTILES,
     KNIVES_MULTIPLIER_COOLDOWN,
@@ -9,8 +12,8 @@ from weapons.weapon import Weapon, WeaponTypes
 
 
 class KnifeWeapon(Weapon):
-    """Метательные ножи: летят по прямой к точке, где был враг в момент
-    броска, без наведения; пробивают всех врагов на пути."""
+    """Метательные ножи: летят по прямой в случайном направлении,
+    без наведения; пробивают всех врагов на пути."""
 
     def __init__(
         self,
@@ -42,7 +45,7 @@ class KnifeWeapon(Weapon):
         """По кулдауну бросаем ножи, каждый кадр двигаем их и ищем попадания"""
         if self.can_attack():
             self.action_after_deal_damage()
-            self.throw_knives(game.enemy_manager.active_enemies)
+            self.throw_knives()
 
         for knife in self.projectiles[:]:
             knife.update_position()
@@ -52,27 +55,23 @@ class KnifeWeapon(Weapon):
             for enemy in knife.find_hits(game.enemy_manager.spatial_grid):
                 self.add_enemy_to_hit(enemy)
 
-    def throw_knives(self, active_enemies):
-        """Бросаем ножи по ближайшим врагам: направление фиксируется
+    def throw_knives(self):
+        """Бросаем ножи в случайных направлениях: направление фиксируется
         в момент броска, дальше нож летит по прямой"""
         knives_to_throw = (
             self.max_projectiles + self.projectile_bonus()
             - len(self.projectiles)
         )
-        if knives_to_throw <= 0 or not active_enemies:
-            return
-
-        nearest_enemies = sorted(
-            active_enemies, key=lambda enemy: self.owner.distance_to(enemy)
-        )[:knives_to_throw]
-
-        for enemy in nearest_enemies:
+        for _ in range(max(0, knives_to_throw)):
+            angle = random.uniform(0, math.tau)
             self.projectiles.append(
                 KnifeProjectile(
                     self.owner.rect.centerx,
                     self.owner.rect.centery,
-                    enemy.rect.centerx,
-                    enemy.rect.centery,
+                    self.owner.rect.centerx
+                    + math.cos(angle) * self.max_distance,
+                    self.owner.rect.centery
+                    + math.sin(angle) * self.max_distance,
                     self.knife_speed,
                     self.max_distance,
                 )

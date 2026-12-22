@@ -1,10 +1,19 @@
 import pygame
+import pytest
 
 from entities.enemies import BatEnemy
 from game import Game
 from settings import AXE_MULTIPLIER_RANGE
 from upgrades.weapons import AxeUpgrade
 from weapons.axe_weapon import AxeWeapon
+
+
+@pytest.fixture(autouse=True)
+def straight_throw(monkeypatch):
+    """Направление броска детерминировано: угол 0 - топор летит вправо"""
+    monkeypatch.setattr(
+        "weapons.axe_weapon.random.uniform", lambda a, b: 0.0
+    )
 
 
 def make_arena_with_row_of_enemies(game):
@@ -48,6 +57,36 @@ def test_axe_throws_pierces_and_returns():
     assert not axe.projectiles, "Топор не вернулся к хозяину"
 
 
+def test_axe_thrown_even_without_enemies():
+    game = Game()
+    axe, _ = make_arena_with_row_of_enemies(game)
+    game.enemy_manager.enemies.clear()
+
+    axe.last_attack_time = -10_000
+    axe.update(game)
+    assert len(axe.projectiles) == 1
+
+
+def test_axe_directions_are_random(monkeypatch):
+    import math
+
+    game = Game()
+    axe, _ = make_arena_with_row_of_enemies(game)
+    axe.max_projectiles = 2
+
+    angles = iter([0.0, math.pi])
+    monkeypatch.setattr(
+        "weapons.axe_weapon.random.uniform", lambda a, b: next(angles)
+    )
+
+    axe.last_attack_time = -10_000
+    axe.update(game)
+    assert len(axe.projectiles) == 2
+    first, second = axe.projectiles
+    assert first.velocity_x == -second.velocity_x
+    assert first.velocity_y == -second.velocity_y
+
+
 def test_axe_damage_applied_through_collision_system():
     game = Game()
     axe, enemies = make_arena_with_row_of_enemies(game)
@@ -82,8 +121,14 @@ def test_axe_level_up():
     axe.level_up()
     assert axe.damage == 6 + 3
     assert axe.max_distance == distance_before + AXE_MULTIPLIER_RANGE
-    if axe.level % 2 == 0:
+    if axe.level == 2:
         assert axe.max_projectiles == axes_before + 1
+
+    # С 3-го уровня новых топоров больше нет
+    axe.level_up()
+    axe.level_up()
+    axe.level_up()
+    assert axe.max_projectiles == 2
 
 
 def test_axe_draw_does_not_crash():

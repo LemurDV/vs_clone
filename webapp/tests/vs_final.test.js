@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import {
   STATUS_SPEC, STATUS_COLORS, createStatus, applyStatus,
   ELEMENTS, GEM_IDS, GEM_DROP_CHANCES, CRIT_COLOR, DAMAGE_COLOR,
-  WEAPONS, EVOLUTIONS, checkEvolutions,
+  WEAPONS, EVOLUTIONS, checkEvolutions, weaponDamage, ELITE, ENEMY_TYPES,
   availableUpgrades, rollScraps, rollGemDrop,
 } from '../logic.js'
 import {
@@ -154,16 +154,16 @@ describe('Тики DoT', () => {
 
 // ── Элементы (§15.1) ───────────────────────────────────────────────────────
 describe('Элементы: шансы и эффекты', () => {
-  it('кривые шансов: огонь 20%×L, яд/кровь 15%×L, потолок 1', () => {
-    expect(ELEMENTS.fire.chance(1)).toBeCloseTo(0.2, 10)
-    expect(ELEMENTS.fire.chance(5)).toBe(1)
+  it('кривые шансов: огонь 10%×L с потолком 0.5, яд/кровь 15%×L, потолок 1', () => {
+    expect(ELEMENTS.fire.chance(1)).toBeCloseTo(0.1, 10)
+    expect(ELEMENTS.fire.chance(5)).toBe(0.5)
     expect(ELEMENTS.toxic.chance(1)).toBeCloseTo(0.15, 10)
     expect(ELEMENTS.blood.chance(3)).toBeCloseTo(0.45, 10)
     expect(ELEMENTS.blood.chance(7)).toBe(1)
   })
 
-  it('урон тика: max(1, int(урон × k × L)); вода всплеск, ветер вихрь', () => {
-    expect(ELEMENTS.fire.dot(10, 2)).toBe(4)
+  it('урон тика: max(1, int(урон × k × L)); вода всплеск, ветер — крит-стат', () => {
+    expect(ELEMENTS.fire.dot(10, 2)).toBe(2)
     expect(ELEMENTS.toxic.dot(10, 1)).toBe(2)
     expect(ELEMENTS.blood.dot(10, 1)).toBe(2)
     expect(ELEMENTS.blood.dot(3, 1)).toBe(1)   // max(1, …)
@@ -172,15 +172,12 @@ describe('Элементы: шансы и эффекты', () => {
     expect(ELEMENTS.blood.effect).toBe('BLEED')
     expect(ELEMENTS.water.effect).toBeUndefined()
     expect(ELEMENTS.wind.effect).toBeUndefined()
+    expect(ELEMENTS.wind.critStep).toBe(0.03)
     expect(ELEMENTS.water.chance(1)).toBeCloseTo(0.1, 10)
     expect(ELEMENTS.water.chance(5)).toBe(0.5)
     expect(ELEMENTS.water.splash(10)).toBe(5)
     expect(ELEMENTS.water.splashRadius).toBe(50)
-    expect(ELEMENTS.wind.chance(1)).toBeCloseTo(0.15, 10)
-    expect(ELEMENTS.wind.chance(5)).toBe(0.75)
-    expect(ELEMENTS.wind.whirl(10)).toBe(2)
-    expect(ELEMENTS.wind.whirlRadius).toBe(80)
-    expect(ELEMENTS.wind.knockback).toBe(50)
+    expect(ELEMENTS.wind.critStep).toBe(0.03)
   })
 
   it('огонь на попадании: бросок шанса, враг получает BURN', () => {
@@ -271,25 +268,22 @@ describe('Элементы: шансы и эффекты', () => {
     expect(near.hp).toBe(9999)
   })
 
-  it('ветер: вихрь отбрасывает от игрока на 50px и наносит урон, дальний не тронут', () => {
+  it('ветер: пассивный стат +3% кш/ку за уровень, пер-hit эффектов нет', () => {
     const run = createRun(seqRand([]))
-    run.player.elements = { wind: 5 }
-    give(run, 'aura')
+    const critChance = run.player.critChance
+    const critDamage = run.player.critDamage
+    addElement(run, 'wind', 5)
+    // 5 уровень: +15% к шансу и урону крита
+    expect(run.player.critChance).toBeCloseTo(critChance + 0.15, 10)
+    expect(run.player.critDamage).toBeCloseTo(critDamage + 0.15, 10)
+
+    // Пер-hit эффекта у ветра больше нет: попадание ауры ничего не отбрасывает
+    const w = give(run, 'aura')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
-    const near = enemyAt(run, run.player.x + 90, run.player.y)   // в вихре (50px от цели)
-    const far = enemyAt(run, run.player.x + 340, run.player.y)
-    run.rand = seqRand([0.99, 0.99, 0.99, 0.0])   // крит не выпал, разброс ×2, вихрь сработал
+    const xBefore = e.x
     stepRun(run, 1)
-    const whirl = ELEMENTS.wind.whirl(3)   // max(1, int(3 × 0.2)) = 1
-    // Цель в эпицентре: урон вихря + отброс от игрока на 50px
-    expect(e.hp).toBe(9999 - 3 - whirl)
-    expect(e.x).toBeCloseTo(run.player.x + 90, 5)
-    // Сосед тоже в радиусе: урон и отброс ровно на 50px дальше от игрока
-    expect(near.hp).toBe(9999 - whirl)
-    expect(near.x).toBeCloseTo(run.player.x + 140, 5)
-    // Далёкий враг не тронут
-    expect(far.hp).toBe(9999)
-    expect(far.x).toBeCloseTo(run.player.x + 340, 5)
+    expect(e.hp).toBe(9999 - weaponDamage(w, run.player))
+    expect(e.x).toBe(xBefore)
   })
 })
 
@@ -547,19 +541,19 @@ describe('Снаряжение: слоты, тир, цена', () => {
     expect(equipCost('body', 14)).toEqual({ material: 'scraps_legendary', count: 5, gold: 250 })
   })
 
-  it('строка стата: проценты ×100, поножи считаются по 5 уровней', () => {
+  it('строка стата: проценты ×100, поножи без статов', () => {
     expect(equipStatLine('body', 3)).toBe('+6 HP')
     expect(equipStatLine('gloves', 3)).toBe('+3% крита')
     expect(equipStatLine('weapon', 2)).toBe('+2 урона')
     expect(equipStatLine('helmet', 2)).toBe('−3% отката')
-    expect(equipStatLine('legs', 7)).toBe('+1 снаряд')
-    expect(equipStatLine('legs', 10)).toBe('+2 снаряда')
+    expect(equipStatLine('legs', 7)).toBe('—')
+    expect(equipStatLine('legs', 10)).toBe('—')
     expect(equipStatLine('boots', 1)).toBe('+2% скорости')
     expect(equipStatLine('bracers', 4)).toBe('+12% крит. урона')
     expect(equipStatLine('shoulders', 2)).toBe('+3% размера')
   })
 
-  it('применение к забегу: HP, урон, крит, шлем ускоряет, поножи дают снаряды за 5 ур.', () => {
+  it('применение к забегу: HP, урон, крит, шлем ускоряет; поножи не дают снарядов', () => {
     const run = createRun(seqRand([]), {
       equipment: { body: 3, weapon: 2, gloves: 4, bracers: 1, helmet: 2, boots: 5, legs: 11, shoulders: 2 },
     })
@@ -572,7 +566,7 @@ describe('Снаряжение: слоты, тир, цена', () => {
     expect(p.cooldownMult).toBeCloseTo(1 - 0.03, 10)   // шлем — минус
     expect(p.speed).toBeCloseTo(2.1, 10)
     expect(p.sizeMult).toBeCloseTo(1.03, 10)
-    expect(p.bonusProjectiles).toBe(2) // 11 // 5
+    expect(p.bonusProjectiles).toBe(0) // поножи без статов
   })
 
   it('порядок старта: персонаж → дерево → снаряжение → самоцвет', () => {
@@ -706,6 +700,40 @@ describe('Стартовое оружие', () => {
     run.rand = seqRand([...Array(39).fill(0.99), 0.005])
     killEnemy(run, { id: 8, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 0, xp: 2, speed: 0, size: 35, elite: true, minion: false, rarity: 'epic' })
     expect(run.gemsArr).toHaveLength(1)
+  })
+
+  it('элита любого типа по весам спавна, свита вперемешку', () => {
+    const run = createRun(seqRand([]))
+    run.enemies.length = 0
+    run.eliteAt = 0
+    stepRun(run, 1)
+    const elite = run.enemies.find((e) => e.elite)
+    expect(elite).toBeTruthy()
+    expect(ENEMY_TYPES[elite.type]).toBeTruthy()   // любой тип из пула
+    const minions = run.enemies.filter((e) => e.minion)
+    expect(minions.length).toBeGreaterThanOrEqual(ELITE.packMin)
+    expect(minions.length).toBeLessThanOrEqual(ELITE.packMax)
+    for (const m of minions) expect(ENEMY_TYPES[m.type]).toBeTruthy()
+  })
+
+  it('мимик-сундук: монеты чаще и вдвое жирнее (обычный и элитный)', () => {
+    const run = createRun(seqRand([]))
+    // бросок 0.2: обычному мобу (шанс 0.15) монеты нет, мимику (0.5) есть
+    run.rand = seqRand([0.2, 0.99])
+    killEnemy(run, { id: 1, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 0, xp: 2, speed: 0, size: 25, elite: false, minion: false, rarity: null })
+    expect(run.coinsArr).toHaveLength(0)
+    run.rand = seqRand([0.2, 0.0])
+    killEnemy(run, { id: 2, type: 'mimic_chest', x: 0, y: 0, hp: 0, maxHp: 220, dmg: 0, xp: 40, speed: 0, size: 30, elite: false, minion: false, rarity: null })
+    expect(run.coinsArr).toHaveLength(1)
+    expect(run.coinsArr[0].value).toBe(2)   // randInt(1,3)=1 × 2
+
+    // Элитный мимик: количество монет как у любой элиты, ценность ×2
+    // (1 бросок количества + 3 броска на монету: x, y, ценность)
+    run.rand = seqRand([...Array(10).fill(0)])
+    killEnemy(run, { id: 3, type: 'mimic_chest', x: 0, y: 0, hp: 0, maxHp: 220, dmg: 0, xp: 40, speed: 0, size: 35, elite: true, minion: false, rarity: 'rare' })
+    const eliteCoins = run.coinsArr.slice(1)
+    expect(eliteCoins.length).toBe(3)   // count: randInt(3,5) при rand 0 → 3
+    expect(eliteCoins.every((c) => c.value === 2)).toBe(true)
   })
 })
 

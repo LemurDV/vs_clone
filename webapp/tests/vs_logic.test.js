@@ -83,7 +83,7 @@ describe('Множители сложности', () => {
 describe('Спавн', () => {
   it('таблица врагов из спецификации', () => {
     expect(ENEMY_TYPES.slime).toMatchObject({ w: 25, h: 25, hp: 60, dmg: 8, xp: 2, speed: 0.5, weight: 50 })
-    expect(ENEMY_TYPES.mimic_chest).toMatchObject({ hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 4 })
+    expect(ENEMY_TYPES.mimic_chest).toMatchObject({ hp: 220, dmg: 20, xp: 40, speed: 0.35, weight: 2 })
     expect(ENEMY_TYPES.caster.ranged).toBe(true)
     expect(ENEMY_TYPES.skeleton_archer.ranged).toBe(true)
   })
@@ -162,13 +162,13 @@ describe('Пул апгрейдов', () => {
     expect(p.weapons.knives).toMatchObject({ level: 5, damage: 11, cooldown: 300, count: 3 })
   })
 
-  it('пуля: +2 урона, +1 пуля, откат −30 без пола; топор: +3, чётный +1, дистанция +25, пол 1200', () => {
+  it('пуля: +2 урона, +1 пуля, откат −30 без пола; топор: +3, на 2-м уровне +1, дистанция +25, пол 1200', () => {
     const p = freshPlayer()
     for (let i = 0; i < 5; i++) applyUpgrade(p, 'magic_bullet')
     expect(p.weapons.magic_bullet).toMatchObject({ level: 5, damage: 15, cooldown: 880, count: 7 })
     const a = freshPlayer()
     for (let i = 0; i < 5; i++) applyUpgrade(a, 'axe')
-    expect(a.weapons.axe).toMatchObject({ level: 5, damage: 18, cooldown: 1600, count: 3, maxDist: 225 })
+    expect(a.weapons.axe).toMatchObject({ level: 5, damage: 18, cooldown: 1600, count: 2, maxDist: 225 })
   })
 
   it('свежему игроку доступны 7 оружий и все пассивки', () => {

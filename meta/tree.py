@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 from meta.equipment import EQUIPMENT_SLOT_IDS, EQUIPMENT_STATS
-from settings.equipment import PROJECTILE_BONUS_EVERY_LEVELS
 
 
 @dataclass(frozen=True)
@@ -144,7 +143,10 @@ def apply_equipment_stats(meta_save, game):
         if level <= 0:
             continue
 
-        stat = EQUIPMENT_STATS[slot_id]
+        stat = EQUIPMENT_STATS.get(slot_id)
+        if stat is None:
+            # Слот без статов (поножи): прокачивается, но на забег не влияет
+            continue
         bonus = stat["per_level"] * level
         if slot_id == "body":
             bonus = int(bonus)
@@ -164,8 +166,3 @@ def apply_equipment_stats(meta_save, game):
         elif slot_id == "helmet":
             # per_level отрицательный: множитель кулдаунов снижается
             player.cooldown_multiplier += bonus
-        elif slot_id == "legs":
-            # +1 снаряд за каждые PROJECTILE_BONUS_EVERY_LEVELS уровней
-            player.bonus_projectiles += (
-                level // PROJECTILE_BONUS_EVERY_LEVELS * stat["per_level"]
-            )

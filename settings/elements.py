@@ -1,18 +1,19 @@
 # Элементы (самоцветы): эффекты, масштабируемые уровнем самоцвета
 FIRE_MAX_LEVEL = 5
 
-# Базовый шаг эффекта: за каждый уровень самоцвета +20% к шансу поджога
-# и +20% урона оружия в тик горения
-FIRE_EFFECT_STEP = 0.2
+# Базовый шаг эффекта: за каждый уровень самоцвета +10% к шансу поджога
+# и +10% урона оружия в тик горения; на 5 уровне - потолок 50%
+FIRE_EFFECT_STEP = 0.1
+FIRE_MAX_CHANCE = 0.5
 
 
 def fire_burn_chance(level: int) -> float:
-    """Шанс поджога при попадании (уровень 1 - 20%, уровень 5 - 100%)"""
-    return min(1.0, FIRE_EFFECT_STEP * level)
+    """Шанс поджога при попадании (уровень 1 - 10%, уровень 5 - 50%)"""
+    return min(FIRE_MAX_CHANCE, FIRE_EFFECT_STEP * level)
 
 
 def fire_burn_damage_ratio(level: int) -> float:
-    """Доля урона оружия в одном тике горения"""
+    """Доля урона оружия в одном тике горения (уровень 5 - 50%)"""
     return FIRE_EFFECT_STEP * level
 
 
@@ -60,16 +61,10 @@ def water_splash_chance(level: int) -> float:
     return min(1.0, WATER_CHANCE_STEP * level)
 
 
-# Ветер: вихрь - отброс и урон всем врагам вокруг точки попадания
+# Ветер: пассивный стат - +3% к шансу и урону крита за уровень самоцвета
+# (5 уровень - 15%)
 WIND_MAX_LEVEL = 5
-WIND_CHANCE_STEP = 0.15  # шанс вихря за уровень (5 ур. - 75%)
-WIND_RADIUS = 80  # радиус вихря, px
-WIND_KNOCKBACK_DISTANCE = 50  # отброс от игрока, px
-WIND_DAMAGE_RATIO = 0.2  # доля урона удара врагам в вихре
-
-
-def wind_whirl_chance(level: int) -> float:
-    return min(1.0, WIND_CHANCE_STEP * level)
+WIND_CRIT_STEP = 0.03
 
 
 # Самоцветы: по камню на каждый элемент. Камень вставляется в сокет
