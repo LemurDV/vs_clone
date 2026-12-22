@@ -1,0 +1,35 @@
+plans/2026-12-21-d3-equipment-items.md
+  s_9944a987e1caca::t_4cff3bc343268c 43-44
+webapp/logic.js
+  s_6f644bda1d3e47::t_6d6fc4526e821a 323-464
+webapp/meta.js
+  s_6f644bda1d3e47::t_9032953bf60a3a 2-7,104,106,113,115-122,126-129,131-138,141-142,145-155,158-166,169-177,180-189,193-208,298-302,304-311,313,322-354,356
+webapp/run.js
+  s_6f644bda1d3e47::t_18815345bf46d6 12-17,26-27,35-39,69,73,87,253-260,732-742
+webapp/scene.js
+  s_6f644bda1d3e47::t_a30aae92441de1 7,9-10,321-336,407
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89d2a92d193fba7ab9611927ab2ecbdf7869e2eb",
+  "prompts": {},
+  "sessions": {
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_9944a987e1caca": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d67637c9bffeoZ7942dyu7RPa6",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
