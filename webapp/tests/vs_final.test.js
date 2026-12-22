@@ -358,7 +358,7 @@ describe('Косы-эволюции (§14.4)', () => {
     expect(inDeadZone.hp).toBe(9999)
     expect(behind.hp).toBe(9999)
     expect(run.swings).toHaveLength(1)
-    expect(run.swings[0]).toMatchObject({ range: 110, half: 60, inner: 35 })
+    expect(run.swings[0]).toMatchObject({ range: 80, half: 60, inner: 35 })
   })
 })
 

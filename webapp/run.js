@@ -75,6 +75,7 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
     pops: [],
     swings: [],
     arcs: [],
+
     spawnAt: SPAWN.intervalMs,
     eliteAt: ELITE.intervalMs,
     regenAt: 5000,
@@ -342,7 +343,7 @@ function spawnProjectile(state, key, w, target, volleyIndex = 0) {
     state.projectiles.push({
       id, kind: 'ball', weapon: key, x: p.x, y: p.y,
       vx: Math.cos(angle) * w.speed, vy: Math.sin(angle) * w.speed,
-      speed: w.speed, traveled: 0, maxDist: BALL_MAX_DIST,
+      speed: w.speed, traveled: 0, maxDist: BALL_MAX_DIST, lastPulse: -Infinity,
       radius: w.radius * p.sizeMult,
     })
   }
@@ -503,30 +504,8 @@ function updateAreaWeapons(state) {
   applyBatches(state, hits)
 }
 
-// Цепная молния: ≤chainHops прыжков к ближайшему незадействованному врагу
-// в chainRange, int(урон × 0.7) за прыжок, стоп когда урон < 1 (§14.1)
-function chainLightning(state, hits, w, from) {
-  const p = state.player
-  const used = new Set([from.id])
-  let dmg = weaponDamage(w, p)
-  let cur = from
-  for (let hop = 0; hop < w.chainHops; hop++) {
-    let best = null
-    let bestD = Infinity
-    for (const e of state.enemies) {
-      if (e.hp <= 0 || used.has(e.id)) continue
-      const d = dist(e, cur)
-      if (d <= w.chainRange && d < bestD) { bestD = d; best = e }
-    }
-    if (!best) break
-    dmg = Math.trunc(dmg * 0.7)
-    if (dmg < 1) break
-    used.add(best.id)
-    pushHit(hits, w.key, best, dmg)
-    state.arcs.push({ id: state.nextId++, x1: cur.x, y1: cur.y, x2: best.x, y2: best.y, until: state.t + 3 * FRAME_MS })
-    cur = best
-  }
-}
+// Цепной молнии-механики больше нет: шар бьёт пульсами по окружении,
+// но каждый задетый враг получает дугу-вспышку от шара (§14.1)
 
 function updateProjectiles(state) {
   const p = state.player
@@ -559,13 +538,18 @@ function updateProjectiles(state) {
       pr.x += pr.vx
       pr.y += pr.vy
       pr.traveled += pr.speed
-      for (const e of state.enemies) {
-        if (e.hp <= 0) continue
-        if (dist(pr, e) < Math.max(pr.radius, e.size / 2)) {
-          pr.dead = true
+      // Пульс: урон всем врагам в радиусе, шар не гаснет об врагов (§14.1);
+      // к каждому задетому - дуга-вспышка молнии
+      if (state.t - pr.lastPulse >= w.pulseMs) {
+        pr.lastPulse = state.t
+        for (const e of state.enemies) {
+          if (e.hp <= 0) continue
+          if (dist(pr, e) > w.pulseRadius + e.size / 2) continue
           pushHit(hits, pr.weapon, e, weaponDamage(w, p))
-          chainLightning(state, hits, w, e)
-          break
+          state.arcs.push({
+            id: state.nextId++, x1: pr.x, y1: pr.y, x2: e.x, y2: e.y,
+            until: state.t + 3 * FRAME_MS,
+          })
         }
       }
       if (pr.traveled >= pr.maxDist) pr.dead = true
@@ -759,6 +743,7 @@ export function stepRun(state, frames = 1) {
     updateAreaWeapons(state)
     updateProjectiles(state)
     state.swings = state.swings.filter((s) => s.until > state.t)
+    state.pops = state.pops.filter((f) => f.until > state.t)
     state.arcs = state.arcs.filter((a) => a.until > state.t)
 
     for (const pr of state.eProjectiles) {

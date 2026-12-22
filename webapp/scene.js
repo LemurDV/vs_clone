@@ -282,6 +282,9 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
       for (const pr of S.run.projectiles) {
         if (pr.kind !== 'ball') continue
         const r = pr.radius + Math.sin((S.run.t + pr.id * 137) / 120) * 2   // пульс ±2 px
+        // Круг пульса: слабое свечение показывает радиус урона
+        g.fillStyle(0x4040ff, 0.12)
+        g.fillCircle(pr.x, pr.y, S.run.player.weapons[pr.weapon]?.pulseRadius || 60)
         g.fillStyle(0x0000ff, 0.8)
         g.fillCircle(pr.x, pr.y, r)
         g.fillStyle(0x8080ff, 0.9)
@@ -293,6 +296,7 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
           g.fillRect(pr.x + Math.cos(a) * d, pr.y + Math.sin(a) * d, 1, 1)
         }
       }
+      // Дуги молний от пульса шара: живут 3 кадра
       for (const arc of S.run.arcs) {
         g.lineStyle(3, 0x64c8ff, 0.9)
         g.beginPath(); g.moveTo(arc.x1, arc.y1); g.lineTo(arc.x2, arc.y2); g.strokePath()

@@ -54,6 +54,12 @@ POOL_ROW_STEP = 76
 POOL_FIRST_Y = 150
 POOL_MAX_ROWS = 5
 
+# Панель суммарных бонусов экипировки слева от манекена
+BONUS_X = 10
+BONUS_Y = 190
+BONUS_WIDTH = 185
+BONUS_LINE_STEP = 2
+
 RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
 
 
@@ -342,6 +348,35 @@ class InventoryMenu(ButtonMenu):
         lines.extend(self._affix_line(affix) for affix in item.affixes)
         return lines, rarity
 
+    def _bonus_totals(self) -> dict[str, float]:
+        """Сумма аффиксов надетых предметов героя по каждому стату"""
+        totals: dict[str, float] = {}
+        for item in self.meta_save.item_equipped.get(
+            self.selected_character.id, {}
+        ).values():
+            for affix in item.affixes:
+                totals[affix.stat_id] = (
+                    totals.get(affix.stat_id, 0) + affix.value
+                )
+        return totals
+
+    def _bonus_lines(self) -> list[str]:
+        """Строки панели бонусов: суммированные статы экипировки"""
+        totals = self._bonus_totals()
+        if not totals:
+            return ["Нет бонусов"]
+        lines = []
+        for stat_id, total in totals.items():
+            short = AFFIX_STAT_NAMES[stat_id][1]
+            if stat_id == "cooldown":
+                # Откат применяется отрицательно - показываем снижение
+                lines.append(f"{short} -{total * 100:g}%")
+            elif stat_id in PERCENT_STATS:
+                lines.append(f"{short} +{total * 100:g}%")
+            else:
+                lines.append(f"{short} +{total:g}")
+        return lines
+
     def draw(self, screen):
         self._draw_background(screen)
         for button in self.buttons:
@@ -349,6 +384,18 @@ class InventoryMenu(ButtonMenu):
         self._draw_slot_contents(screen)
         self._draw_pool(screen)
         self._draw_socket_content(screen)
+        self._draw_bonus_panel(screen)
+
+    def _draw_bonus_panel(self, screen):
+        """Суммарные бонусы экипировки слева от манекена"""
+        title = self.slot_font.render("Бонусы героя", True, (255, 255, 255))
+        screen.blit(title, (BONUS_X, BONUS_Y))
+
+        line_y = BONUS_Y + title.get_height() + 4
+        for line in self._bonus_lines():
+            surface = self.tiny_font.render(line, True, (200, 200, 200))
+            screen.blit(surface, (BONUS_X, line_y))
+            line_y += surface.get_height() + BONUS_LINE_STEP
 
     def _draw_socket_content(self, screen):
         rect = pygame.Rect(*SOCKET_RECT)

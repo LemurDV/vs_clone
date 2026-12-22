@@ -2,7 +2,7 @@ import pygame
 
 from meta.characters import CHARACTERS
 from meta.equipment import ARMOR_MATERIALS
-from meta.items import roll_item
+from meta.items import ItemAffix, roll_item
 from meta.save import MetaSave
 from settings import REROLL_COST, SALVAGE_REWARDS
 from ui.inventory_menu import InventoryMenu
@@ -12,6 +12,42 @@ from ui.salvage_menu import SalvageMenu
 
 def make_meta(tmp_path):
     return MetaSave(str(tmp_path / "meta_save.json"))
+
+
+def test_inventory_menu_bonus_lines_without_equipment(tmp_path):
+    menu = InventoryMenu(make_meta(tmp_path))
+    assert menu._bonus_lines() == ["Нет бонусов"]
+
+
+def test_inventory_menu_bonus_lines_sum_equipment_affixes(tmp_path):
+    import dataclasses
+
+    meta = make_meta(tmp_path)
+    first = roll_item("gloves", "white")
+    second = roll_item("body", "white")
+    first = dataclasses.replace(
+        first,
+        affixes=(ItemAffix("base_damage", 2), ItemAffix("crit_chance", 0.03)),
+    )
+    second = dataclasses.replace(
+        second,
+        affixes=(ItemAffix("base_damage", 3), ItemAffix("crit_chance", 0.02)),
+    )
+    meta.bank_items([first, second])
+    menu = InventoryMenu(meta)
+    menu._click_item(first.uid)
+    menu._click_item(second.uid)
+
+    # Одинаковые статы нескольких предметов суммируются
+    lines = menu._bonus_lines()
+    assert "урон +5" in lines
+    assert "крит.шанс +5%" in lines
+
+    # Переключение героя: у него экипировки нет, у варвара всё на месте
+    menu._select_character(CHARACTERS[1])
+    assert menu._bonus_lines() == ["Нет бонусов"]
+    menu._select_character(CHARACTERS[0])
+    assert "урон +5" in menu._bonus_lines()
 
 
 def test_inventory_menu_builds_and_draws_empty(tmp_path):

@@ -3,13 +3,13 @@ import random
 
 import pygame
 
-from settings import BLUE, ENEMY_HALF_SIZE_MARGIN
+from settings import BLUE
 
 
 class LightningBallProjectile:
-    """Шар молний: летит по прямой в случайном направлении (без наведения),
-    бьёт первого задетого врага (цепную молнию запускает оружие) и гаснет,
-    пролетев максимальную дистанцию."""
+    """Шар молний: летит по прямой в случайном направлении (без наведения)
+    и не гаснет об врагов; урон по окружении наносит пульсами (считает
+    оружие). Гаснет, пролетев максимальную дистанцию."""
 
     def __init__(self, x, y, angle, damage, speed, max_distance):
         self.x = float(x)
@@ -25,7 +25,8 @@ class LightningBallProjectile:
         self.rect = pygame.Rect(x - 10, y - 10, 20, 20)
         self.pulse_time = 0  # Для пульсации
         self.active = True
-        self.hit_enemies = set()
+        # Первый пульс - сразу при появлении
+        self.last_pulse_at = -10**9
 
     def update_position(self):
         """Движение по прямому вектору, заданному в момент выстрела"""
@@ -37,25 +38,6 @@ class LightningBallProjectile:
         self.rect.center = (int(self.x), int(self.y))
         if self.distance_traveled >= self.max_distance:
             self.active = False
-
-    def find_hits(self, grid) -> list:
-        """Враги, которых шар задел в этом кадре (без повторов)"""
-        candidates = grid.query(
-            self.x, self.y, self.radius + ENEMY_HALF_SIZE_MARGIN
-        )
-        hits = []
-        for enemy in candidates:
-            if not enemy.active or enemy in self.hit_enemies:
-                continue
-            if (
-                math.hypot(
-                    enemy.rect.centerx - self.x, enemy.rect.centery - self.y
-                )
-                <= self.radius + enemy.radius
-            ):
-                self.hit_enemies.add(enemy)
-                hits.append(enemy)
-        return hits
 
     def draw(self, screen, camera):
         """Рисуем шар молнии с эффектом пульсации"""

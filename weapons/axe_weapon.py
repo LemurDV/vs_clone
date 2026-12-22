@@ -43,7 +43,7 @@ class AxeWeapon(Weapon):
             max_level=max_level,
         )
 
-        self.attack_range = 110
+        self.attack_range = 80
         self.attack_min_range = AXE_INNER_RANGE
         self.attack_angle = 120
         self.attack_duration = 350

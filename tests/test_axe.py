@@ -31,10 +31,10 @@ def test_axe_hits_sector_and_skips_dead_zone():
     game.player.weapons.clear()
     game.player.add_weapon(axe)
 
-    in_sector = BatEnemy(x=470, y=300)   # 70 пкс вправо - в секторе
-    dead_zone = BatEnemy(x=420, y=300)   # 20 пкс вправо - мёртвая зона
-    behind = BatEnemy(x=330, y=300)      # 70 пкс влево - за углом сектора
-    too_far = BatEnemy(x=600, y=300)     # 200 пкс вправо - вне радиуса
+    in_sector = BatEnemy(x=460, y=300)   # центр в ~71 пкс вправо - в секторе
+    dead_zone = BatEnemy(x=410, y=300)   # центр в ~22 пкс вправо - мёртвая зона
+    behind = BatEnemy(x=330, y=300)      # ~71 пкс влево - за углом сектора
+    too_far = BatEnemy(x=580, y=300)     # ~192 пкс вправо - вне радиуса
     enemies = [in_sector, dead_zone, behind, too_far]
     game.enemy_manager.enemies.extend(enemies)
     game.enemy_manager.refresh_active()

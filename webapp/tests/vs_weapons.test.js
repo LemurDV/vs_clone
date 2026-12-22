@@ -56,7 +56,7 @@ describe('Таблица оружия §14.1', () => {
       maxLevel: 10, level1: { damage: 3, cooldown: 2200, count: 1, length: 75, width: 6, sweepMs: 3000, gateMs: 500 },
     })
     expect(WEAPONS.lightning_ball).toMatchObject({
-      maxLevel: 5, level1: { damage: 2, cooldown: 800, count: 1, maxCount: 1, speed: 3, radius: 10, chainRange: 150, chainHops: 3 },
+      maxLevel: 5, level1: { damage: 2, cooldown: 800, count: 1, maxCount: 1, speed: 3, radius: 10, pulseMs: 500, pulseRadius: 60 },
     })
     expect(WEAPONS.scythe).toMatchObject({ maxLevel: 6, level1: { damage: 5, cooldown: 1200, range: 80, angle: 60, swingMs: 300 } })
   })
@@ -85,11 +85,11 @@ describe('Прокачка §14.2', () => {
     expect(w.count).toBe(1)
   })
 
-  it('шаровая молния: шаров всегда 1, +1 урона, −50 мс (пол 700); чётный +1 цепь, 5-й +30 радиуса цепи', () => {
+  it('шаровая молния: шаров всегда 1, +1 урона, −50 мс (пол 700); чётный +10 радиуса пульса', () => {
     const p = freshPlayer()
     for (let i = 0; i < 5; i++) applyUpgrade(p, 'lightning_ball')
     expect(p.weapons.lightning_ball).toMatchObject({
-      level: 5, damage: 6, cooldown: 700, count: 1, chainHops: 5, chainRange: 180,
+      level: 5, damage: 6, cooldown: 700, count: 1, pulseRadius: 80,
     })
   })
 
@@ -121,7 +121,7 @@ describe('Подписи карт §14.3', () => {
     expect(weaponDelta('laser_beam', 2)).toBe('+1 урона · +1 длины · +1 ширины · −30 мс')
     expect(weaponDelta('laser_beam', 4)).toBe('+1 урона · +1 луч · +1 длины · −30 мс')
     expect(weaponDelta('lightning_ball', 0)).toBe('урон 2 · откат 800 мс')
-    expect(weaponDelta('lightning_ball', 1)).toBe('+1 урона · +1 цепи · −50 мс')
+    expect(weaponDelta('lightning_ball', 1)).toBe('+1 урона · +10 радиуса · −50 мс')
     expect(weaponDelta('scythe', 1)).toBe('+1 урона · +10 пкс · +20° · −30 мс')
   })
 
@@ -231,39 +231,34 @@ describe('Лазер в забеге', () => {
 })
 
 describe('Шаровая молния в забеге', () => {
-  it('всплеск и цепь: 70% за прыжок, стоп на уроне < 1, дальние не задеты', () => {
-    const run = bareRun(seqRand([]))
-    const w = give(run, 'lightning_ball')
-    w.count = 1   // один шар, чтобы цепь шла от выбранной цели
-    const p = run.player
-    const a = enemyAt(run, p.x + 30, p.y)
-    const b = enemyAt(run, p.x + 70, p.y)
-    const c = enemyAt(run, p.x + 90, p.y + 5)
-    const d = enemyAt(run, p.x + 110, p.y)
-    const far = enemyAt(run, p.x + 500, p.y)
-    stepRun(run, 6)   // шар летит 3 пкс/кадр, всплеск у цели на 6-м кадре
-    expect(9999 - a.hp).toBe(weaponDamage(w, p))          // 3
-    expect(9999 - b.hp).toBe(2)                            // int(3×0.7)
-    expect(9999 - c.hp).toBe(1)                            // int(2×0.7)
-    expect(d.hp).toBe(9999)                                // int(1×0.7)=0 < 1 — стоп
-    expect(far.hp).toBe(9999)
-    expect(run.arcs).toHaveLength(2)                       // вспышки цепи живут 3 кадра
-    stepRun(run, 6)
-    expect(run.arcs).toHaveLength(0)
-  })
-
-  it('прыжков не больше max_chain_targets', () => {
+  it('пульс: урон всем рядом, не гаснет об врагов, повтор по кулдауну', () => {
     const run = bareRun(seqRand([]))
     const w = give(run, 'lightning_ball')
     w.count = 1
-    w.damage = 100   // урон с запасом, чтобы упереться в лимит прыжков
     const p = run.player
-    const chain = [30, 70, 90, 110, 130].map((dx, i) => enemyAt(run, p.x + dx, p.y + (i > 1 ? 5 : 0)))
-    stepRun(run, 12)
-    const hits = chain.map((e) => 9999 - e.hp)
-    expect(hits[0]).toBe(101)   // всплеск
-    expect(hits.slice(1, 4)).toEqual([70, 49, 34])   // 3 прыжка — потолок
-    expect(hits[4]).toBe(0)     // 4-й прыжок запрещён
+    const a = enemyAt(run, p.x + 30, p.y)
+    const b = enemyAt(run, p.x + 50, p.y)
+    const far = enemyAt(run, p.x + 200, p.y)
+    const dmg = weaponDamage(w, p)
+    stepRun(run, 1)   // первый пульс - сразу при появлении шара
+    expect(9999 - a.hp).toBe(dmg)
+    expect(9999 - b.hp).toBe(dmg)
+    expect(far.hp).toBe(9999)
+    expect(run.projectiles).toHaveLength(1)   // шар жив - не гаснет об врагов
+    expect(run.arcs).toHaveLength(2)          // дуга к каждому задетому
+    stepRun(run, 29)   // t ≈ 500 мс - кулдаун пульса ещё не истёк
+    expect(run.arcs).toHaveLength(0)          // вспышки погасли через 3 кадра
+    expect(9999 - a.hp).toBe(dmg)
+    stepRun(run, 2)    // t ≈ 533 мс - второй пульс
+    expect(9999 - a.hp).toBe(2 * dmg)
+    expect(run.projectiles).toHaveLength(1)
+  })
+
+  it('шар гаснет на максимальной дистанции', () => {
+    const run = bareRun(seqRand([]))
+    give(run, 'lightning_ball')
+    stepRun(run, 100)   // 300 пкс / 3 пкс за кадр = 100 кадров
+    expect(run.projectiles).toHaveLength(0)
   })
 })
 
