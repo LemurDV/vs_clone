@@ -1,23 +1,16 @@
 import pygame
 
 from assets.cache import get_image
-from entities.equipment_art import get_equipment_icon
 from meta.characters import CHARACTERS
-from meta.equipment import (
-    ARMOR_MATERIALS,
-    EQUIPMENT_SLOT_IDS,
-    EQUIPMENT_SLOTS,
-    EQUIPMENT_STATS,
-    MAX_EQUIPMENT_LEVEL,
-    NOT_IMPLEMENTED_SLOTS,
-    tier_for_level,
-    upgrade_cost,
-)
+from meta.equipment import ARMOR_MATERIALS, EQUIPMENT_SLOTS
+from meta.items import item_display_name
 from settings import (
+    AFFIX_STAT_NAMES,
     FIRE_MAX_LEVEL,
     GEM_IDS,
     GEM_SPRITES,
     GEM_UI_NAMES,
+    ITEM_RARITIES,
     SCREEN_WIDTH,
     gem_upgrade_cost,
 )
@@ -25,10 +18,8 @@ from ui.button import Button
 from ui.button_menu import ButtonMenu
 
 
-# Раскладка слотов-манекена в стиле Diablo 3: три ровные колонны,
-# у каждого слота свой размер как на манекене: шлем почти квадрат,
-# тело длинное, поножи/обувь средние, оружие вытянутое, перчатки
-# на одном уровне с наручами
+# Раскладка слотов-манекена как в экипировке: три ровные колонны,
+# у каждого слота свой размер как на манекене
 SLOT_LAYOUT = [
     ("shoulders", 205, 186, 96, 64),
     ("helmet", 352, 186, 96, 72),
@@ -40,7 +31,7 @@ SLOT_LAYOUT = [
     ("boots", 352, 466, 96, 84),
 ]
 
-ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS + NOT_IMPLEMENTED_SLOTS}
+ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS}
 
 # Кубик сокета самоцвета - под слотом оружия
 SOCKET_RECT = (205, 496, 96, 56)
@@ -50,34 +41,47 @@ GEM_CHOICE_CELL_WIDTH = 104
 GEM_CHOICE_CELL_HEIGHT = 40
 GEM_CHOICE_Y = 446
 
+# Процентные статы аффиксов; откат оружия снижается - с минусом
+PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown"}
 
-class EquipmentMenu(ButtonMenu):
-    """Экипировка героя: манекен в стиле D3, проточка кусками и золотом.
+# Пул инвентаря справа от манекена: ряды предметов
+POOL_X = 620
+POOL_ROW_WIDTH = 168
+POOL_ROW_HEIGHT = 72
+POOL_ROW_STEP = 76
+POOL_FIRST_Y = 150
+POOL_MAX_ROWS = 5
 
-    Вся информация слота - внутри его кубика: имя, уровень,
-    цена следующей проточки и прирост стата. Иконка предмета
-    в цвете тира - фоном кубика, рамка кубика - тоже в цвете тира:
-    редкость видна сразу.
+RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
+
+
+class InventoryMenu(ButtonMenu):
+    """Инвентарь героя: манекен с надетыми предметами и общий пул.
+
+    Каждый слот манекена показывает надетый предмет с аффиксами
+    в цвете редкости - редкость видна сразу. Клик по занятому слоту
+    снимает предмет в пул, клик по предмету пула надевает его
+    в свой слот (прежний предмет слота возвращается в пул).
     """
 
     def __init__(self, meta_save):
-        super().__init__("ЭКИПИРОВКА")
+        super().__init__("ИНВЕНТАРЬ")
         self.meta_save = meta_save
         self.selected_character = CHARACTERS[0]
-        # Выбор появляется после клика: по умолчанию ничего не подсвечено
-        self.selected_slot = None
         # Выбор типа камня для пустого сокета (несколько типов камней)
         self.choosing_gem = False
         # Шрифты кубиков: имя покрупнее, служебные строки мелкие
         self.slot_font = pygame.font.Font(None, 22)
         self.tiny_font = pygame.font.Font(None, 14)
         self._slot_buttons: dict[str, Button] = {}
+        self._pool_buttons: dict[int, Button] = {}
         self._build_buttons()
 
     def _build_buttons(self):
         self.gold_label = self._materials_label()
         self.buttons = []
         self._slot_buttons = {}
+        self._pool_buttons = {}
 
         # Ряд выбора героя: 4 узких ячейки, чтобы герои влезли в экран
         hero_cell_width, hero_cell_gap = 170, 25
@@ -97,32 +101,19 @@ class EquipmentMenu(ButtonMenu):
                 )
             )
 
-        # Кубики слотов манекена: реализованные прокачиваются кликом,
-        # остальные серые и заблокированы; текст рисуется поверх кнопки
+        # Кубики слотов манекена: клик по занятому слоту снимает предмет
         for slot_id, x, y, width, height in SLOT_LAYOUT:
-            slot = ALL_SLOTS[slot_id]
-            if slot_id in EQUIPMENT_SLOT_IDS:
-                affordable = self.meta_save.can_upgrade_equipment(
-                    self.selected_character.id, slot_id
-                )
-                level = self.meta_save.equipment_level(
-                    self.selected_character.id, slot_id
-                )
-                disabled = level >= MAX_EQUIPMENT_LEVEL or not affordable
-                on_click = lambda picked=slot_id: self._click_slot(picked)
-            else:
-                disabled = True
-                on_click = lambda: None
-
+            equipped = self.meta_save.equipped_item(
+                self.selected_character.id, slot_id
+            )
             button = self.make_button(
                 x,
                 y,
                 width,
                 height,
                 "",
-                on_click,
-                disabled=disabled,
-                selected=self.selected_slot == slot_id,
+                lambda picked=slot_id: self._click_slot(picked),
+                disabled=equipped is None,
             )
             self.buttons.append(button)
             self._slot_buttons[slot_id] = button
@@ -163,8 +154,28 @@ class EquipmentMenu(ButtonMenu):
                     )
                 )
 
+        # Ряды пула инвентаря: клик по предмету надевает его на героя
+        for row, item in enumerate(self.meta_save.inventory[:POOL_MAX_ROWS]):
+            button = self.make_button(
+                POOL_X,
+                POOL_FIRST_Y + row * POOL_ROW_STEP,
+                POOL_ROW_WIDTH,
+                POOL_ROW_HEIGHT,
+                "",
+                lambda picked=item.uid: self._click_item(picked),
+            )
+            self.buttons.append(button)
+            self._pool_buttons[item.uid] = button
+
         self.buttons.append(
-            self.make_button(640, 540, 140, 36, "Назад", self.go_back)
+            self.make_button(
+                POOL_X,
+                POOL_FIRST_Y + POOL_MAX_ROWS * POOL_ROW_STEP + 6,
+                POOL_ROW_WIDTH,
+                36,
+                "Назад",
+                self.go_back,
+            )
         )
 
     def _owned_gem_ids(self) -> list[str]:
@@ -207,7 +218,7 @@ class EquipmentMenu(ButtonMenu):
                 # Один тип камней - вставляем сразу
                 changed = self.meta_save.socket_gem(character_id, owned[0])
             else:
-                # Несколько типов - открываем выбор камня
+                # Несколько типов - открывает выбор камня
                 self.choosing_gem = True
                 changed = False
         if changed:
@@ -253,50 +264,57 @@ class EquipmentMenu(ButtonMenu):
         self._build_buttons()
 
     def _click_slot(self, slot_id: str):
-        self.selected_slot = slot_id
-        if self.meta_save.upgrade_equipment(self.selected_character.id, slot_id):
+        """Клик по занятому слоту: снять предмет в пул инвентаря"""
+        if self.meta_save.unequip_item(self.selected_character.id, slot_id):
             self.meta_save.save()
         self._build_buttons()
 
-    def _stat_value(self, slot_id: str, level: int) -> str:
-        """Текущий показатель стата - что даёт эта экипировка сейчас"""
-        stat = EQUIPMENT_STATS.get(slot_id)
-        if stat is None:
-            # Слот без статов (поножи)
-            return "—"
+    def _click_item(self, uid: int):
+        """Клик по предмету пула: надеть на выбранного героя.
 
-        unit = stat.get("unit")
-        total = stat["per_level"] * level
-        if unit == "percent":
-            return f"{total * 100:g}% {stat['short']}"
-        return f"+{total:g} {stat['short']}"
+        Предмет не подходит (занят в другом месте и т.п.) - без действий.
+        """
+        if not self.meta_save.equip_item(self.selected_character.id, uid):
+            return
+        self.meta_save.save()
+        self._build_buttons()
 
-    def _slot_lines(self, slot_id: str) -> list[str]:
-        """Строки текста внутри кубика слота (компактно, для узкого кубика)"""
+    def _affix_line(self, affix) -> str:
+        """Строка аффикса: короткое имя стата, затем значение"""
+        short = AFFIX_STAT_NAMES[affix.stat_id][1]
+        if affix.stat_id not in PERCENT_STATS:
+            return f"{short} +{affix.value:g}"
+        if affix.stat_id == "cooldown":
+            # Откат применяется отрицательно - показываем снижение
+            return f"{short} -{affix.value * 100:g}%"
+        return f"{short} +{affix.value * 100:g}%"
+
+    def _slot_content(self, slot_id: str) -> tuple[list[str], object | None]:
+        """Строки кубика слота и редкость надетого предмета (None - пусто)"""
         slot = ALL_SLOTS[slot_id]
-        if slot_id not in EQUIPMENT_SLOT_IDS:
-            return [slot.short_name, "в разработке"]
-
-        level = self.meta_save.equipment_level(
+        item = self.meta_save.equipped_item(
             self.selected_character.id, slot_id
         )
-        stat_line = self._stat_value(slot_id, level)
-        if level >= MAX_EQUIPMENT_LEVEL:
-            return [slot.short_name, stat_line, "МАКС"]
+        if item is None:
+            return [slot.short_name, "Пусто"], None
+        rarity = RARITY_BY_ID[item.rarity]
+        lines = [slot.short_name, item_display_name(item)]
+        lines.extend(self._affix_line(affix) for affix in item.affixes)
+        return lines, rarity
 
-        material_id, count, gold = upgrade_cost(level)
-        material = ARMOR_MATERIALS[material_id]
-        return [
-            slot.short_name,
-            stat_line,
-            f"{count} {material.short_name}+{gold}з",
-        ]
+    def _item_lines(self, item) -> tuple[list[str], object]:
+        """Строки ряда пула: имя с редкостью и аффиксы предмета"""
+        rarity = RARITY_BY_ID[item.rarity]
+        lines = [f"{item_display_name(item)} [{rarity.name}]"]
+        lines.extend(self._affix_line(affix) for affix in item.affixes)
+        return lines, rarity
 
     def draw(self, screen):
         self._draw_background(screen)
         for button in self.buttons:
             button.draw(screen, self.font, self.small_font)
         self._draw_slot_contents(screen)
+        self._draw_pool(screen)
         self._draw_socket_content(screen)
 
     def _draw_socket_content(self, screen):
@@ -337,52 +355,37 @@ class EquipmentMenu(ButtonMenu):
     def _draw_slot_contents(self, screen):
         for slot_id, x, y, width, height in SLOT_LAYOUT:
             rect = pygame.Rect(x, y, width, height)
-            button = self._slot_buttons[slot_id]
-            dimmed = button.disabled
-            lines = self._slot_lines(slot_id)
+            lines, rarity = self._slot_content(slot_id)
 
-            # Иконка предмета в цвете тира - фон кубика
-            if slot_id in EQUIPMENT_SLOT_IDS:
-                level = self.meta_save.equipment_level(
-                    self.selected_character.id, slot_id
-                )
-                tier = tier_for_level(level)
-                icon = get_equipment_icon(slot_id, tier.color)
-                watermark = pygame.transform.scale(icon, (44, 44))
-                watermark.set_alpha(90)
-                screen.blit(
-                    watermark,
-                    (rect.centerx - 22, rect.centery - 22),
-                )
-
-                # Рамка кубика - цветом тира редкости: толще при
-                # наведении/выборе, чтобы фидбек не терялся
-                border_width = 4 if button.selected else (
-                    3 if button.hovered else 2
-                )
-                pygame.draw.rect(screen, tier.color, rect, border_width)
+            # Рамка кубика цветом редкости: занятый слот виден сразу
+            if rarity is not None:
+                pygame.draw.rect(screen, rarity.color, rect, 2)
 
             # Имя слота сверху
-            name_color = (120, 120, 120) if dimmed else (255, 255, 255)
-            name = self.slot_font.render(lines[0], True, name_color)
+            name = self.slot_font.render(lines[0], True, (255, 255, 255))
             screen.blit(
-                name, (rect.centerx - name.get_width() // 2, rect.y + 3)
+                name, (rect.centerx - name.get_width() // 2, rect.y + 2)
             )
 
-            # Служебные строки у нижнего края: кладём от последней строки
-            # вверх по фактической высоте текста, чтобы ничего не вылезало
-            line_color = (100, 100, 100) if dimmed else (170, 170, 170)
-            rendered = [
-                self.tiny_font.render(line, True, line_color)
-                for line in lines[1:]
-            ]
-            total_height = sum(
-                surface.get_height() for surface in rendered
-            ) + 2 * (len(rendered) - 1)
-            line_y = rect.bottom - 3 - total_height
-            for surface in rendered:
+            # Предмет и аффиксы в цвете редкости; пустой слот - серым
+            line_color = (
+                rarity.color if rarity is not None else (120, 120, 120)
+            )
+            line_y = rect.y + 21
+            for line in lines[1:]:
+                surface = self.tiny_font.render(line, True, line_color)
                 screen.blit(
                     surface,
                     (rect.centerx - surface.get_width() // 2, line_y),
                 )
                 line_y += surface.get_height() + 2
+
+    def _draw_pool(self, screen):
+        for item in self.meta_save.inventory[:POOL_MAX_ROWS]:
+            rect = self._pool_buttons[item.uid].rect
+            lines, rarity = self._item_lines(item)
+            line_y = rect.y + 3
+            for line in lines:
+                surface = self.tiny_font.render(line, True, rarity.color)
+                screen.blit(surface, (rect.x + 6, line_y))
+                line_y += surface.get_height() + 1

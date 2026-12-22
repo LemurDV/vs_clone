@@ -108,11 +108,16 @@ from settings.enemies import (
     SPAWN_MIN_DISTANCE,
     SPAWN_RATE,
 )
-from settings.equipment import (
-    EQUIPMENT_PER_LEVEL,
-    LEVELS_PER_TIER,
-    TIER_MATERIALS,
-    UPGRADE_GOLD_BASE,
+from settings.items import (
+    AFFIX_POOLS,
+    AFFIX_RANGES,
+    AFFIX_STAT_NAMES,
+    ELITE_ITEM_DROPS,
+    EQUIPMENT_DROP_CHANCE,
+    ITEM_RARITIES,
+    ITEM_RARITY_IDS,
+    NORMAL_ITEM_RARITY_WEIGHTS,
+    ItemRarity,
 )
 from settings.loot import (
     ELITE_DROP_TABLE,

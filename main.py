@@ -37,6 +37,7 @@ def main():
         meta.bank_gold(game.player.coins)
         meta.bank_materials(game.player.materials)
         meta.bank_gems(game.player.gems)
+        meta.bank_items(game.player.run_inventory)
         meta.save()
 
         if game.player_died:

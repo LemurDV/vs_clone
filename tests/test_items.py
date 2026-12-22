@@ -1,0 +1,253 @@
+import json
+
+import pytest
+
+from meta.items import (
+    Item,
+    item_display_name,
+    item_from_dict,
+    item_to_dict,
+    roll_item,
+)
+from meta.save import MetaSave
+from settings.items import AFFIX_POOLS, AFFIX_RANGES, ITEM_RARITIES
+
+
+def test_affix_count_matches_rarity():
+    # Дубликатов статов нет: если пул короче лимита редкости,
+    # аффиксов столько, сколько статов в пуле (пулы расширятся позже)
+    for slot_id, pool in AFFIX_POOLS.items():
+        for rarity in ITEM_RARITIES:
+            item = roll_item(slot_id, rarity.id)
+            assert len(item.affixes) == min(rarity.affix_count, len(pool))
+
+
+def test_stat_ids_unique():
+    for slot_id in AFFIX_POOLS:
+        for rarity in ITEM_RARITIES:
+            item = roll_item(slot_id, rarity.id)
+            stat_ids = [affix.stat_id for affix in item.affixes]
+            assert len(set(stat_ids)) == len(stat_ids)
+
+
+def _slot_for_stat(stat_id: str) -> str:
+    for slot_id, pool in AFFIX_POOLS.items():
+        if stat_id in pool:
+            return slot_id
+    raise AssertionError(f"Стат не входит ни в один пул: {stat_id}")
+
+
+def test_roll_values_within_ranges():
+    # Для каждого стата и редкости роллим 200 предметов нужного слота:
+    # все значения аффиксов внутри диапазона редкости
+    for stat_id, ranges in AFFIX_RANGES.items():
+        slot_id = _slot_for_stat(stat_id)
+        for rarity, (low, high) in ranges.items():
+            values = []
+            for _ in range(200):
+                item = roll_item(slot_id, rarity)
+                values.extend(
+                    affix.value
+                    for affix in item.affixes
+                    if affix.stat_id == stat_id
+                )
+            assert values
+            assert min(values) >= low
+            assert max(values) <= high
+
+
+def test_uid_auto_generated_unique():
+    first = roll_item("boots", "white")
+    second = roll_item("boots", "white")
+    assert first.uid >= 1
+    assert first.uid != second.uid
+
+
+def test_roll_item_explicit_uid():
+    item = roll_item("body", "blue", uid=42)
+    assert item.uid == 42
+
+
+def test_roundtrip_to_dict_and_back():
+    item = roll_item("gloves", "purple", uid=7)
+    data = item_to_dict(item)
+    assert data == {
+        "uid": 7,
+        "slot_id": "gloves",
+        "rarity": "purple",
+        "affixes": [
+            {"stat_id": affix.stat_id, "value": affix.value}
+            for affix in item.affixes
+        ],
+    }
+    restored = item_from_dict(data)
+    assert restored == item
+
+
+def test_item_from_dict_rejects_bad_data():
+    good = item_to_dict(roll_item("gloves", "blue", uid=1))
+
+    bad_slot = dict(good, slot_id="hat")
+    with pytest.raises(KeyError):
+        item_from_dict(bad_slot)
+
+    bad_rarity = dict(good, rarity="green")
+    with pytest.raises(KeyError):
+        item_from_dict(bad_rarity)
+
+    bad_stat = dict(good, affixes=[{"stat_id": "luck", "value": 0.5}])
+    with pytest.raises(KeyError):
+        item_from_dict(bad_stat)
+
+
+def test_item_from_dict_rejects_stat_out_of_slot_pool():
+    # Аффикс из чужого пула: max_health не входит в пул перчаток
+    good = item_to_dict(roll_item("gloves", "blue", uid=1))
+    bad = dict(good, affixes=[{"stat_id": "max_health", "value": 10}])
+    with pytest.raises(KeyError):
+        item_from_dict(bad)
+
+
+def test_roll_item_unknown_slot_and_rarity():
+    with pytest.raises(KeyError):
+        roll_item("hat", "white")
+    with pytest.raises(KeyError):
+        roll_item("gloves", "green")
+
+
+def test_item_display_name():
+    item = roll_item("gloves", "white")
+    assert item_display_name(item) == "Перчатки"
+    unknown = Item(uid=1, slot_id="hat", rarity="white", affixes=())
+    assert item_display_name(unknown) == "hat"
+
+
+# --- Персист предметов в MetaSave ---
+
+
+def test_meta_save_bank_items_roundtrip(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    gloves = roll_item("gloves", "blue", uid=1)
+    boots = roll_item("boots", "orange", uid=2)
+    meta.bank_items([gloves, None, boots])
+    meta.bank_items([gloves])
+    meta.equip_item("barbarian", 1)
+    meta.save()
+
+    loaded = MetaSave(path)
+    assert [item_to_dict(i) for i in loaded.inventory] == [
+        item_to_dict(boots),
+        item_to_dict(gloves),
+    ]
+    equipped = loaded.item_equipped["barbarian"]
+    assert set(equipped) == {"gloves"}
+    assert item_to_dict(equipped["gloves"]) == item_to_dict(gloves)
+
+
+def test_meta_save_equip_swap_unequip(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    first = roll_item("gloves", "white", uid=1)
+    second = roll_item("gloves", "purple", uid=2)
+    meta.bank_items([first, second])
+
+    assert meta.equip_item("barbarian", 1)
+    assert [item.uid for item in meta.inventory] == [2]
+    assert meta.equipped_item("barbarian", "gloves") == first
+
+    # Второй предмет в тот же слот: первый возвращается в пул
+    assert meta.equip_item("barbarian", 2)
+    assert meta.equipped_item("barbarian", "gloves") == second
+    assert [item.uid for item in meta.inventory] == [1]
+
+    # Неизвестный uid - отказ
+    assert not meta.equip_item("barbarian", 999)
+
+    # Снятие возвращает предмет в пул
+    assert meta.unequip_item("barbarian", "gloves")
+    assert meta.equipped_item("barbarian", "gloves") is None
+    assert [item.uid for item in meta.inventory] == [1, 2]
+    assert not meta.unequip_item("barbarian", "gloves")
+
+
+def test_meta_save_equip_item_goes_to_own_slot(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    gloves = roll_item("gloves", "blue", uid=5)
+    meta.bank_items([gloves])
+
+    assert meta.equip_item("barbarian", 5)
+    assert set(meta.item_equipped["barbarian"]) == {"gloves"}
+    assert meta.equipped_item("barbarian", "gloves") == gloves
+    assert meta.equipped_item("barbarian", "helmet") is None
+
+
+def test_meta_save_loads_legacy_equipment_key(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump({"equipment": {"barbarian": {"body": 3}}}, file)
+
+    meta = MetaSave(path)
+    assert meta.inventory == []
+    assert meta.item_equipped == {}
+
+
+def test_meta_save_skips_corrupted_inventory(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    good = item_to_dict(roll_item("helmet", "blue", uid=3))
+    data = {
+        "inventory": [
+            good,
+            dict(good, uid=4, affixes=[{"stat_id": "luck", "value": 1}]),
+        ],
+    }
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(data, file)
+
+    meta = MetaSave(path)
+    assert [item.uid for item in meta.inventory] == [3]
+
+
+def test_meta_save_load_seeds_uid_counter(tmp_path):
+    # После загрузки сейва новые предметы не пересекаются по uid
+    # с сохранёнными
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    meta.bank_items(
+        [roll_item("gloves", "white", uid=100), roll_item("boots", "blue", uid=101)]
+    )
+    meta.equip_item("barbarian", 101)
+    meta.save()
+
+    loaded = MetaSave(path)
+    fresh = roll_item("helmet", "white")
+    loaded_uids = {item.uid for item in loaded.inventory}
+    loaded_uids.update(
+        item.uid
+        for slots in loaded.item_equipped.values()
+        for item in slots.values()
+    )
+    assert fresh.uid > 101
+    assert fresh.uid not in loaded_uids
+
+
+def test_meta_save_skips_corrupted_equipped_structure(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    item = item_to_dict(roll_item("gloves", "white", uid=9))
+    data = {
+        "equipped_items": {
+            "barbarian": {"gloves": item},
+            "rogue": ["не", "словарь"],
+        },
+    }
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(data, file)
+    meta = MetaSave(path)
+    assert set(meta.item_equipped) == {"barbarian"}
+
+    broken = {"equipped_items": ["не", "словарь"]}
+    broken_path = str(tmp_path / "broken.json")
+    with open(broken_path, "w", encoding="utf-8") as file:
+        json.dump(broken, file)
+    meta = MetaSave(broken_path)
+    assert meta.item_equipped == {}

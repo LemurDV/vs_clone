@@ -1,11 +1,12 @@
 import json
 
 from meta.characters import Character
-from meta.equipment import (
-    ARMOR_MATERIALS,
-    EQUIPMENT_SLOT_IDS,
-    MAX_EQUIPMENT_LEVEL,
-    upgrade_cost,
+from meta.equipment import ARMOR_MATERIALS, EQUIPMENT_SLOT_IDS
+from meta.items import (
+    Item,
+    item_from_dict,
+    item_to_dict,
+    seed_uid_counter,
 )
 from meta.tree import META_UPGRADES
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
@@ -17,7 +18,7 @@ class MetaSave:
 
     Единственная точка чтения/записи данных между забегами:
     накопленное золото, уровни улучшений дерева прокачки,
-    купленные стартовые оружия, материалы и экипировка героев.
+    купленные стартовые оружия, материалы, самоцветы и предметы героев.
     """
 
     def __init__(self, path: str = "meta_save.json"):
@@ -29,7 +30,10 @@ class MetaSave:
         self.gems: dict[str, int] = {}
         # Сокет самоцвета в оружии героя: {character_id: {gem_id: level}}
         self.sockets: dict[str, dict[str, int]] = {}
-        self.equipment: dict[str, dict[str, int]] = {}
+        # Общий пул предметов между ранами
+        self.inventory: list[Item] = []
+        # Надетые предметы героя: {character_id: {slot_id: Item}}
+        self.item_equipped: dict[str, dict[str, Item]] = {}
         self.load()
 
     def load(self):
@@ -46,7 +50,9 @@ class MetaSave:
             self._load_materials(data.get("materials", {}))
             self._load_gems(data.get("gems", {}))
             self._load_sockets(data.get("sockets", {}))
-            self._load_equipment(data.get("equipment", {}))
+            self._load_inventory(data.get("inventory", []))
+            self._load_equipped_items(data.get("equipped_items", {}))
+            self._seed_uid_counter()
         except (FileNotFoundError, json.JSONDecodeError):
             self.gold = 0
             self.meta_levels = {upgrade.id: 0 for upgrade in META_UPGRADES}
@@ -54,7 +60,8 @@ class MetaSave:
             self.materials = {}
             self.gems = {}
             self.sockets = {}
-            self.equipment = {}
+            self.inventory = []
+            self.item_equipped = {}
 
     def _load_owned_weapons(self, owned):
         weapon_ids = {weapon.id for weapon in STARTER_WEAPONS}
@@ -86,15 +93,47 @@ class MetaSave:
             for character_id, slots in sockets.items()
         }
 
-    def _load_equipment(self, equipment):
-        self.equipment = {
-            character_id: {
-                slot_id: int(level)
-                for slot_id, level in slots.items()
-                if slot_id in EQUIPMENT_SLOT_IDS
-            }
-            for character_id, slots in equipment.items()
-        }
+    def _load_inventory(self, items):
+        """Пул предметов; битые записи молча пропускаются"""
+        inventory = []
+        for item_data in items:
+            try:
+                inventory.append(item_from_dict(item_data))
+            except (KeyError, TypeError, ValueError):
+                continue
+        self.inventory = inventory
+
+    def _load_equipped_items(self, equipped):
+        """Надетые предметы героя; битые записи молча пропускаются"""
+        item_equipped: dict[str, dict[str, Item]] = {}
+        if not isinstance(equipped, dict):
+            self.item_equipped = item_equipped
+            return
+        for character_id, slots in equipped.items():
+            if not isinstance(slots, dict):
+                continue
+            for slot_id, item_data in slots.items():
+                if slot_id not in EQUIPMENT_SLOT_IDS:
+                    continue
+                try:
+                    item = item_from_dict(item_data)
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if item.slot_id != slot_id:
+                    continue
+                item_equipped.setdefault(character_id, {})[slot_id] = item
+        self.item_equipped = item_equipped
+
+    def _seed_uid_counter(self):
+        """Сдвинуть счётчик uid за предметы сейва, чтобы не было коллизий"""
+        uids = [item.uid for item in self.inventory]
+        uids.extend(
+            item.uid
+            for slots in self.item_equipped.values()
+            for item in slots.values()
+        )
+        if uids:
+            seed_uid_counter(max(uids) + 1)
 
     def save(self):
         data = {
@@ -104,7 +143,14 @@ class MetaSave:
             "materials": self.materials,
             "gems": self.gems,
             "sockets": self.sockets,
-            "equipment": self.equipment,
+            "inventory": [item_to_dict(item) for item in self.inventory],
+            "equipped_items": {
+                character_id: {
+                    slot_id: item_to_dict(item)
+                    for slot_id, item in slots.items()
+                }
+                for character_id, slots in self.item_equipped.items()
+            },
         }
         with open(self.path, "w", encoding="utf-8") as file:
             json.dump(data, file, ensure_ascii=False, indent=2)
@@ -126,6 +172,12 @@ class MetaSave:
             if gem_id in GEM_IDS:
                 self.gems[gem_id] = self.gems.get(gem_id, 0) + count
 
+    def bank_items(self, items: list[Item]):
+        """Сбросить подобранные за забег предметы в общий пул"""
+        for item in items:
+            if isinstance(item, Item):
+                self.inventory.append(item)
+
     def is_weapon_owned(self, weapon_id: str) -> bool:
         return weapon_id in self.owned_weapons
 
@@ -140,31 +192,44 @@ class MetaSave:
         self.owned_weapons.add(weapon.id)
         return True
 
-    def equipment_level(self, character_id: str, slot_id: str) -> int:
-        return self.equipment.get(character_id, {}).get(slot_id, 0)
+    def equipped_item(self, character_id: str, slot_id: str) -> Item | None:
+        """Надетый предмет героя в слоте или None"""
+        return self.item_equipped.get(character_id, {}).get(slot_id)
 
-    def can_upgrade_equipment(self, character_id: str, slot_id: str) -> bool:
-        """Хватает ли золота и кусков на следующий уровень слота"""
-        if slot_id not in EQUIPMENT_SLOT_IDS:
-            return False
-        level = self.equipment_level(character_id, slot_id)
-        if level >= MAX_EQUIPMENT_LEVEL:
-            return False
-        material_id, count, gold = upgrade_cost(level)
-        return (
-            self.gold >= gold
-            and self.materials.get(material_id, 0) >= count
+    def equip_item(self, character_id: str, uid: int) -> bool:
+        """Надеть предмет из пула в его собственный слот.
+
+        Прежний предмет слота возвращается в пул инвентаря.
+        """
+        index = next(
+            (
+                i
+                for i, item in enumerate(self.inventory)
+                if item.uid == uid
+            ),
+            None,
         )
-
-    def upgrade_equipment(self, character_id: str, slot_id: str) -> bool:
-        """Проточить слот экипировки героя на следующий уровень"""
-        if not self.can_upgrade_equipment(character_id, slot_id):
+        if index is None:
             return False
-        level = self.equipment_level(character_id, slot_id)
-        material_id, count, gold = upgrade_cost(level)
-        self.gold -= gold
-        self.materials[material_id] -= count
-        self.equipment.setdefault(character_id, {})[slot_id] = level + 1
+        if self.inventory[index].slot_id not in EQUIPMENT_SLOT_IDS:
+            return False
+        item = self.inventory.pop(index)
+        previous = self.equipped_item(character_id, item.slot_id)
+        if previous is not None:
+            self.inventory.append(previous)
+        self.item_equipped.setdefault(character_id, {})[
+            item.slot_id
+        ] = item
+        return True
+
+    def unequip_item(self, character_id: str, slot_id: str) -> bool:
+        """Снять предмет героя в слоте, вернув его в пул инвентаря"""
+        slots = self.item_equipped.get(character_id)
+        if not slots or slot_id not in slots:
+            return False
+        self.inventory.append(slots.pop(slot_id))
+        if not slots:
+            del self.item_equipped[character_id]
         return True
 
     def socketed_gem(self, character_id: str) -> tuple[str, int] | None:

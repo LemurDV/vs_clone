@@ -1,7 +1,5 @@
 from dataclasses import dataclass
 
-from meta.equipment import EQUIPMENT_SLOT_IDS, EQUIPMENT_STATS
-
 
 @dataclass(frozen=True)
 class MetaUpgrade:
@@ -131,38 +129,31 @@ def apply_meta_upgrades(meta_save, game):
         elif upgrade.id == "coin_luck":
             game.loot_manager.drop_chances["coin"] += upgrade.per_level * level
 
-    apply_equipment_stats(meta_save, game)
+    apply_item_affixes(meta_save, game)
 
 
-def apply_equipment_stats(meta_save, game):
-    """Применить прокачанную экипировку героя к забегу при старте"""
+def apply_item_affixes(meta_save, game):
+    """Применить аффиксы надетых предметов героя к забегу при старте"""
     player = game.player
     character_id = game.character.id
-    for slot_id in EQUIPMENT_SLOT_IDS:
-        level = meta_save.equipment_level(character_id, slot_id)
-        if level <= 0:
-            continue
-
-        stat = EQUIPMENT_STATS.get(slot_id)
-        if stat is None:
-            # Слот без статов (поножи): прокачивается, но на забег не влияет
-            continue
-        bonus = stat["per_level"] * level
-        if slot_id == "body":
-            bonus = int(bonus)
-            player.max_health += bonus
-            player.health += bonus
-        elif slot_id == "gloves":
-            player.critical_chance += bonus
-        elif slot_id == "weapon":
-            player.base_damage += int(bonus)
-        elif slot_id == "shoulders":
-            # Размер атак - множитель: прибавляем к 1.0 базе
-            player.increase_weapon_size(1 + bonus)
-        elif slot_id == "bracers":
-            player.critical_damage += bonus
-        elif slot_id == "boots":
-            player.speed += bonus
-        elif slot_id == "helmet":
-            # per_level отрицательный: множитель кулдаунов снижается
-            player.cooldown_multiplier += bonus
+    for item in meta_save.item_equipped.get(character_id, {}).values():
+        for affix in item.affixes:
+            value = affix.value
+            if affix.stat_id == "max_health":
+                bonus = int(value)
+                player.max_health += bonus
+                player.health += bonus
+            elif affix.stat_id == "crit_chance":
+                player.critical_chance += value
+            elif affix.stat_id == "base_damage":
+                player.base_damage += int(value)
+            elif affix.stat_id == "attack_size":
+                # Размер атак - множитель: прибавляем к 1.0 базе
+                player.increase_weapon_size(1 + value)
+            elif affix.stat_id == "crit_damage":
+                player.critical_damage += value
+            elif affix.stat_id == "speed":
+                player.speed += value
+            elif affix.stat_id == "cooldown":
+                # Хранится положительным: множитель кулдаунов снижается
+                player.cooldown_multiplier += -value

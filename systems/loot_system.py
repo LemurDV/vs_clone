@@ -2,19 +2,49 @@ import random
 
 from entities.enemy_rarity import ELITE_RARITIES
 from entities.loot.coin import Coin
+from entities.loot.equipment_drop import EquipmentDrop
 from entities.loot.experience_orb import ExperienceOrb
 from entities.loot.gem_drop import GemDrop
 from entities.loot.health_potion import HealthPotion
 from entities.loot.material_drop import MaterialDrop
-from meta.equipment import RARITY_MATERIALS
+from meta.equipment import EQUIPMENT_SLOT_IDS, RARITY_MATERIALS
+from meta.items import roll_item
 from settings import (
     ELITE_COIN_BONUS_PER_TIER,
     ELITE_DROP_TABLE,
+    ELITE_ITEM_DROPS,
+    EQUIPMENT_DROP_CHANCE,
     GEM_DROP_CHANCES,
     GEM_IDS,
     MIMIC_COIN_CHANCE,
     MIMIC_COIN_VALUE_MULTIPLIER,
+    NORMAL_ITEM_RARITY_WEIGHTS,
 )
+
+
+def _weighted_rarity(weights: dict) -> str:
+    """Взвешенный выбор редкости предмета: ключи в отсортированном порядке"""
+    threshold = random.random() * sum(weights.values())
+    accumulated = 0
+    for rarity_id in sorted(weights):
+        accumulated += weights[rarity_id]
+        if threshold < accumulated:
+            return rarity_id
+    return sorted(weights)[-1]
+
+
+def item_roll_for(enemy):
+    """Шанс и веса редкостей дропа предмета для врага или None.
+
+    Обычный моб - общий шанс и веса; элитка - по своему drop_key.
+    Неизвестная редкость элитки или ключ таблицы - None: дропа нет.
+    """
+    if not enemy.is_elite:
+        return EQUIPMENT_DROP_CHANCE, NORMAL_ITEM_RARITY_WEIGHTS
+    profile = ELITE_RARITIES.get(enemy.rarity)
+    if profile is None:
+        return None
+    return ELITE_ITEM_DROPS.get(profile.drop_key)
 
 
 class LootSystem:
@@ -52,6 +82,10 @@ class LootSystem:
                     game,
                     coin_value_multiplier=self.coin_value_multiplier(enemy),
                 )
+
+        self.try_drop_item(
+            enemy, game, enemy.rect.centerx, enemy.rect.centery
+        )
 
     def drop_from_elite(self, enemy, game):
         """Дроп с элиты по таблице редкости; золото растёт с тиром"""
@@ -100,8 +134,23 @@ class LootSystem:
                 )
 
         self.try_drop_gem(game, enemy, x, y)
+        self.try_drop_item(enemy, game, x, y)
 
         # Задел под будущий лут: ключи таблицы расширяются без правки логики
+
+    def try_drop_item(self, enemy, game, x, y):
+        """Предмет экипировки: шанс по типу врага, редкость по весам"""
+        roll = item_roll_for(enemy)
+        if roll is None:
+            return
+        chance, weights = roll
+        if random.random() >= chance:
+            return
+        rarity = _weighted_rarity(weights)
+        # random.choice не используем: тесты лута подменяют его целиком
+        slot_ids = sorted(EQUIPMENT_SLOT_IDS)
+        slot_id = slot_ids[random.randrange(len(slot_ids))]
+        game.add_loot_item(EquipmentDrop(x, y, roll_item(slot_id, rarity)))
 
     def try_drop_gem(self, game, enemy, x, y):
         """Самоцвет с эпической/легендарной элитки, если открыта "Огранка"."""
