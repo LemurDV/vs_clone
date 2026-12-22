@@ -4,10 +4,10 @@
 // Фон — тайл map_1 как 800×600; HUD, джойстик и оверлеи — DOM во вью.
 
 import { FixedStepper } from './fixedStep.js?v=1'
-import { FRAME_MS, POTION } from './logic.js?v=6'
+import { FRAME_MS, POTION, ITEM_RARITIES, itemToDict } from './logic.js?v=7'
 
-import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=9'
-import { MATERIALS } from './meta.js?v=4'
+import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=10'
+import { MATERIALS } from './meta.js?v=5'
 const ASSETS = [
   ['wizard', 'wizard.png'], ['barbarian', 'barbarian.png'], ['rogue', 'rogue.png'],
   ['necromancer', 'necromancer.png'],
@@ -318,6 +318,22 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         g.lineStyle(1, 0xffffff, 0.5)
         g.strokePath()
       }
+      // Предметы: серый ромб с рамкой цвета редкости (equipment_drop.py)
+      for (const drop of S.run.itemsArr) {
+        const [r, gr, b] = ITEM_RARITIES[drop.item.rarity].color
+        const border = (r << 16) | (gr << 8) | b
+        const s = 10
+        g.fillStyle(0x969696, 0.9)
+        g.beginPath()
+        g.moveTo(drop.x, drop.y - s)
+        g.lineTo(drop.x + s, drop.y)
+        g.lineTo(drop.x, drop.y + s)
+        g.lineTo(drop.x - s, drop.y)
+        g.closePath()
+        g.fillPath()
+        g.lineStyle(2, border, 0.9)
+        g.strokePath()
+      }
       for (const s of S.run.swings) {
         const half = s.half * Math.PI / 180
         g.fillStyle(0xffffff, 100 / 255)
@@ -388,6 +404,7 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         })),
         gems: { ...S.run.gemsCollected },
         materials: { ...S.run.materialsCollected },
+        items: S.run.itemsCollected.map(itemToDict),
       }
     }
   }

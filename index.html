@@ -64,8 +64,8 @@
 <script src="/libs/phaser.min.js"></script>
 <script type="module">
 import { createVs } from './scene.js'
-import { migrateBlob, socketOf, CHARACTERS } from './meta.js'
-import { WEAPONS, UPGRADE_BY_KEY } from './logic.js'
+import { migrateBlob, socketOf, CHARACTERS } from './meta.js?v=5'
+import { WEAPONS, UPGRADE_BY_KEY } from './logic.js?v=7'
 
 const el = (id) => document.getElementById(id)
 const cssColor = (rgb) => `rgb(${rgb ? rgb.join(',') : '255,255,255'})`
@@ -160,7 +160,7 @@ function startRun() {
     tier: save.tier,
     tree: save.tree,
     characterId: heroId,
-    equipment: save.equipment[heroId] || {},
+    equippedItems: save.equipped_items[heroId] || {},
     gem: socketOf(save, heroId),
     owned: save.owned_weapons,
   })

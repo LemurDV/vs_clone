@@ -168,12 +168,12 @@ describe('Метадерево (spec §13)', () => {
 describe('Миграция блоба', () => {
   it('старый блоб {version, gold, runs} → новая форма', () => {
     expect(migrateBlob({ version: 1, gold: 30, runs: 2 })).toEqual({
-      version: 3, gold: 30, runs: 2, tier: 1,
+      version: 4, gold: 30, runs: 2, tier: 1,
       tree: { base_health: 0, base_damage: 0, crit_chance: 0, magnet_radius: 0, hp_regen: 0, coin_luck: 0, exp_gain: 0, gem_hunting: 0 },
       owned_weapons: ['magic_bullet'],
-      materials: { scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
+      materials: { scraps_common: 0, scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
       gems: { fire: 0, toxic: 0, blood: 0, water: 0, wind: 0 },
-      sockets: {}, equipment: {},
+      sockets: {}, inventory: [], equipped_items: {},
     })
   })
 
@@ -193,7 +193,7 @@ describe('Миграция блоба', () => {
   })
 
   it('пустой блоб — нули', () => {
-    expect(migrateBlob(undefined)).toMatchObject({ version: 3, gold: 0, runs: 0, tier: 1 })
+    expect(migrateBlob(undefined)).toMatchObject({ version: 4, gold: 0, runs: 0, tier: 1 })
   })
 })
 

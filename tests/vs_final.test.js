@@ -1,7 +1,7 @@
 /**
- * Итерация 4 «Выживача» (docs/design/vs_core_spec.md §15): статусы (стакки,
+ * Итерация 5 «Выживача» (docs/design/vs_core_spec.md §15): статусы (стакки,
  * тики, DoT-убийства), элементы на попаданиях, эволюция косы, персонажи,
- * самоцветы/тряпки, гем-сокеты, снаряжение и блоб сейва v3.
+ * самоцветы/тряпки, гем-сокеты, предметы с аффиксами и блоб сейва v4.
  */
 import { describe, it, expect } from 'vitest'
 import {
@@ -9,13 +9,19 @@ import {
   ELEMENTS, GEM_IDS, GEM_DROP_CHANCES, CRIT_COLOR, DAMAGE_COLOR,
   WEAPONS, EVOLUTIONS, checkEvolutions, weaponDamage, ELITE, ENEMY_TYPES,
   availableUpgrades, rollScraps, rollGemDrop,
+  ITEM_RARITIES, AFFIX_POOLS, AFFIX_RANGES, AFFIX_STAT_NAMES,
+  EQUIPMENT_DROP_CHANCE, NORMAL_ITEM_RARITY_WEIGHTS, ELITE_ITEM_DROPS,
+  SALVAGE_REWARDS, REROLL_COST, ITEM_SLOT_IDS,
+  rollItem, itemFromDict, itemToDict, itemRollFor, weightedRarity,
 } from '../logic.js'
 import {
   META_TREE, TREE_BY_ID, migrateBlob, CHARACTERS, applyCharacterBonuses,
-  EQUIPMENT_SLOTS, TIER_NAMES, TIER_COLORS, tierForLevel, equipCost, equipStatLine,
-  applyEquipment, STARTER_WEAPONS, gemUpgradeCost,
+  EQUIPMENT_SLOTS, MATERIALS, itemDisplayName, applyItemAffixes,
+  bankItemsOp, equippedItemOf, equipItemOp, unequipItemOp,
+  salvageItemOp, rerollItemOp,
+  STARTER_WEAPONS, gemUpgradeCost,
   socketOf, canSocketGem, socketGemOp, canUpgradeGem, upgradeGemOp, unsocketGemOp,
-  canUpgradeEquip, upgradeEquipOp, buyWeaponOp,
+  buyWeaponOp,
 } from '../meta.js'
 import { createRun, stepRun, killEnemy, addElement } from '../run.js'
 
@@ -512,72 +518,156 @@ describe('Плавающие цифры: урон, крит, золото', () =
   })
 })
 
-// ── Снаряжение (§15.6) ─────────────────────────────────────────────────────
-describe('Снаряжение: слоты, тир, цена', () => {
-  it('восемь слотов с именами и ставкой на уровень', () => {
+// ── Предметы экипировки (§15.9) ────────────────────────────────────────────
+describe('Предметы: редкости, пулы, ролл', () => {
+  it('восемь слотов с именами, четыре редкости с числом аффиксов', () => {
     expect(EQUIPMENT_SLOTS.map((s) => s.id)).toEqual([
       'body', 'gloves', 'weapon', 'shoulders', 'bracers', 'helmet', 'boots', 'legs',
     ])
     expect(EQUIPMENT_SLOTS.map((s) => s.name)).toEqual([
       'Нагрудник', 'Перчатки', 'Оружие', 'Плечи', 'Наручи', 'Шлем', 'Обувь', 'Поножи',
     ])
-    expect(EQUIPMENT_SLOTS.find((s) => s.id === 'helmet').perLevel).toBe(-0.015)
+    expect(ITEM_SLOT_IDS).toEqual(Object.keys(AFFIX_POOLS).sort())
+    expect(Object.entries(ITEM_RARITIES).map(([id, r]) => [id, r.affixCount])).toEqual([
+      ['white', 1], ['blue', 2], ['purple', 3], ['orange', 4],
+    ])
+    expect(ITEM_RARITIES.orange.color).toEqual([255, 165, 0])
   })
 
-  it('тиры по уровню: 0–4 белый, 5–9 синий, 10–14 фиолетовый, 15 оранжевый', () => {
-    expect(tierForLevel(0)).toBe(0)
-    expect(tierForLevel(4)).toBe(0)
-    expect(tierForLevel(5)).toBe(1)
-    expect(tierForLevel(14)).toBe(2)
-    expect(tierForLevel(15)).toBe(3)
-    expect(TIER_NAMES).toEqual(['Белый', 'Синий', 'Фиолетовый', 'Оранжевый'])
-    expect(TIER_COLORS[3]).toEqual([255, 165, 0])
+  it('ролл: состав и значения в рамках пула и диапазонов редкости', () => {
+    for (const slotId of ITEM_SLOT_IDS) {
+      const pool = AFFIX_POOLS[slotId]
+      for (const rarity of Object.keys(ITEM_RARITIES)) {
+        const item = rollItem(seqRand([]), slotId, rarity, 1)
+        expect(item.slotId).toBe(slotId)
+        expect(item.rarity).toBe(rarity)
+        expect(item.affixes.length).toBe(Math.min(ITEM_RARITIES[rarity].affixCount, pool.length))
+        const statIds = item.affixes.map((a) => a.statId)
+        expect(new Set(statIds).size).toBe(statIds.length)          // без дублей
+        for (const statId of statIds) expect(pool).toContain(statId)
+        for (const affix of item.affixes) {
+          const [low, high] = AFFIX_RANGES[affix.statId][rarity]
+          expect(affix.value).toBeGreaterThanOrEqual(low)
+          expect(affix.value).toBeLessThanOrEqual(high)
+        }
+      }
+    }
   })
 
-  it('цена улучшения: материал по тиру уровня, штук L%5+1, золото 50×(L%5+1)', () => {
-    expect(equipCost('body', 0)).toEqual({ material: 'scraps_rare', count: 1, gold: 50 })
-    expect(equipCost('body', 4)).toEqual({ material: 'scraps_rare', count: 5, gold: 250 })
-    expect(equipCost('body', 5)).toEqual({ material: 'scraps_epic', count: 1, gold: 50 })
-    expect(equipCost('body', 14)).toEqual({ material: 'scraps_legendary', count: 5, gold: 250 })
+  it('ролл детерминирован по rand: нулевая очередь даёт нижние границы', () => {
+    // перчатки, синий: пул [base_damage, crit_chance],
+    // нулевой rand меняет порядок на [crit_chance, base_damage], минимумы
+    const item = rollItem(() => 0, 'gloves', 'blue', 1)
+    expect(item.affixes).toEqual([
+      { statId: 'crit_chance', value: 0.02 },
+      { statId: 'base_damage', value: 2 },
+    ])
   })
 
-  it('строка стата: проценты ×100, поножи без статов', () => {
-    expect(equipStatLine('body', 3)).toBe('+6 HP')
-    expect(equipStatLine('gloves', 3)).toBe('+3% крита')
-    expect(equipStatLine('weapon', 2)).toBe('+2 урона')
-    expect(equipStatLine('helmet', 2)).toBe('−3% отката')
-    expect(equipStatLine('legs', 7)).toBe('—')
-    expect(equipStatLine('legs', 10)).toBe('—')
-    expect(equipStatLine('boots', 1)).toBe('+2% скорости')
-    expect(equipStatLine('bracers', 4)).toBe('+12% крит. урона')
-    expect(equipStatLine('shoulders', 2)).toBe('+3% размера')
+  it('оранж ограничен пулом: оружие — 3 аффикса из 3', () => {
+    const item = rollItem(seqRand([]), 'weapon', 'orange', 1)
+    expect(item.affixes).toHaveLength(3)
+    const item2 = rollItem(seqRand([]), 'body', 'orange', 1)
+    expect(item2.affixes).toHaveLength(2)   // пул тела всего 2 стата
   })
 
-  it('применение к забегу: HP, урон, крит, шлем ускоряет; поножи не дают снарядов', () => {
+  it('разбор сейв-записи: валидные данные проходят, битые бросают', () => {
+    const item = rollItem(seqRand([]), 'body', 'white', 5)
+    const data = itemToDict(item)
+    expect(itemFromDict(data)).toEqual(item)
+    expect(() => itemFromDict({ ...data, slot_id: 'tentacle' })).toThrow()
+    expect(() => itemFromDict({ ...data, rarity: 'pink' })).toThrow()
+    expect(() => itemFromDict({ ...data, affixes: [{ stat_id: 'luck', value: 1 }] })).toThrow()
+    expect(() => itemFromDict({ ...data, uid: null })).toThrow()
+  })
+
+  it('имя предмета — по слоту', () => {
+    const item = rollItem(seqRand([]), 'gloves', 'blue', 1)
+    expect(itemDisplayName(item)).toBe('Перчатки')
+  })
+
+  it('дроп: обычный моб 2% (белый 90/синий 10), элиты по редкости', () => {
+    expect(itemRollFor({ elite: false })).toEqual({
+      chance: EQUIPMENT_DROP_CHANCE, weights: NORMAL_ITEM_RARITY_WEIGHTS,
+    })
+    expect(itemRollFor({ elite: true, rarity: 'epic' })).toEqual(ELITE_ITEM_DROPS.epic)
+    expect(itemRollFor({ elite: true, rarity: 'unknown' })).toBeNull()
+    // Взвешенный выбор: 0.49 при весах {blue: 85, purple: 15} → синий
+    expect(weightedRarity(() => 0.49, ELITE_ITEM_DROPS.rare.weights)).toBe('blue')
+    expect(weightedRarity(() => 0.9, ELITE_ITEM_DROPS.rare.weights)).toBe('purple')
+    // Порог ровно на границе: доля 0.85 (×100) уже фиолетовый
+    expect(weightedRarity(() => 0.85, ELITE_ITEM_DROPS.rare.weights)).toBe('purple')
+  })
+
+  it('таблицы разбора и реролла: тряпки своего цвета', () => {
+    expect(SALVAGE_REWARDS.white).toEqual({ matId: 'scraps_common', count: 1 })
+    expect(SALVAGE_REWARDS.orange).toEqual({ matId: 'scraps_legendary', count: 2 })
+    expect(REROLL_COST.blue).toEqual({ matId: 'scraps_rare', count: 3 })
+    expect(MATERIALS.scraps_common).toBeTruthy()
+  })
+})
+
+describe('Аффиксы предметов в забеге', () => {
+  const item = (slotId, rarity, affixes) => ({ uid: 1, slotId, rarity, affixes })
+
+  it('применение к забегу: HP, урон, крит, откат со знаком минус', () => {
     const run = createRun(seqRand([]), {
-      equipment: { body: 3, weapon: 2, gloves: 4, bracers: 1, helmet: 2, boots: 5, legs: 11, shoulders: 2 },
+      equippedItems: {
+        body: item('body', 'blue', [{ statId: 'max_health', value: 12.6 }, { statId: 'base_damage', value: 3.9 }]),
+        gloves: item('gloves', 'white', [{ statId: 'crit_damage', value: 0.1 }]),
+        helmet: item('helmet', 'purple', [{ statId: 'cooldown', value: 0.06 }]),
+        boots: item('boots', 'blue', [{ statId: 'speed', value: 0.12 }]),
+      },
     })
     const p = run.player
-    expect(p.maxHp).toBe(106)          // 100 + int(2×3)
-    expect(p.hp).toBe(106)             // нагрудник лечит на старте
-    expect(p.baseDamage).toBe(4.5)     // 2.5 + int(1×2)
-    expect(p.critChance).toBeCloseTo(0.04, 10)
-    expect(p.critDamage).toBeCloseTo(1.53, 10)
-    expect(p.cooldownMult).toBeCloseTo(1 - 0.03, 10)   // шлем — минус
-    expect(p.speed).toBeCloseTo(2.1, 10)
-    expect(p.sizeMult).toBeCloseTo(1.03, 10)
-    expect(p.bonusProjectiles).toBe(0) // поножи без статов
+    expect(p.maxHp).toBe(100 + 12)     // int(12.6)
+    expect(p.hp).toBe(112)             // нагрудник лечит на старте
+    expect(p.baseDamage).toBe(2.5 + 3)
+    expect(p.critDamage).toBeCloseTo(1.5 + 0.1, 10)
+    expect(p.cooldownMult).toBeCloseTo(1 - 0.06, 10)
+    expect(p.speed).toBeCloseTo(2 + 0.12, 10)
   })
 
-  it('порядок старта: персонаж → дерево → снаряжение → самоцвет', () => {
+  it('порядок старта: персонаж → дерево → предметы → самоцвет', () => {
     const run = createRun(seqRand([]), {
       characterId: 'barbarian',
       tree: { base_health: 1 },
-      equipment: { body: 1 },
+      equippedItems: { body: item('body', 'white', [{ statId: 'max_health', value: 5 }]) },
       gem: { id: 'blood', level: 1 },
     })
-    expect(run.player.maxHp).toBe(100 + 15 + 10 + 2)
+    expect(run.player.maxHp).toBe(100 + 15 + 10 + 5)
     expect(run.player.elements.blood).toBe(1)
+  })
+
+  it('дроп предмета в забеге: обычный моб по шансу, лента с цветом редкости', () => {
+    const run = createRun(seqRand([]))
+    // монеты: бросок 0.99 — нет; зелье 0.99 — нет; предмет: шанс 0.005 < 0.02,
+    // слот 0.0 → body, редкость 0.0 → blue (первые в сортированных списках)
+    run.rand = seqRand([0.99, 0.99, 0.005, 0.0, 0.0])
+    killEnemy(run, { id: 1, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 0, xp: 2, speed: 0, size: 25, elite: false, minion: false, rarity: null })
+    expect(run.itemsArr).toHaveLength(1)
+    expect(run.itemsArr[0].item.rarity).toBe('blue')
+    expect(run.itemsArr[0].item.slotId).toBe('body')
+
+    // Подбор: предмет в забег-инвентарь, лента — «Нагрудник [Синий]» цветом
+    const drop = { ...run.itemsArr[0], x: run.player.x, y: run.player.y }
+    run.itemsArr = [drop]
+    stepRun(run, 1)
+    expect(run.itemsCollected).toHaveLength(1)
+    expect(run.itemsCollected[0].uid).toBe(drop.item.uid)
+    const feed = run.feed.find((f) => f.kind === 'item')
+    expect(feed.text).toBe(`Нагрудник [${ITEM_RARITIES.blue.name}]`)
+    expect(feed.color).toEqual(ITEM_RARITIES.blue.color)
+  })
+
+  it('элита роняет предмет своего тира (интеграция)', () => {
+    const run = createRun(seqRand([]))
+    // монеты (1+3×3), зелье, тряпки (шанс+количество) — 13 бросков,
+    // предмет: шанс 0.005 < 0.15, слот 0.0, редкость 0.0 → синий
+    run.rand = seqRand([...Array(13).fill(0), 0.005, 0.0, 0.0])
+    killEnemy(run, { id: 9, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 0, xp: 2, speed: 0, size: 35, elite: true, minion: false, rarity: 'rare' })
+    expect(run.itemsArr).toHaveLength(1)
+    expect(run.itemsArr[0].item.rarity).toBe('blue')
   })
 })
 
@@ -640,23 +730,96 @@ describe('Сокеты самоцветов', () => {
   })
 })
 
-// ── Улучшение снаряжения в сейве ───────────────────────────────────────────
-describe('Улучшение снаряжения (сейв)', () => {
-  it('покупка списывает тряпки и золото, уровень растёт', () => {
-    const b = migrateBlob({ gold: 100, materials: { scraps_rare: 2 } })
-    expect(canUpgradeEquip(b, 'barbarian', 'body')).toBe(true)
-    expect(upgradeEquipOp(b, 'barbarian', 'body')).toBe(true)
-    expect(b.equipment.barbarian.body).toBe(1)
-    expect(b.materials.scraps_rare).toBe(1)
-    expect(b.gold).toBe(50)
-    expect(canUpgradeEquip(b, 'barbarian', 'body')).toBe(false)   // 1 тряпка < 2
+// ── Предметы в сейве: надеть, снять, разобрать, перероллить ────────────────
+describe('Предметы в сейве', () => {
+  const blob = () => migrateBlob({ materials: { scraps_rare: 10, scraps_common: 10 } })
+
+  it('банк и надевание: предмет уходит из пула в свой слот', () => {
+    const b = blob()
+    const item = rollItem(seqRand([]), 'gloves', 'blue', 1)
+    bankItemsOp(b, [item])
+    expect(b.inventory).toEqual([item])
+    expect(equipItemOp(b, 'barbarian', 1)).toBe(true)
+    expect(equippedItemOf(b, 'barbarian', 'gloves')).toBe(item)
+    expect(b.inventory).toEqual([])
+    // В чужой слот не попадает: слот определяется предметом
+    expect(equippedItemOf(b, 'barbarian', 'helmet')).toBeNull()
   })
 
-  it('потолок 15 уровней', () => {
-    const b = migrateBlob({ gold: 100000, materials: { scraps_rare: 99, scraps_epic: 99, scraps_legendary: 99 } })
-    b.equipment.barbarian = { body: 15 }
-    expect(canUpgradeEquip(b, 'barbarian', 'body')).toBe(false)
-    expect(upgradeEquipOp(b, 'barbarian', 'body')).toBe(false)
+  it('надевание со свапом: прежний предмет слота возвращается в пул', () => {
+    const b = blob()
+    const first = rollItem(seqRand([]), 'gloves', 'blue', 1)
+    const second = rollItem(seqRand([]), 'gloves', 'purple', 2)
+    bankItemsOp(b, [first, second])
+    equipItemOp(b, 'barbarian', 1)
+    expect(equipItemOp(b, 'barbarian', 2)).toBe(true)
+    expect(equippedItemOf(b, 'barbarian', 'gloves')).toBe(second)
+    expect(b.inventory).toEqual([first])
+  })
+
+  it('снятие возвращает предмет в пул; пустой слот не снимается', () => {
+    const b = blob()
+    const item = rollItem(seqRand([]), 'body', 'white', 3)
+    bankItemsOp(b, [item])
+    equipItemOp(b, 'rogue', 3)
+    expect(unequipItemOp(b, 'rogue', 'body')).toBe(true)
+    expect(b.inventory).toEqual([item])
+    expect(b.equipped_items.rogue).toBeUndefined()
+    expect(unequipItemOp(b, 'rogue', 'body')).toBe(false)
+  })
+
+  it('разбор списывает предмет и начисляет тряпки по редкости', () => {
+    const b = blob()
+    const blue = rollItem(seqRand([]), 'gloves', 'blue', 4)
+    const white = rollItem(seqRand([]), 'body', 'white', 5)
+    bankItemsOp(b, [blue, white])
+    expect(salvageItemOp(b, 4)).toBe(true)
+    expect(b.inventory.map((it) => it.uid)).toEqual([5])
+    expect(b.materials.scraps_rare).toBe(10 + SALVAGE_REWARDS.blue.count)
+    expect(salvageItemOp(b, 5)).toBe(true)
+    expect(b.materials.scraps_common).toBe(10 + SALVAGE_REWARDS.white.count)
+    // Надетое не разбирается: его нет в пуле
+    const equipped = rollItem(seqRand([]), 'boots', 'orange', 6)
+    bankItemsOp(b, [equipped])
+    equipItemOp(b, 'barbarian', 6)
+    expect(salvageItemOp(b, 6)).toBe(false)
+    expect(equippedItemOf(b, 'barbarian', 'boots')).toBe(equipped)
+    // Неизвестный uid — отказ
+    expect(salvageItemOp(b, 999)).toBe(false)
+  })
+
+  it('реролл: слот/редкость/uid сохраняются, тряпки своего цвета списываются', () => {
+    const b = blob()
+    const item = rollItem(() => 0.99, 'gloves', 'blue', 7)
+    bankItemsOp(b, [item])
+    b.materials.scraps_rare = 10
+
+    const rand = seqRand([0, 0, 0, 0, 0, 0])
+    expect(rerollItemOp(b, 7, rand)).toBe(true)
+    const rerolled = b.inventory[0]
+    expect(rerolled.uid).toBe(7)
+    expect(rerolled.slotId).toBe('gloves')
+    expect(rerolled.rarity).toBe('blue')
+    expect(rerolled.affixes.length).toBe(2)
+    expect(b.materials.scraps_rare).toBe(10 - REROLL_COST.blue.count)
+    // Контрольный ролл с той же очередью rand — те же аффиксы
+    expect(rerolled.affixes).toEqual(rollItem(seqRand([0, 0, 0, 0, 0, 0]), 'gloves', 'blue', 7).affixes)
+  })
+
+  it('реролл без тряпок и надетого предмета — отказ без изменений', () => {
+    const b = migrateBlob({})
+    const item = rollItem(seqRand([]), 'helmet', 'purple', 8)
+    bankItemsOp(b, [item])
+    const before = b.inventory[0]
+    expect(rerollItemOp(b, 8, seqRand([]))).toBe(false)   // тряпок нет
+    expect(b.inventory[0]).toEqual(before)
+    expect(b.materials).toEqual({ scraps_common: 0, scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 })
+
+    equipItemOp(b, 'barbarian', 8)
+    b.materials.scraps_epic = 99
+    expect(rerollItemOp(b, 8, seqRand([]))).toBe(false)   // надет — не в пуле
+    expect(equippedItemOf(b, 'barbarian', 'helmet')).toBe(before)
+    expect(b.materials.scraps_epic).toBe(99)
   })
 })
 
@@ -746,38 +909,68 @@ describe('Дерево: гемология', () => {
   })
 })
 
-// ── Блоб v3 (§15.7) ────────────────────────────────────────────────────────
-describe('Миграция блоба v3', () => {
-  it('блоб итерации 2 → v3: недостающее пустое, пуля своя', () => {
+// ── Блоб v4 (§15.7, §15.9) ─────────────────────────────────────────────────
+describe('Миграция блоба v4', () => {
+  it('старый блоб итерации 2 → v4: недостающее пустое, пуля своя', () => {
     const b = migrateBlob({ version: 1, gold: 30, runs: 2, tier: 2, tree: { base_health: 2 } })
     expect(b).toMatchObject({
-      version: 3, gold: 30, runs: 2, tier: 2,
+      version: 4, gold: 30, runs: 2, tier: 2,
       owned_weapons: ['magic_bullet'],
-      materials: { scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
+      materials: { scraps_common: 0, scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
       gems: { fire: 0, toxic: 0, blood: 0, water: 0, wind: 0 },
-      sockets: {}, equipment: {},
+      sockets: {}, inventory: [], equipped_items: {},
     })
     expect(b.tree.base_health).toBe(2)
   })
 
-  it('мусор в сокетах и снаряжении отрезается, уровни зажимаются', () => {
+  it('уровни слотов из v3 сбрасываются без компенсаций', () => {
+    const b = migrateBlob({
+      version: 3,
+      equipment: { rogue: { body: 15, helmet: 7 } },
+      materials: { scraps_rare: 3 },
+    })
+    expect(b.equipped_items).toEqual({})
+    expect(b.inventory).toEqual([])
+    expect(b.equipment).toBeUndefined()
+    expect(b.materials.scraps_rare).toBe(3)   // тряпки остаются тряпками
+  })
+
+  it('мусор в сокетах отрезается, предметы с битыми записями пропускаются', () => {
     const b = migrateBlob({
       sockets: { barbarian: { blood: 7, lava: 2 }, ghost: { fire: 1 } },
-      equipment: { rogue: { body: 22, tail: 3 } },
       gems: { blood: 4, vodka: 2 },
-      materials: { scraps_rare: 3, gold: 5 },
+      inventory: [
+        { uid: 1, slot_id: 'gloves', rarity: 'blue', affixes: [{ stat_id: 'crit_chance', value: 0.02 }] },
+        { uid: 2, slot_id: 'tentacle', rarity: 'blue', affixes: [] },       // чужой слот
+        { uid: 3, slot_id: 'body', rarity: 'pink', affixes: [] },           // чужая редкость
+        { uid: 4, slot_id: 'body', rarity: 'blue', affixes: [{ stat_id: 'luck', value: 1 }] }, // чужой стат
+      ],
+      equipped_items: { barbarian: { gloves: { uid: 9, slot_id: 'gloves', rarity: 'white', affixes: [] }, tail: { uid: 10, slot_id: 'tail', rarity: 'white', affixes: [] } } },
     })
     expect(b.sockets).toEqual({ barbarian: { blood: 5 } })
-    expect(b.equipment).toEqual({ rogue: { body: 15 } })
     expect(b.gems).toEqual({ fire: 0, toxic: 0, blood: 4, water: 0, wind: 0 })
-    expect(b.materials).toEqual({ scraps_rare: 3, scraps_epic: 0, scraps_legendary: 0 })
+    expect(b.inventory).toEqual([
+      { uid: 1, slotId: 'gloves', rarity: 'blue', affixes: [{ statId: 'crit_chance', value: 0.02 }] },
+    ])
+    expect(b.equipped_items).toEqual({
+      barbarian: { gloves: { uid: 9, slotId: 'gloves', rarity: 'white', affixes: [] } },
+    })
+  })
+
+  it('uid-счётчик сеется максимумом загруженных: новый предмет не пересечётся', () => {
+    const b = migrateBlob({
+      inventory: [{ uid: 42, slot_id: 'body', rarity: 'white', affixes: [{ stat_id: 'max_health', value: 5 }] }],
+    })
+    const fresh = rollItem(seqRand([]), 'body', 'white')
+    expect(fresh.uid).toBeGreaterThan(42)
   })
 
   it('пустой блоб — нули и пустые карты', () => {
     const b = migrateBlob(undefined)
-    expect(b.version).toBe(3)
+    expect(b.version).toBe(4)
     expect(b.gold).toBe(0)
     expect(b.sockets).toEqual({})
-    expect(b.equipment).toEqual({})
+    expect(b.inventory).toEqual([])
+    expect(b.equipped_items).toEqual({})
   })
 })
