@@ -8,9 +8,9 @@ import {
   POTION, COIN_CHANCE, PLAYER_BASE, multipliersAt, tierMult, potionDrop, weaponDelta,
 } from '../logic.js'
 import {
-  META_TREE, TREE_BY_ID, treeCost, treeFrom, applyMetaTree, migrateBlob,
+  META_TREE, TREE_BY_ID, treeCost, treeFrom, applyMetaTree, migrateBlob, bankRunOp,
 } from '../meta.js'
-import { createRun, killEnemy, stepRun } from '../run.js'
+import { createRun, killEnemy, stepRun, runResult } from '../run.js'
 
 // rand по очереди значений; когда очередь пуста — 0.99 (не крит, не монета, не зелье)
 function seqRand(values) {
@@ -196,6 +196,52 @@ describe('Миграция блоба', () => {
 
   it('пустой блоб — нули', () => {
     expect(migrateBlob(undefined)).toMatchObject({ version: 4, gold: 0, runs: 0, tier: 1 })
+  })
+})
+
+describe('Банкинг забега в мету (main.py bank_run_results)', () => {
+  const item = { uid: 5, slotId: 'body', rarity: 'blue', affixes: [{ statId: 'base_damage', value: 2 }] }
+
+  it('золото и тряпки × множитель тира, самоцветы и предметы — как есть', () => {
+    const blob = migrateBlob({ gold: 10, materials: { scraps_common: 1 }, gems: { fire: 2 } })
+    bankRunOp(blob, {
+      tier: 3,   // Сложная: ×1.5
+      gold: 101,                       // → int(151.5) = 151
+      materials: { scraps_common: 3, scraps_rare: 1 },   // → 4 (int(4.5)), 1
+      gems: { fire: 2, water: 1 },
+      items: [item],
+    })
+    expect(blob.gold).toBe(161)
+    // в банке было 1, дроп 3 → 1 + int(4.5) = 5
+    expect(blob.materials).toEqual({ scraps_common: 5, scraps_rare: 1, scraps_epic: 0, scraps_legendary: 0 })
+    expect(blob.gems).toEqual({ fire: 4, toxic: 0, blood: 0, water: 1, wind: 0 })
+    expect(blob.inventory).toEqual([item])
+  })
+
+  it('множитель по тирам: ×1 / ×1.25 / ×1.5 / ×2, обрезка до целого', () => {
+    const gold = (tier, coins) => {
+      const blob = migrateBlob({})
+      bankRunOp(blob, { tier, gold: coins, materials: {}, gems: {}, items: [] })
+      return blob.gold
+    }
+    expect(gold(1, 10)).toBe(10)
+    expect(gold(2, 10)).toBe(12)     // int(12.5)
+    expect(gold(3, 10)).toBe(15)
+    expect(gold(4, 7)).toBe(14)
+  })
+
+  it('итог забега (runResult): тир и собранное, копии коллекций', () => {
+    const run = createRun(seqRand([]), { tier: 4 })
+    run.coinsCollected = 55
+    run.materialsCollected.scraps_rare = 2
+    run.gemsCollected.fire = 1
+    run.itemsCollected.push(item)
+    const result = runResult(run)
+    expect(result).toEqual({
+      tier: 4, gold: 55, materials: { scraps_rare: 2 }, gems: { fire: 1 }, items: [item],
+    })
+    expect(result.materials).not.toBe(run.materialsCollected)
+    expect(result.items).not.toBe(run.itemsCollected)
   })
 })
 

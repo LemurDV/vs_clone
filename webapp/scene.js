@@ -4,10 +4,10 @@
 // Фон — тайл map_1 как 800×600; HUD, джойстик и оверлеи — DOM во вью.
 
 import { FixedStepper } from './fixedStep.js?v=1'
-import { FRAME_MS, POTION, ITEM_RARITIES, itemToDict } from './logic.js?v=8'
+import { FRAME_MS, POTION, ITEM_RARITIES, itemToDict } from './logic.js?v=9'
 
-import { createRun, setMoveDir, stepRun, chooseUpgrade } from './run.js?v=11'
-import { MATERIALS } from './meta.js?v=6'
+import { createRun, setMoveDir, stepRun, chooseUpgrade, runResult } from './run.js?v=12'
+import { MATERIALS } from './meta.js?v=7'
 const ASSETS = [
   ['wizard', 'wizard.png'], ['barbarian', 'barbarian.png'], ['rogue', 'rogue.png'],
   ['necromancer', 'necromancer.png'],
@@ -138,6 +138,7 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         onOver({
           time: fmtTime(S.run.t), kills: S.run.kills, level: p.level, coins: S.run.coinsCollected,
           gems: { ...S.run.gemsCollected }, materials: { ...S.run.materialsCollected },
+          result: runResult(S.run),
         })
       }
     }
@@ -405,6 +406,7 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp,
         level: p.level, xp: Math.round(p.exp), needed: p.needed,
         time: fmtTime(S.run.t), coins: S.run.coinsCollected, kills: S.run.kills,
+        tier: S.run.tier,
         weapons: Object.fromEntries(Object.entries(p.weapons).map(([k, w]) => [k, w.level])),
         passives: { ...p.passives },
         feed: S.run.feed.map((f) => ({
