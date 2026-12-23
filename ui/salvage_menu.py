@@ -24,6 +24,19 @@ PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown"}
 
 RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
 
+# Подпись редкости во множественном числе для кнопок массового разбора
+PLURAL_RARITY_NAMES = {
+    "white": "белые",
+    "blue": "синие",
+    "purple": "фиолетовые",
+    "orange": "оранжевые",
+}
+
+# Кнопки «Разобрать все…» правым столбцом против рядов пула
+BULK_WIDTH = 240
+BULK_HEIGHT = 36
+BULK_STEP = 42
+
 
 class SalvageMenu(ButtonMenu):
     """Разбор предметов пула на тряпки.
@@ -59,6 +72,27 @@ class SalvageMenu(ButtonMenu):
             self.buttons.append(button)
             self._row_buttons[item.uid] = button
 
+        # Столбец массового разбора: одна кнопка на редкость пула
+        pool_rarities = {item.rarity for item in self.meta_save.inventory}
+        for index, rarity in enumerate(ITEM_RARITIES):
+            count = sum(
+                1
+                for item in self.meta_save.inventory
+                if item.rarity == rarity.id
+            )
+            self.buttons.append(
+                self.make_button(
+                    SCREEN_WIDTH // 2 + ROW_WIDTH // 2 + 10,
+                    FIRST_Y + index * BULK_STEP,
+                    BULK_WIDTH,
+                    BULK_HEIGHT,
+                    f"Разобрать все {PLURAL_RARITY_NAMES[rarity.id]}"
+                    f" ({count})",
+                    lambda picked=rarity.id: self._salvage_all(picked),
+                    disabled=rarity.id not in pool_rarities,
+                )
+            )
+
         self.buttons.append(
             self.make_button(
                 SCREEN_WIDTH // 2 - ROW_WIDTH // 2,
@@ -80,6 +114,16 @@ class SalvageMenu(ButtonMenu):
     def _click_salvage(self, uid: int):
         """Разобрать предмет: тряпки начисляются, предмет исчезает"""
         if self.meta_save.salvage_item(uid):
+            self.meta_save.save()
+        self._build_buttons()
+
+    def _salvage_all(self, rarity_id: str):
+        """Разобрать все предметы редкости из пула за один клик"""
+        salvaged = False
+        for item in list(self.meta_save.inventory):
+            if item.rarity == rarity_id and self.meta_save.salvage_item(item.uid):
+                salvaged = True
+        if salvaged:
             self.meta_save.save()
         self._build_buttons()
 

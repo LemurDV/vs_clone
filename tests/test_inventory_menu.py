@@ -212,8 +212,8 @@ def test_salvage_menu_builds_and_draws_empty(tmp_path):
     meta = make_meta(tmp_path)
     menu = SalvageMenu(meta)
 
-    # Пустой пул: только "Назад"
-    assert len(menu.buttons) == 1
+    # Пустой пул: "Назад" и 4 неактивные кнопки "Разобрать все..."
+    assert len(menu.buttons) == 5
     menu.draw(pygame.display.get_surface())
 
 
@@ -262,5 +262,27 @@ def test_salvage_menu_back_button_and_rebuild(tmp_path):
     menu._click_salvage(item.uid)
 
     # После разбора кнопка ряда исчезла, "Назад" остался
-    assert len(menu.buttons) == 1
-    assert menu.buttons[0].label == "Назад"
+    assert len(menu.buttons) == 5
+    assert "Назад" in [button.label for button in menu.buttons]
+
+
+def test_salvage_menu_salvage_all_by_rarity(tmp_path):
+    meta = make_meta(tmp_path)
+    white = roll_item("gloves", "white")
+    second_white = roll_item("body", "white")
+    blue = roll_item("gloves", "blue")
+    meta.bank_items([white, second_white, blue])
+    menu = SalvageMenu(meta)
+
+    # Кнопка «Разобрать все белые» убирает только белые предметы
+    menu._salvage_all("white")
+    assert meta.inventory == [blue]
+    white_material, white_count = SALVAGE_REWARDS["white"]
+    assert meta.materials[white_material] == white_count * 2
+    assert menu._row_buttons.keys() == {blue.uid}
+
+    # Разбор несуществующей редкости пустого пула ничего не меняет
+    menu._salvage_all("orange")
+    assert meta.inventory == [blue]
+
+    menu.draw(pygame.display.get_surface())

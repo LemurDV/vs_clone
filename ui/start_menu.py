@@ -16,9 +16,9 @@ DIFFICULTY_OPTIONS = [
 ]
 
 # Сетка меню: компактные ячейки с воздухом между рядами
-CELL_WIDTH = 200
+CELL_WIDTH = 176
 CELL_HEIGHT = 42
-CELL_GAP = 40
+CELL_GAP = 12
 GRID_X = SCREEN_WIDTH // 2 - (
     len(DIFFICULTY_OPTIONS) * CELL_WIDTH
     + (len(DIFFICULTY_OPTIONS) - 1) * CELL_GAP
