@@ -11,9 +11,9 @@ import { describe, expect, it } from 'vitest'
 import {
   PLAYER_BASE, ENEMY_TYPES, TIERS, PER_MINUTE, SPAWN, ELITE, RARITIES, RANGED,
   ENEMY_RADIUS, ENEMY_HALF_SIZE_MARGIN, COIN_CHANCE, POTION, WEAPONS,
-  STATUS_SPEC, ELEMENTS, GEM_IDS, GEM_DROP_CHANCES, ITEM_RARITIES,
+  STATUS_SPEC, ELEMENTS, GEM_IDS, GEM_DROP_CHANCES,   ITEM_RARITIES,
   AFFIX_POOLS, AFFIX_STAT_NAMES, AFFIX_RANGES, EQUIPMENT_DROP_CHANCE_BY_TIER,
-  NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER, ELITE_ITEM_DROPS_BY_TIER,
+  NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER, ELITE_ITEM_DROPS_BY_TIER, STAT_ORDER,
   SALVAGE_REWARDS, REROLL_COST,   ELITE_SCRAPS, rollScraps, xpLevelUp, MAX_WEAPONS, MAX_PASSIVES,
   AFFIX, AFFIX_POOL, pickAffixes,
 } from '../logic.js'
@@ -172,6 +172,7 @@ describe('Паритет констант ядра (parity.json ↔ logic.js)', 
     expect(ITEM_RARITIES).toEqual(parity.itemRarities)
     expect(AFFIX_POOLS).toEqual(parity.affixPools)
     expect(AFFIX_STAT_NAMES).toEqual(parity.affixStatNames)
+    expect(STAT_ORDER).toEqual(parity.statOrder)
     expect(AFFIX_RANGES).toEqual(parity.affixRanges)
   })
 

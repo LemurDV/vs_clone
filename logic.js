@@ -425,6 +425,20 @@ export const AFFIX_STAT_NAMES = {
   vampire: { name: 'Вампиризм', short: 'вампир' },
 }
 
+// Порядок статов для отображения: урон и криты впереди,
+// живучесть/мобильность и утилитарные - после
+export const STAT_ORDER = [
+  'base_damage',
+  'crit_chance',
+  'crit_damage',
+  'vampire',
+  'max_health',
+  'attack_size',
+  'speed',
+  'cooldown',
+  'hp_regen',
+]
+
 // Проценты — доли (0.01 = 1%), урон/HP — очки.
 // Криты сведены к цели: средний оранжевый сет ≈ 36% КШ / 70% КУ (1:2)
 export const AFFIX_RANGES = {
@@ -515,6 +529,20 @@ export function rollItem(rand, slotId, rarity, uid = null) {
     return { statId, value }
   })
   return { uid: uid ?? nextItemUid(), slotId, rarity, affixes }
+}
+
+// Ролл одного аффикса: стат из пула слота вне exclude, значение по редкости
+// (meta/items.py roll_single_affix). Дубликатов статов нет: исключая статы
+// уже имеющихся аффиксов предмета, новый аффикс не совпадёт ни с одним из них
+export function rollSingleAffix(rand, slotId, rarity, excludeStatIds = []) {
+  const pool = (AFFIX_POOLS[slotId] || []).filter(
+    (statId) => !excludeStatIds.includes(statId))
+  if (!pool.length) throw new Error(`В пуле слота ${slotId} нет статов вне ${excludeStatIds}`)
+  const statId = pool[Math.floor(rand() * pool.length)]
+  const [low, high] = AFFIX_RANGES[statId][rarity]
+  const raw = low + rand() * (high - low)
+  const value = low >= 1 && high >= 1 ? Math.round(raw) : Math.round(raw * 1000) / 1000
+  return { statId, value }
 }
 
 // Разбор сейв-записи предмета; битые записи отбрасывает вызывающий

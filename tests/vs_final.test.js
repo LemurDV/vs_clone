@@ -12,13 +12,13 @@ import {
   ITEM_RARITIES, AFFIX_POOLS, AFFIX_RANGES, AFFIX_STAT_NAMES,
   EQUIPMENT_DROP_CHANCE_BY_TIER, NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER, ELITE_ITEM_DROPS_BY_TIER,
   SALVAGE_REWARDS, REROLL_COST, ITEM_SLOT_IDS,
-  rollItem, itemFromDict, itemToDict, itemRollFor, weightedRarity,
+  rollItem, itemFromDict, itemToDict, itemRollFor, weightedRarity, rollSingleAffix,
 } from '../logic.js'
 import {
   META_TREE, TREE_BY_ID, migrateBlob, CHARACTERS, applyCharacterBonuses,
   EQUIPMENT_SLOTS, MATERIALS, itemDisplayName, applyItemAffixes,
   bankItemsOp, equippedItemOf, equipItemOp, unequipItemOp,
-  salvageItemOp, rerollItemOp,
+  salvageItemOp, rerollAffixOp,
   STARTER_WEAPONS, gemUpgradeCost,
   socketOf, canSocketGem, socketGemOp, canUpgradeGem, upgradeGemOp, unsocketGemOp,
   buyWeaponOp,
@@ -808,37 +808,48 @@ describe('Предметы в сейве', () => {
     expect(salvageItemOp(b, 999)).toBe(false)
   })
 
-  it('реролл: слот/редкость/uid сохраняются, тряпки своего цвета списываются', () => {
+  it('реролл одного аффикса: стат не совпадает с прочими, тряпки своего цвета списываются', () => {
     const b = blob()
+    // rand 0.99: роллы дают последние статы пула gloves (crit_damage, base_damage)
     const item = rollItem(() => 0.99, 'gloves', 'blue', 7)
     bankItemsOp(b, [item])
     b.materials.scraps_rare = 10
+    const rerolledStat = item.affixes[0].statId
+    const frozen = item.affixes[1]
 
-    const rand = seqRand([0, 0, 0, 0, 0, 0])
-    expect(rerollItemOp(b, 7, rand)).toBe(true)
+    const rand = seqRand([0, 0])
+    expect(rerollAffixOp(b, 7, rerolledStat, rand)).toBe(true)
     const rerolled = b.inventory[0]
     expect(rerolled.uid).toBe(7)
     expect(rerolled.slotId).toBe('gloves')
     expect(rerolled.rarity).toBe('blue')
     expect(rerolled.affixes.length).toBe(2)
+    // Замороженный аффикс не тронут, реролл не совпал с прочим статом
+    expect(rerolled.affixes[1]).toEqual(frozen)
+    expect(rerolled.affixes[0].statId).not.toBe(rerolled.affixes[1].statId)
     expect(b.materials.scraps_rare).toBe(10 - REROLL_COST.blue.count)
-    // Контрольный ролл с той же очередью rand — те же аффиксы
-    expect(rerolled.affixes).toEqual(rollItem(seqRand([0, 0, 0, 0, 0, 0]), 'gloves', 'blue', 7).affixes)
+    // Контрольный ролл с той же очередью rand — тот же новый аффикс
+    expect(rerolled.affixes[0]).toEqual(
+      rollSingleAffix(seqRand([0, 0]), 'gloves', 'blue', [frozen.statId]))
   })
 
-  it('реролл без тряпок и надетого предмета — отказ без изменений', () => {
+  it('реролл без тряпок, надетого предмета и чужого стата — отказ без изменений', () => {
     const b = migrateBlob({})
     const item = rollItem(seqRand([]), 'helmet', 'purple', 8)
     bankItemsOp(b, [item])
     const before = b.inventory[0]
-    expect(rerollItemOp(b, 8, seqRand([]))).toBe(false)   // тряпок нет
+    expect(rerollAffixOp(b, 8, item.affixes[0].statId, seqRand([]))).toBe(false)   // тряпок нет
     expect(b.inventory[0]).toEqual(before)
     expect(b.materials).toEqual({ scraps_common: 0, scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 })
 
     equipItemOp(b, 'barbarian', 8)
     b.materials.scraps_epic = 99
-    expect(rerollItemOp(b, 8, seqRand([]))).toBe(false)   // надет — не в пуле
+    expect(rerollAffixOp(b, 8, item.affixes[0].statId, seqRand([]))).toBe(false)   // надет — не в пуле
     expect(equippedItemOf(b, 'barbarian', 'helmet')).toBe(before)
+    expect(b.materials.scraps_epic).toBe(99)
+
+    b.inventory.push({ ...before, uid: 9 })
+    expect(rerollAffixOp(b, 9, 'speed', seqRand([]))).toBe(false)   // стата нет на предмете
     expect(b.materials.scraps_epic).toBe(99)
   })
 })

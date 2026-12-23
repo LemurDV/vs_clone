@@ -587,6 +587,17 @@
       "short": "вампир"
     }
   },
+  "statOrder": [
+    "base_damage",
+    "crit_chance",
+    "crit_damage",
+    "vampire",
+    "max_health",
+    "attack_size",
+    "speed",
+    "cooldown",
+    "hp_regen"
+  ],
   "affixRanges": {
     "base_damage": {
       "white": [
