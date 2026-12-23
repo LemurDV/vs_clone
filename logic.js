@@ -444,30 +444,30 @@ export const AFFIX_RANGES = {
 export const EQUIPMENT_DROP_CHANCE_BY_TIER = [0.02, 0.03, 0.04, 0.05]
 export const NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER = [
   { white: 90, blue: 10 },
-  { white: 65, blue: 30, purple: 5 },
-  { white: 40, blue: 35, purple: 20, orange: 5 },
-  { white: 15, blue: 30, purple: 35, orange: 20 },
+  { white: 65, blue: 33, purple: 2 },
+  { white: 40, blue: 35, purple: 10, orange: 2 },
+  { white: 15, blue: 30, purple: 18, orange: 8 },
 ]
 export const ELITE_ITEM_DROPS_BY_TIER = [
   {
     rare: { chance: 0.15, weights: { blue: 100 } },
     epic: { chance: 0.35, weights: { purple: 100 } },
-    legendary: { chance: 0.6, weights: { purple: 70, orange: 30 } },
+    legendary: { chance: 0.6, weights: { purple: 85, orange: 15 } },
   },
   {
     rare: { chance: 0.15, weights: { blue: 100 } },
-    epic: { chance: 0.35, weights: { purple: 70, orange: 30 } },
-    legendary: { chance: 0.6, weights: { orange: 60, purple: 40 } },
+    epic: { chance: 0.35, weights: { purple: 85, orange: 15 } },
+    legendary: { chance: 0.6, weights: { orange: 45, purple: 55 } },
   },
   {
     rare: { chance: 0.15, weights: { blue: 85, purple: 15 } },
-    epic: { chance: 0.35, weights: { purple: 70, orange: 30 } },
-    legendary: { chance: 0.6, weights: { orange: 60, purple: 40 } },
+    epic: { chance: 0.35, weights: { purple: 85, orange: 15 } },
+    legendary: { chance: 0.6, weights: { orange: 45, purple: 55 } },
   },
   {
     rare: { chance: 0.15, weights: { blue: 50, purple: 50 } },
-    epic: { chance: 0.35, weights: { purple: 50, orange: 50 } },
-    legendary: { chance: 0.6, weights: { orange: 80, purple: 20 } },
+    epic: { chance: 0.35, weights: { purple: 70, orange: 30 } },
+    legendary: { chance: 0.6, weights: { orange: 60, purple: 40 } },
   },
 ]
 

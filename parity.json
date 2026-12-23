@@ -764,20 +764,20 @@
     },
     {
       "white": 65,
-      "blue": 30,
-      "purple": 5
+      "blue": 33,
+      "purple": 2
     },
     {
       "white": 40,
       "blue": 35,
-      "purple": 20,
-      "orange": 5
+      "purple": 10,
+      "orange": 2
     },
     {
       "white": 15,
       "blue": 30,
-      "purple": 35,
-      "orange": 20
+      "purple": 18,
+      "orange": 8
     }
   ],
   "eliteItemDropsByTier": [
@@ -797,8 +797,8 @@
       "legendary": {
         "chance": 0.6,
         "weights": {
-          "purple": 70,
-          "orange": 30
+          "purple": 85,
+          "orange": 15
         }
       }
     },
@@ -812,15 +812,15 @@
       "epic": {
         "chance": 0.35,
         "weights": {
-          "purple": 70,
-          "orange": 30
+          "purple": 85,
+          "orange": 15
         }
       },
       "legendary": {
         "chance": 0.6,
         "weights": {
-          "orange": 60,
-          "purple": 40
+          "orange": 45,
+          "purple": 55
         }
       }
     },
@@ -835,15 +835,15 @@
       "epic": {
         "chance": 0.35,
         "weights": {
-          "purple": 70,
-          "orange": 30
+          "purple": 85,
+          "orange": 15
         }
       },
       "legendary": {
         "chance": 0.6,
         "weights": {
-          "orange": 60,
-          "purple": 40
+          "orange": 45,
+          "purple": 55
         }
       }
     },
@@ -858,15 +858,15 @@
       "epic": {
         "chance": 0.35,
         "weights": {
-          "purple": 50,
-          "orange": 50
+          "purple": 70,
+          "orange": 30
         }
       },
       "legendary": {
         "chance": 0.6,
         "weights": {
-          "orange": 80,
-          "purple": 20
+          "orange": 60,
+          "purple": 40
         }
       }
     }
