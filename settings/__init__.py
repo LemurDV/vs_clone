@@ -108,6 +108,7 @@ from settings.items import (
     NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
     REROLL_COST,
     SALVAGE_REWARDS,
+    STAT_ORDER,
     TIER_REWARD_MULTIPLIERS,
     ItemRarity,
 )

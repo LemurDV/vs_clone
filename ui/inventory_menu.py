@@ -3,7 +3,7 @@ import pygame
 from assets.cache import get_image
 from meta.characters import CHARACTERS
 from meta.equipment import ARMOR_MATERIALS, EQUIPMENT_SLOTS
-from meta.items import item_display_name
+from meta.items import item_display_name, sorted_affixes
 from settings import (
     AFFIX_STAT_NAMES,
     FIRE_MAX_LEVEL,
@@ -12,6 +12,7 @@ from settings import (
     GEM_UI_NAMES,
     ITEM_RARITIES,
     SCREEN_WIDTH,
+    STAT_ORDER,
     gem_upgrade_cost,
 )
 from ui.button import Button
@@ -338,14 +339,14 @@ class InventoryMenu(ButtonMenu):
             return [slot.short_name, "Пусто"], None
         rarity = RARITY_BY_ID[item.rarity]
         lines = [slot.short_name, item_display_name(item)]
-        lines.extend(self._affix_line(affix) for affix in item.affixes)
+        lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
         return lines, rarity
 
     def _item_lines(self, item) -> tuple[list[str], object]:
         """Строки ряда пула: имя с редкостью и аффиксы предмета"""
         rarity = RARITY_BY_ID[item.rarity]
         lines = [f"{item_display_name(item)} [{rarity.name}]"]
-        lines.extend(self._affix_line(affix) for affix in item.affixes)
+        lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
         return lines, rarity
 
     def _bonus_totals(self) -> dict[str, float]:
@@ -366,7 +367,10 @@ class InventoryMenu(ButtonMenu):
         if not totals:
             return ["Нет бонусов"]
         lines = []
-        for stat_id, total in totals.items():
+        for stat_id in STAT_ORDER:
+            if stat_id not in totals:
+                continue
+            total = totals[stat_id]
             short = AFFIX_STAT_NAMES[stat_id][1]
             if stat_id == "cooldown":
                 # Откат применяется отрицательно - показываем снижение

@@ -88,6 +88,7 @@ from settings.items import (
     NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
     REROLL_COST,
     SALVAGE_REWARDS,
+    STAT_ORDER,
     TIER_REWARD_MULTIPLIERS,
 )
 from settings.loot import (
@@ -455,6 +456,7 @@ def build_snapshot():
         "itemRarities": item_rarities(),
         "affixPools": AFFIX_POOLS,
         "affixStatNames": affix_stat_names(),
+        "statOrder": list(STAT_ORDER),
         "affixRanges": affix_ranges(),
         "equipmentDropChanceByTier": list(EQUIPMENT_DROP_CHANCE_BY_TIER),
         "normalItemRarityWeightsByTier": NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,

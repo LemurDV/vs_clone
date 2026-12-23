@@ -2,7 +2,7 @@
 // (§15.5), предметы экипировки с аффиксами (§15.9) и сейв-блоб v4. Чистые
 // данные и операции над блобом — без Phaser и DOM; серверу блоб прозрачен.
 import {
-  itemFromDict, rollItem, ITEM_RARITIES,
+  itemFromDict, rollSingleAffix, ITEM_RARITIES,
   SALVAGE_REWARDS, REROLL_COST, seedItemUidCounter, TIERS,
 } from './logic.js?v=9'
 
@@ -177,16 +177,29 @@ export function salvageItemOp(blob, uid) {
   return true
 }
 
-// Реролл: слот/редкость/uid сохраняются, аффиксы выпадают заново
-// (meta/save.py reroll_item). rand — внедрённый генератор забега
-export function rerollItemOp(blob, uid, rand) {
+// Реролл одного аффикса: слот/редкость/uid сохраняются, меняется только
+// указанный стат - новый стат не совпадает с прочими аффиксами предмета
+// (meta/save.py reroll_affix). rand — внедрённый генератор забега
+export function rerollAffixOp(blob, uid, statId, rand) {
   const current = blob.inventory.find((it) => it.uid === uid)
   if (!current) return false
   const cost = REROLL_COST[current.rarity]
-  if (!cost || (blob.materials[cost.matId] || 0) < cost.count) return false
+  if (!cost || !current.affixes.some((a) => a.statId === statId)) return false
+  if ((blob.materials[cost.matId] || 0) < cost.count) return false
   blob.materials[cost.matId] -= cost.count
+  const replacement = rollSingleAffix(
+    rand,
+    current.slotId,
+    current.rarity,
+    current.affixes.filter((a) => a.statId !== statId).map((a) => a.statId),
+  )
   blob.inventory = blob.inventory.map((it) =>
-    it.uid === uid ? rollItem(rand, current.slotId, current.rarity, uid) : it)
+    it.uid === uid
+      ? {
+          ...it,
+          affixes: it.affixes.map((a) => (a.statId === statId ? replacement : a)),
+        }
+      : it)
   return true
 }
 

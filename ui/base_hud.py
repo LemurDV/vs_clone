@@ -244,8 +244,8 @@ class BaseHud:
             f"Урон: {player.base_damage}",
             f"Крит. шанс: {int(player.critical_chance * 100)}%",
             f"Крит. урон: x{player.critical_damage:.1f}",
-            f"Скорость: {player.speed:.1f}",
             f"Вампиризм: {player.vampire}",
+            f"Скорость: {player.speed:.1f}",
         ]
 
         y = 10

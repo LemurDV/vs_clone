@@ -2,7 +2,7 @@ import pygame
 
 from meta.characters import CHARACTERS
 from meta.equipment import ARMOR_MATERIALS
-from meta.items import ItemAffix, roll_item
+from meta.items import ItemAffix, roll_item, roll_single_affix
 from meta.save import MetaSave
 from settings import REROLL_COST, SALVAGE_REWARDS
 from ui.inventory_menu import InventoryMenu
@@ -161,7 +161,7 @@ def test_reroll_menu_builds_and_draws_empty(tmp_path):
     menu.draw(pygame.display.get_surface())
 
 
-def test_reroll_menu_click_rerolls_item(tmp_path):
+def test_reroll_menu_click_rerolls_single_affix(tmp_path):
     import random
 
     meta = make_meta(tmp_path)
@@ -170,30 +170,33 @@ def test_reroll_menu_click_rerolls_item(tmp_path):
     meta.materials["scraps_rare"] = 10
     menu = RerollMenu(meta)
 
-    # Клик по ряду сразу перероллит предмет: засеянный контрольный
-    # ролл даёт ровно тот же результат, что и реролл внутри метода
+    # Клик по аффиксу перероллит только его: засеянный контрольный
+    # ролл даёт ровно тот же новый аффикс, что и клик внутри метода
+    stat_id = item.affixes[0].stat_id
+    frozen = item.affixes[1]
     random.seed(123)
-    menu._click_reroll(1)
+    menu._click_reroll(1, stat_id)
     random.seed(123)
-    expected = roll_item("gloves", "blue", uid=1)
+    expected = roll_single_affix("gloves", "blue", (frozen.stat_id,))
     material_id, count = REROLL_COST[item.rarity]
     assert meta.inventory[0].uid == 1
-    assert meta.inventory[0].affixes == expected.affixes
+    assert meta.inventory[0].affixes[1] == frozen
+    assert meta.inventory[0].affixes[0] == expected
     assert meta.materials[material_id] == 10 - count
 
     menu.draw(pygame.display.get_surface())
 
 
-def test_reroll_menu_row_label_shows_cost(tmp_path):
+def test_reroll_menu_affix_button_shows_cost(tmp_path):
     meta = make_meta(tmp_path)
     item = roll_item("gloves", "blue")
     meta.bank_items([item])
     menu = RerollMenu(meta)
 
     material_id, count = REROLL_COST[item.rarity]
-    expected = f"Реролл (-{count} {ARMOR_MATERIALS[material_id].short_name})"
-    labels = [button.label for button in menu.buttons]
-    assert expected in labels
+    assert len(menu.buttons) == 3  # по кнопке на аффикс + "Назад"
+    for button in menu.buttons[:2]:
+        assert button.hint == f"реролл -{count} {ARMOR_MATERIALS[material_id].short_name}"
 
 
 def test_reroll_menu_click_without_materials_is_noop(tmp_path):
@@ -203,7 +206,7 @@ def test_reroll_menu_click_without_materials_is_noop(tmp_path):
     menu = RerollMenu(meta)
 
     # Тряпок нет: клик ничего не меняет
-    menu._click_reroll(1)
+    menu._click_reroll(1, item.affixes[0].stat_id)
     assert meta.inventory[0] == item
     assert meta.materials == {}
 
