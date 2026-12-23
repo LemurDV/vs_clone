@@ -15,6 +15,7 @@ from settings import (
     FIRE_MAX_LEVEL,
     GEM_FIRE,
     GEM_IDS,
+    ITEM_RARITY_IDS,
     REROLL_COST,
     SALVAGE_REWARDS,
     gem_upgrade_cost,
@@ -42,6 +43,8 @@ class MetaSave:
         self.inventory: list[Item] = []
         # Надетые предметы героя: {character_id: {slot_id: Item}}
         self.item_equipped: dict[str, dict[str, Item]] = {}
+        # Редкости, которые разбираются на тряпки сразу при подборе
+        self.auto_salvage: set[str] = set()
         self.load()
 
     def load(self):
@@ -60,6 +63,7 @@ class MetaSave:
             self._load_sockets(data.get("sockets", {}))
             self._load_inventory(data.get("inventory", []))
             self._load_equipped_items(data.get("equipped_items", {}))
+            self._load_auto_salvage(data.get("auto_salvage", []))
             self._seed_uid_counter()
         except (FileNotFoundError, json.JSONDecodeError):
             self.gold = 0
@@ -70,6 +74,7 @@ class MetaSave:
             self.sockets = {}
             self.inventory = []
             self.item_equipped = {}
+            self.auto_salvage = set()
 
     def _load_owned_weapons(self, owned):
         weapon_ids = {weapon.id for weapon in STARTER_WEAPONS}
@@ -132,6 +137,21 @@ class MetaSave:
                 item_equipped.setdefault(character_id, {})[slot_id] = item
         self.item_equipped = item_equipped
 
+    def _load_auto_salvage(self, rarity_ids):
+        self.auto_salvage = {
+            rarity_id for rarity_id in rarity_ids
+            if rarity_id in ITEM_RARITY_IDS
+        }
+
+    def toggle_auto_salvage(self, rarity_id: str):
+        """Включить/выключить авторазбор редкости при подборе"""
+        if rarity_id not in ITEM_RARITY_IDS:
+            return
+        if rarity_id in self.auto_salvage:
+            self.auto_salvage.discard(rarity_id)
+        else:
+            self.auto_salvage.add(rarity_id)
+
     def _seed_uid_counter(self):
         """Сдвинуть счётчик uid за предметы сейва, чтобы не было коллизий"""
         uids = [item.uid for item in self.inventory]
@@ -159,6 +179,7 @@ class MetaSave:
                 }
                 for character_id, slots in self.item_equipped.items()
             },
+            "auto_salvage": sorted(self.auto_salvage),
         }
         with open(self.path, "w", encoding="utf-8") as file:
             json.dump(data, file, ensure_ascii=False, indent=2)

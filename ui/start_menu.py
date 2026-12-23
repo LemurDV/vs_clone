@@ -1,7 +1,7 @@
 from assets.cache import get_image
 from meta.characters import CHARACTERS
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS
-from settings import SCREEN_WIDTH
+from settings import ITEM_RARITIES, SCREEN_WIDTH
 from ui.button_menu import ButtonMenu
 from ui.improvements_menu import ImprovementsMenu
 from ui.weapon_menu import WeaponMenu
@@ -34,6 +34,16 @@ WEAPONS_X = SCREEN_WIDTH // 2 - (
     len(STARTER_WEAPONS) * WEAPON_CELL_WIDTH
     + (len(STARTER_WEAPONS) - 1) * WEAPON_CELL_GAP
 ) // 2
+
+# Ряд авторазбора: подпись + переключалки по редкостям
+AUTO_SALVAGE_CAPTION_Y = 524
+AUTO_SALVAGE_Y = 554
+AUTO_SALVAGE_LABELS = {
+    "white": "Белое",
+    "blue": "Синее",
+    "purple": "Фиолетовое",
+    "orange": "Оранжевое",
+}
 
 
 class StartMenu(ButtonMenu):
@@ -139,6 +149,33 @@ class StartMenu(ButtonMenu):
                 )
             )
 
+        # Ряд 6: авторазбор - что разбирать на тряпки сразу при подборе
+        self.buttons.append(
+            self.make_button(
+                GRID_X,
+                AUTO_SALVAGE_CAPTION_Y,
+                3 * CELL_WIDTH + 2 * CELL_GAP,
+                26,
+                "АВТОРАЗБОР",
+                lambda: None,
+                disabled=True,
+            )
+        )
+        for index, rarity in enumerate(ITEM_RARITIES):
+            self.buttons.append(
+                self.make_button(
+                    self._cell_x(index),
+                    AUTO_SALVAGE_Y,
+                    CELL_WIDTH,
+                    28,
+                    AUTO_SALVAGE_LABELS[rarity.id],
+                    lambda rarity_id=rarity.id: self._toggle_auto_salvage(
+                        rarity_id
+                    ),
+                    selected=rarity.id in self.meta_save.auto_salvage,
+                )
+            )
+
     def _cell_x(self, index):
         return GRID_X + index * (CELL_WIDTH + CELL_GAP)
 
@@ -152,6 +189,11 @@ class StartMenu(ButtonMenu):
 
     def _select_difficulty(self, tier):
         self.selected_difficulty = tier
+        self._build_buttons()
+
+    def _toggle_auto_salvage(self, rarity_id):
+        self.meta_save.toggle_auto_salvage(rarity_id)
+        self.meta_save.save()
         self._build_buttons()
 
     def _start_run(self):

@@ -112,12 +112,13 @@ AFFIX_RANGES = {
 # это мотивация лезть на ступень выше
 EQUIPMENT_DROP_CHANCE_BY_TIER = (0.02, 0.03, 0.04, 0.05)
 
-# Веса редкостей для обычного дропа по тирам
+# Веса редкостей для обычного дропа по тирам (фиолетовые/оранжевые
+# намеренно занижены: иначе эпик и легендарки сыпятся слишком часто)
 NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER = (
     {"white": 90, "blue": 10},
-    {"white": 65, "blue": 30, "purple": 5},
-    {"white": 40, "blue": 35, "purple": 20, "orange": 5},
-    {"white": 15, "blue": 30, "purple": 35, "orange": 20},
+    {"white": 65, "blue": 33, "purple": 2},
+    {"white": 40, "blue": 35, "purple": 10, "orange": 2},
+    {"white": 15, "blue": 30, "purple": 18, "orange": 8},
 )
 
 # Награда за разбор предмета из пула: редкость → (материал, количество).
@@ -145,22 +146,22 @@ ELITE_ITEM_DROPS_BY_TIER = (
     {
         "rare": (0.15, {"blue": 100}),
         "epic": (0.35, {"purple": 100}),
-        "legendary": (0.6, {"purple": 70, "orange": 30}),
+        "legendary": (0.6, {"purple": 85, "orange": 15}),
     },
     {
         "rare": (0.15, {"blue": 100}),
-        "epic": (0.35, {"purple": 70, "orange": 30}),
-        "legendary": (0.6, {"orange": 60, "purple": 40}),
+        "epic": (0.35, {"purple": 85, "orange": 15}),
+        "legendary": (0.6, {"orange": 45, "purple": 55}),
     },
     {
         "rare": (0.15, {"blue": 85, "purple": 15}),
-        "epic": (0.35, {"purple": 70, "orange": 30}),
-        "legendary": (0.6, {"orange": 60, "purple": 40}),
+        "epic": (0.35, {"purple": 85, "orange": 15}),
+        "legendary": (0.6, {"orange": 45, "purple": 55}),
     },
     {
         "rare": (0.15, {"blue": 50, "purple": 50}),
-        "epic": (0.35, {"purple": 50, "orange": 50}),
-        "legendary": (0.6, {"orange": 80, "purple": 20}),
+        "epic": (0.35, {"purple": 70, "orange": 30}),
+        "legendary": (0.6, {"orange": 60, "purple": 40}),
     },
 )
 

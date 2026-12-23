@@ -23,6 +23,7 @@ class BaseHud:
         self.game = game
         self.screen = game.screen
         self.font = pygame.font.Font(None, 24)
+        self.tiny_font = pygame.font.Font(None, 14)
         self.heart_image = get_image("assets/stats/heart.png", (20, 20))
 
     def draw_ui(self):
@@ -186,21 +187,25 @@ class BaseHud:
         columns = 6  # слоты: 6 оружий / 6 пассивок
 
         weapon_icons = [
-            get_image(WEAPON_ICONS[weapon.name], (icon_size, icon_size))
+            (
+                get_image(WEAPON_ICONS[weapon.name], (icon_size, icon_size)),
+                weapon.level,
+            )
             for weapon in self.game.player.weapons.values()
             if weapon.name in WEAPON_ICONS
         ]
 
-        passive_icons = []
-        seen_types = set()
+        # Уровень пассивки - сколько раз она была взята в забеге
+        passive_levels = {}  # тип улучшения -> (путь иконки, уровень)
         for upgrade in self.game.player.upgrades:
-            is_passive = upgrade.weapon_name is None
-            is_new = type(upgrade) not in seen_types
-            if is_passive and is_new:
-                seen_types.add(type(upgrade))
-                passive_icons.append(
-                    get_image(upgrade.image_path, (icon_size, icon_size))
-                )
+            if upgrade.weapon_name is not None:
+                continue
+            path, level = passive_levels.get(type(upgrade), (upgrade.image_path, 0))
+            passive_levels[type(upgrade)] = (path, level + 1)
+        passive_icons = [
+            (get_image(path, (icon_size, icon_size)), level)
+            for path, level in passive_levels.values()
+        ]
 
         width = columns * (icon_size + gap) - gap + padding * 2
         height = 2 * (icon_size + gap) - gap + padding * 2
@@ -209,12 +214,20 @@ class BaseHud:
         panel.fill((0, 0, 0, 150))
         pygame.draw.rect(panel, (255, 255, 255, 60), panel.get_rect(), 1)
 
-        def draw_icon_row(icons, y):
+        def draw_icon_row(entries, y):
             for slot in range(columns):
                 x = padding + slot * (icon_size + gap)
                 cell = pygame.Rect(x, y, icon_size, icon_size)
-                if slot < len(icons):
-                    panel.blit(icons[slot], cell)
+                if slot < len(entries):
+                    icon, level = entries[slot]
+                    panel.blit(icon, cell)
+                    if level:
+                        badge = self.tiny_font.render(str(level), True, YELLOW)
+                        shadow = self.tiny_font.render(str(level), True, (0, 0, 0))
+                        badge_x = cell.right - badge.get_width() - 1
+                        badge_y = cell.bottom - badge.get_height() - 1
+                        panel.blit(shadow, (badge_x + 1, badge_y + 1))
+                        panel.blit(badge, (badge_x, badge_y))
                 else:
                     pygame.draw.rect(panel, (255, 255, 255, 30), cell, 1)
 
