@@ -1,0 +1,37 @@
+tools/dump_constants.py
+  s_2c459425ab34c4::t_d10dcd0ef05d26 1-482
+webapp/logic.js
+  s_6f644bda1d3e47::t_2d1129364922a3 41-43,48,53,58,63,73-75,80-108
+webapp/meta.js
+  s_6f644bda1d3e47::t_c39b73fcf8779e 6-7,200,209-226
+webapp/parity.json
+  s_2c459425ab34c4::t_79e3f76ccb47eb 1-867
+webapp/run.js
+  s_6f644bda1d3e47::t_bbee40059f66c2 13-14,202-209,228-319,367-381,387,394,530-531,546,548,696-697,699-700,702-703,730,858,874
+webapp/scene.js
+  s_6f644bda1d3e47::t_d8559fe4df9ba4 7,9-10,141,409
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3b9fa8910d884290b813e579324b052c5fcd29c0",
+  "prompts": {},
+  "sessions": {
+    "s_2c459425ab34c4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d62194afcffeCKyhMrgmfTFe0a",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
