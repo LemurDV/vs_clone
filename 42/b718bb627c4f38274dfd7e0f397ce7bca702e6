@@ -1,0 +1,39 @@
+ui/base_hud.py
+  s_57868765a30170::t_853de09c54c107 26,190-193,198-199,201-208,217,221-230
+webapp/logic.js
+  s_6f644bda1d3e47::t_31c9a0fe4f8aaf 447-449,455,459-460,464-465,469-470
+webapp/parity.json
+  s_9eb919300e25dd::t_3450bf9d9ebecd 767-768,773-774,779-780,800-801,815-816,822-823,838-839,845-846,861-862,868-869
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "42b718bb627c4f38274dfd7e0f397ce7bca702e6",
+  "prompts": {},
+  "sessions": {
+    "s_57868765a30170": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5e88463effegELP65VoZeCZ4y",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_9eb919300e25dd": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5eb90812ffeBHv4wOrWNoRhTz",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
