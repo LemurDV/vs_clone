@@ -67,8 +67,8 @@
 <script src="/libs/phaser.min.js"></script>
 <script type="module">
 import { createVs } from './scene.js'
-import { migrateBlob, socketOf, CHARACTERS } from './meta.js?v=6'
-import { WEAPONS, UPGRADE_BY_KEY, TIERS } from './logic.js?v=8'
+import { migrateBlob, socketOf, CHARACTERS, bankRunOp, MATERIALS, GEM_NAMES } from './meta.js?v=7'
+import { WEAPONS, UPGRADE_BY_KEY, TIERS } from './logic.js?v=9'
 
 const el = (id) => document.getElementById(id)
 const cssColor = (rgb) => `rgb(${rgb ? rgb.join(',') : '255,255,255'})`
@@ -109,7 +109,7 @@ const world = createVs(el('scene'), {
   onHud(s) {
     el('hp').firstElementChild.style.width = Math.max(0, Math.round(100 * s.hp / s.maxHp)) + '%'
     el('xp').firstElementChild.style.width = Math.min(100, Math.round(100 * s.xp / s.needed)) + '%'
-    el('line').textContent = `Ур. ${s.level} · ${s.time} · монеты ${s.coins} · убито ${s.kills}`
+    el('line').textContent = `Ур. ${s.level} · ${s.time} · ${TIERS[s.tier].name} · монеты ${s.coins} · убито ${s.kills}`
     // Лут-лента: иконка + название цветом предмета, затухание в последнюю секунду
     el('feed').replaceChildren(...s.feed.map((f) => {
       const row = document.createElement('div')
@@ -144,8 +144,20 @@ const world = createVs(el('scene'), {
     }))
   },
   onOver(stats) {
+    // Банкинг забега в мету (main.py bank_run_results): золото и тряпки
+    // × множитель сложности, самоцветы и предметы — как есть
+    const result = stats.result
+    const reward = TIERS[result.tier].rewardMult
+    bankRunOp(save, result)
+    const matLines = Object.entries(result.materials)
+      .map(([id, count]) => `${MATERIALS[id].short} ${count}→${Math.trunc(count * reward)}`)
+    const gemLines = Object.entries(result.gems).map(([id, count]) => `${GEM_NAMES[id]} ×${count}`)
     const box = el('over')
-    box.innerHTML = `<div>${stats.time} · убито ${stats.kills} · ур. ${stats.level} · монет ${stats.coins}</div>`
+    box.innerHTML = `<div>${stats.time} · убито ${stats.kills} · ур. ${stats.level} · тир «${TIERS[result.tier].name}» (награда ×${reward})</div>`
+      + `<div>В банк: золото ${result.gold}→${Math.trunc(result.gold * reward)}`
+      + (matLines.length ? ` · тряпки ${matLines.join(', ')}` : '')
+      + (gemLines.length ? ` · самоцветы ${gemLines.join(', ')}` : '')
+      + (result.items.length ? ` · предметов ${result.items.length}` : '') + '</div>'
     const again = document.createElement('button')
     again.textContent = 'Ещё раз'
     again.onclick = () => { box.hidden = true; startRun() }

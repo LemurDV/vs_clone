@@ -74,10 +74,10 @@ describe('Прокачка §14.2', () => {
     expect(p.weapons.aura).toMatchObject({ level: 5, damage: 10, radius: 82, cooldown: 800 })
   })
 
-  it('лазер: +1 урона, −30 мс (пол 1800), +1 длины; каждый 3-й +1 ширины, на 5 и 10 +1 луч', () => {
+  it('лазер: +1 урона, −30 мс (пол 1800), +1 длины; каждый 3-й +1 ширины, луч всегда один', () => {
     const p = freshPlayer()
     for (let i = 0; i < 10; i++) applyUpgrade(p, 'laser_beam')
-    expect(p.weapons.laser_beam).toMatchObject({ level: 10, damage: 12, cooldown: 1930, length: 84, width: 9, count: 3 })
+    expect(p.weapons.laser_beam).toMatchObject({ level: 10, damage: 12, cooldown: 1930, length: 84, width: 9, count: 1 })
     const w = { level: 1, ...WEAPONS.laser_beam.level1 }
     w.level = 2; WEAPONS.laser_beam.levelUp(w)
     w.level = 3; WEAPONS.laser_beam.levelUp(w)
@@ -119,7 +119,7 @@ describe('Подписи карт §14.3', () => {
     expect(weaponDelta('aura', 1)).toBe('+2 урона · +8 радиуса')
     expect(weaponDelta('laser_beam', 1)).toBe('+1 урона · +1 длины · −30 мс')
     expect(weaponDelta('laser_beam', 2)).toBe('+1 урона · +1 длины · +1 ширины · −30 мс')
-    expect(weaponDelta('laser_beam', 4)).toBe('+1 урона · +1 луч · +1 длины · −30 мс')
+    expect(weaponDelta('laser_beam', 4)).toBe('+1 урона · +1 длины · −30 мс')
     expect(weaponDelta('lightning_ball', 0)).toBe('урон 2 · откат 800 мс')
     expect(weaponDelta('lightning_ball', 1)).toBe('+1 урона · +10 радиуса · −50 мс')
     expect(weaponDelta('scythe', 1)).toBe('+1 урона · +10 пкс · +20° · −30 мс')

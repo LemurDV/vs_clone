@@ -3,8 +3,8 @@
 // данные и операции над блобом — без Phaser и DOM; серверу блоб прозрачен.
 import {
   itemFromDict, rollItem, ITEM_RARITIES,
-  SALVAGE_REWARDS, REROLL_COST, seedItemUidCounter,
-} from './logic.js?v=8'
+  SALVAGE_REWARDS, REROLL_COST, seedItemUidCounter, TIERS,
+} from './logic.js?v=9'
 
 export const META_TREE = [
   { id: 'base_health', name: 'Живучесть', max: 5, base: 50, growth: 25, delta: '+10 HP', apply: (p, n) => { p.maxHp += 10 * n; p.hp += 10 * n } },
@@ -197,13 +197,31 @@ export function applyItemAffixes(player, equippedItems) {
       if (affix.statId === 'max_health') { const bonus = Math.trunc(affix.value); player.maxHp += bonus; player.hp += bonus }
       else if (affix.statId === 'crit_chance') player.critChance += affix.value
       else if (affix.statId === 'base_damage') player.baseDamage += Math.trunc(affix.value)
-      else if (affix.statId === 'attack_size') player.sizeMult += affix.value
+      else if (affix.statId === 'attack_size') player.sizeMult *= 1 + affix.value
       else if (affix.statId === 'crit_damage') player.critDamage += affix.value
       else if (affix.statId === 'speed') player.speed += affix.value
       else if (affix.statId === 'cooldown') player.cooldownMult -= affix.value
     }
   }
   return player
+}
+
+// Банкинг забега (main.py bank_run_results): золото и тряпки умножаются
+// на множитель сложности (TIERS[tier].rewardMult), самоцветы и предметы
+// уходят в мету как есть
+export function bankRunOp(blob, result) {
+  const reward = TIERS[result.tier]?.rewardMult ?? TIERS[1].rewardMult
+  blob.gold += Math.trunc((result.gold || 0) * reward)
+  for (const [matId, count] of Object.entries(result.materials || {})) {
+    if (!MATERIAL_IDS.includes(matId)) continue
+    blob.materials[matId] = (blob.materials[matId] || 0) + Math.trunc(count * reward)
+  }
+  for (const [gemId, count] of Object.entries(result.gems || {})) {
+    if (!GEM_NAMES[gemId]) continue
+    blob.gems[gemId] = (blob.gems[gemId] || 0) + count
+  }
+  bankItemsOp(blob, result.items)
+  return blob
 }
 
 // ── Самоцветы и сокеты (§15.3, meta/save.py) ───────────────────────────────
