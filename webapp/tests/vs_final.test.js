@@ -570,18 +570,18 @@ describe('Предметы: редкости, пулы, ролл', () => {
   })
 
   it('ролл детерминирован по rand: нулевая очередь даёт нижние границы', () => {
-    // перчатки, синий: пул [base_damage, crit_chance],
-    // нулевой rand меняет порядок на [crit_chance, base_damage], минимумы
+    // перчатки, синий: пул [base_damage, crit_chance, crit_damage],
+    // нулевой rand меняет порядок на [crit_chance, crit_damage], минимумы
     const item = rollItem(() => 0, 'gloves', 'blue', 1)
     expect(item.affixes).toEqual([
-      { statId: 'crit_chance', value: 0.02 },
-      { statId: 'base_damage', value: 2 },
+      { statId: 'crit_chance', value: 0.04 },
+      { statId: 'crit_damage', value: 0.1 },
     ])
   })
 
-  it('оранж ограничен пулом: оружие — 3 аффикса из 3', () => {
+  it('оранж ограничен пулом: оружие — 4 аффикса из 5, тело — 2 из 2', () => {
     const item = rollItem(seqRand([]), 'weapon', 'orange', 1)
-    expect(item.affixes).toHaveLength(3)
+    expect(item.affixes).toHaveLength(4)
     const item2 = rollItem(seqRand([]), 'body', 'orange', 1)
     expect(item2.affixes).toHaveLength(2)   // пул тела всего 2 стата
   })
@@ -631,16 +631,18 @@ describe('Аффиксы предметов в забеге', () => {
   it('применение к забегу: HP, урон, крит, откат со знаком минус', () => {
     const run = createRun(seqRand([]), {
       equippedItems: {
-        body: item('body', 'blue', [{ statId: 'max_health', value: 12.6 }, { statId: 'base_damage', value: 3.9 }]),
+        body: item('body', 'blue', [{ statId: 'max_health', value: 12.6 }, { statId: 'hp_regen', value: 2.9 }]),
         gloves: item('gloves', 'white', [{ statId: 'crit_damage', value: 0.1 }]),
         helmet: item('helmet', 'purple', [{ statId: 'cooldown', value: 0.06 }]),
         boots: item('boots', 'blue', [{ statId: 'speed', value: 0.12 }]),
+        weapon: item('weapon', 'purple', [{ statId: 'vampire', value: 1.9 }]),
       },
     })
     const p = run.player
     expect(p.maxHp).toBe(100 + 12)     // int(12.6)
     expect(p.hp).toBe(112)             // нагрудник лечит на старте
-    expect(p.baseDamage).toBe(2.5 + 3)
+    expect(p.hpRegen).toBe(2)          // int(2.9)
+    expect(p.vampire).toBe(1)          // int(1.9)
     expect(p.critDamage).toBeCloseTo(1.5 + 0.1, 10)
     expect(p.cooldownMult).toBeCloseTo(1 - 0.06, 10)
     expect(p.speed).toBeCloseTo(2 + 0.12, 10)

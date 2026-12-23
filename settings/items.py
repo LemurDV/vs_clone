@@ -21,16 +21,17 @@ ITEM_RARITIES = [
 
 ITEM_RARITY_IDS = {rarity.id for rarity in ITEM_RARITIES}
 
-# Пулы статов для аффиксов по слотам
+# Пулы статов для аффиксов по слотам: атака - в оружейных слотах,
+# живучесть/мобильность - в броневых
 AFFIX_POOLS = {
-    "gloves": ["base_damage", "crit_chance"],
-    "body": ["base_damage", "max_health"],
-    "weapon": ["base_damage", "crit_chance", "crit_damage"],
-    "helmet": ["cooldown", "max_health"],
+    "weapon": ["base_damage", "crit_chance", "crit_damage", "attack_size", "vampire"],
+    "gloves": ["base_damage", "crit_chance", "crit_damage"],
+    "bracers": ["crit_chance", "crit_damage", "attack_size"],
+    "helmet": ["cooldown", "hp_regen"],
     "shoulders": ["attack_size", "cooldown"],
-    "bracers": ["crit_damage", "crit_chance"],
-    "boots": ["speed", "max_health"],
-    "legs": ["speed", "max_health"],
+    "body": ["max_health", "hp_regen"],
+    "legs": ["max_health", "speed", "hp_regen"],
+    "boots": ["max_health", "speed"],
 }
 
 # Полное и короткое имя стата для отображения
@@ -42,16 +43,19 @@ AFFIX_STAT_NAMES = {
     "attack_size": ("Размер атак", "размер"),
     "speed": ("Скорость", "скорость"),
     "cooldown": ("Откат оружия", "откат"),
+    "hp_regen": ("Регенерация HP", "реген"),
+    "vampire": ("Вампиризм", "вампир"),
 }
 
 # Диапазоны роллов аффиксов: стат → редкость → (мин, макс).
-# Проценты — дробные доли (0.01 = 1%); cooldown применяется отрицательно
+# Проценты — дробные доли (0.01 = 1%); cooldown применяется отрицательно.
+# Криты сведены к цели: средний оранжевый сет ≈ 36% КШ / 70% КУ (1:2)
 AFFIX_RANGES = {
     "base_damage": {
         "white": (1, 3),
         "blue": (2, 5),
         "purple": (3, 7),
-        "orange": (5, 9),
+        "orange": (6, 9),
     },
     "max_health": {
         "white": (5, 10),
@@ -60,16 +64,16 @@ AFFIX_RANGES = {
         "orange": (20, 35),
     },
     "crit_chance": {
-        "white": (0.01, 0.02),
-        "blue": (0.02, 0.03),
-        "purple": (0.03, 0.04),
-        "orange": (0.04, 0.06),
+        "white": (0.02, 0.03),
+        "blue": (0.04, 0.06),
+        "purple": (0.06, 0.09),
+        "orange": (0.10, 0.14),
     },
     "crit_damage": {
         "white": (0.05, 0.10),
         "blue": (0.10, 0.15),
         "purple": (0.15, 0.20),
-        "orange": (0.20, 0.30),
+        "orange": (0.20, 0.27),
     },
     "attack_size": {
         "white": (0.02, 0.04),
@@ -88,6 +92,18 @@ AFFIX_RANGES = {
         "blue": (0.1, 0.15),
         "purple": (0.15, 0.2),
         "orange": (0.2, 0.3),
+    },
+    "hp_regen": {
+        "white": (1, 1),
+        "blue": (1, 2),
+        "purple": (2, 3),
+        "orange": (2, 4),
+    },
+    "vampire": {
+        "white": (1, 1),
+        "blue": (1, 2),
+        "purple": (1, 2),
+        "orange": (2, 2),
     },
 }
 
