@@ -38,27 +38,29 @@ export const PER_MINUTE = { xp: 20, speed: 0.05 }
 // под ступень экипировки. 1 Лёгкая - голый герой до фулла белых предметов,
 // 2 Средняя - синие/начало фиолетовых, 3 Сложная - фиолетовые/начало
 // оранжевых, 4 Кошмар - оранжевые (эндгейм). Стартовый тир фиксирован на
-// весь забег, внутри забега мобы крепнут по минутам
+// весь забег, внутри забега мобы крепнут по минутам; rewardMult — множитель
+// золота и тряпок при банкинге в мету (settings/items.py
+// TIER_REWARD_MULTIPLIERS, main.py bank_run_results)
 export const TIERS = {
   1: {
     name: 'Лёгкая', hpStart: 1, hpPerMin: 0.15, dmgStart: 1, dmgPerMin: 0.08,
     spawnMs: 550, capBase: 100, eliteEveryMs: 45000, eliteMax: 3,
-    eliteWeights: [85, 14, 1],
+    eliteWeights: [85, 14, 1], rewardMult: 1,
   },
   2: {
     name: 'Средняя', hpStart: 1.3, hpPerMin: 0.25, dmgStart: 1.15, dmgPerMin: 0.12,
     spawnMs: 480, capBase: 125, eliteEveryMs: 38000, eliteMax: 4,
-    eliteWeights: [70, 25, 5],
+    eliteWeights: [70, 25, 5], rewardMult: 1.25,
   },
   3: {
     name: 'Сложная', hpStart: 1.6, hpPerMin: 0.35, dmgStart: 1.3, dmgPerMin: 0.18,
     spawnMs: 400, capBase: 150, eliteEveryMs: 35000, eliteMax: 5,
-    eliteWeights: [55, 32, 13],
+    eliteWeights: [55, 32, 13], rewardMult: 1.5,
   },
   4: {
     name: 'Кошмар', hpStart: 2, hpPerMin: 0.5, dmgStart: 1.5, dmgPerMin: 0.25,
     spawnMs: 320, capBase: 180, eliteEveryMs: 25000, eliteMax: 6,
-    eliteWeights: [35, 40, 25],
+    eliteWeights: [35, 40, 25], rewardMult: 2,
   },
 }
 
@@ -68,12 +70,41 @@ export const ELITE = {
   aggroDist: 200, coinTierFactor: 0.25,
 }
 export const RARITIES = {
-  rare:      { hp: 3.5, dmg: 1.8, xp: 5,  coins: [3, 5] },
-  epic:      { hp: 7,   dmg: 2.3, xp: 15, coins: [8, 12] },
-  legendary: { hp: 14,  dmg: 3,   xp: 40, coins: [20, 30] },
+  rare:      { hp: 3.5, dmg: 1.8, xp: 5,  coins: [3, 5], affixCount: 1 },
+  epic:      { hp: 7,   dmg: 2.3, xp: 15, coins: [8, 12], affixCount: 2 },
+  legendary: { hp: 14,  dmg: 3,   xp: 40, coins: [20, 30], affixCount: 3 },
 }
 
 export const RANGED = { range: 250, cooldownMs: 1500, radius: 6, speed: 4, maxDist: 600, lifeMs: 3000 }
+
+// ── Аффиксы элиток (§16.5, settings/enemies.py, entities/enemy_affixes.py) ──
+// Огненный - взрыв при смерти; Призыватель - периодическая свита рядом;
+// Быстрый - скорость растёт с потерей HP; Телепортатор - рывок к игроку;
+// Мортирщик - медленный снаряд; Отражающий - возврат части урона
+export const AFFIX_POOL = ['fire', 'summoner', 'swift', 'teleporter', 'mortar', 'reflect']
+export const AFFIX_NAMES = {
+  fire: 'Огненный', summoner: 'Призыватель', swift: 'Быстрый',
+  teleporter: 'Телепортатор', mortar: 'Мортирщик', reflect: 'Отражающий',
+}
+export const AFFIX = {
+  fire: { radius: 120, damage: 20 },
+  summoner: { interval: 4000, spread: 40 },
+  swift: { maxBonus: 0.8 },
+  teleporter: { interval: 4000, minDist: 100, maxDist: 200 },
+  mortar: { interval: 3000, speedRatio: 0.5 },
+  reflect: { ratio: 0.15 },
+}
+export const AFFIX_COLOR = [255, 165, 0]   // ORANGE источника: взрыв и отражение
+
+// Случайные уникальные аффиксы (random.sample): у легендарки - три разных
+export function pickAffixes(rand, count) {
+  const pool = AFFIX_POOL.slice()
+  const picked = []
+  for (let i = 0; i < count && pool.length; i++) {
+    picked.push(pool.splice(Math.floor(rand() * pool.length), 1)[0])
+  }
+  return picked
+}
 
 export const MAGNET_SPEED = 5        // px/frame, захардкожено в LootItem источника
 export const COIN_CHANCE = 0.15
@@ -133,7 +164,6 @@ export const WEAPONS = {
       w.damage += 1
       w.length += 1
       if (w.level % 3 === 0) w.width += 1
-      if (w.level === 5 || w.level === 10) w.count += 1
       w.cooldown = Math.max(1800, w.cooldown - 30)
     },
   },

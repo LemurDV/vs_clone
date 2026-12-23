@@ -10,8 +10,8 @@ import {
   STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
   CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS,
   ITEM_RARITIES, ITEM_SLOT_IDS, itemRollFor, rollItem, weightedRarity,
-  KNIFE_ANGLES,
-} from './logic.js?v=8'
+  KNIFE_ANGLES, AFFIX, AFFIX_COLOR, pickAffixes,
+} from './logic.js?v=9'
 import {
   applyMetaTree, applyCharacterBonuses, applyItemAffixes, itemDisplayName,
   GEM_NAMES, MATERIALS,
@@ -199,7 +199,14 @@ function spawnElite(state) {
     dmg: Math.trunc(Math.trunc(s.dmg * r.dmg)),
     xp: Math.trunc(Math.trunc(s.xp * r.xp)),
     speed: s.speed,
-  }, { elite: true, rarity, aggro: false, size: Math.trunc(ENEMY_TYPES[typeKey].w * ELITE.size) })
+  }, {
+    elite: true, rarity, aggro: false,
+    size: Math.trunc(ENEMY_TYPES[typeKey].w * ELITE.size),
+    // Аффиксы элитки: уникальный набор по редкости (enemy_affixes.py);
+    // таймеры прикрепления - момент спавна; база скорости для «Быстрого»
+    speedBase: s.speed,
+    affixes: pickAffixes(state.rand, r.affixCount).map((key) => ({ key, lastAt: state.t })),
+  })
   state.enemies.push(elite)
   const count = randInt(state.rand, ELITE.packMin, ELITE.packMax)
   for (let i = 0; i < count; i++) {
@@ -215,6 +222,98 @@ function spawnElite(state) {
         speed: ms.speed,
       }, { minion: true, rarity, aggro: false, leaderId: elite.id, size: Math.trunc(ENEMY_TYPES[minionKey].w * ELITE.size * 0.8) })
     state.enemies.push(minion)
+  }
+}
+
+// ── Аффиксы элиток (entities/enemy_affixes.py) ──────────────────────────────
+// Тикают даже у стоящей элиты; телепорт и мортира — только в бою (после агро)
+
+function affixOf(e, key) {
+  return (e.affixes || []).find((a) => a.key === key)
+}
+
+// Урон игроку с оранжевой цифрой (взрыв «Огненного», отражение «Отражающего»)
+function damagePlayer(state, amount) {
+  const p = state.player
+  p.hp -= amount
+  state.pops.push({ id: state.nextId++, x: p.x, y: p.y - 26, text: String(amount), color: AFFIX_COLOR, until: state.t + POP_MS })
+  if (p.hp <= 0) { p.hp = 0; state.over = true }
+}
+
+// Отражающий: возвращает долю полученного урона (take_damage → on_take_damage)
+function affixReflect(state, e, amount) {
+  const affix = affixOf(e, 'reflect')
+  if (!affix || amount <= 0) return
+  const reflected = Math.trunc(amount * AFFIX.reflect.ratio)
+  if (reflected > 0) damagePlayer(state, reflected)
+}
+
+// Огненный: взрыв при смерти до дропа лута (on_death)
+function affixDeath(state, e) {
+  if (!affixOf(e, 'fire')) return
+  if (dist(e, state.player) <= AFFIX.fire.radius) damagePlayer(state, AFFIX.fire.damage)
+}
+
+// Смерть врага из любого источника урона: аффиксы, затем обычный лут
+function killIfDead(state, e) {
+  if (e.hp > 0) return
+  affixDeath(state, e)
+  killEnemy(state, e)
+}
+
+function updateAffixes(state) {
+  const p = state.player
+  for (const e of state.enemies) {
+    if (e.hp <= 0 || !e.affixes?.length) continue
+    for (const affix of e.affixes) {
+      if (affix.key === 'swift') {
+        // Быстрый: скорость растёт по мере потери здоровья
+        const ratio = Math.max(0, e.hp / e.maxHp)
+        e.speed = e.speedBase * (1 + AFFIX.swift.maxBonus * (1 - ratio))
+      } else if (affix.key === 'summoner') {
+        if (state.t - affix.lastAt < AFFIX.summoner.interval) continue
+        affix.lastAt = state.t
+        const typeKey = state.rand() < 0.5 ? 'slime' : 'bat'
+        // Призванная свита: доля редкости призывателя от базовых статов,
+        // без множителей сложности (Python: apply_minion без difficulty)
+        const base = ENEMY_TYPES[typeKey]
+        const r = RARITIES[e.rarity]
+        state.enemies.push(makeEnemy(state, typeKey,
+          e.x + randInt(state.rand, -AFFIX.summoner.spread, AFFIX.summoner.spread),
+          e.y + randInt(state.rand, -AFFIX.summoner.spread, AFFIX.summoner.spread),
+          {
+            hp: Math.trunc(base.hp * r.hp * ELITE.minionRatio),
+            dmg: Math.trunc(base.dmg * r.dmg * ELITE.minionRatio),
+            xp: Math.trunc(base.xp * r.xp * ELITE.minionRatio),
+            speed: base.speed,
+          }, {
+            minion: true, rarity: e.rarity, aggro: false, leaderId: e.id,
+            size: Math.trunc(base.w * ELITE.size * 0.8),
+          }))
+      } else if (affix.key === 'teleporter') {
+        if (!e.aggro || state.t - affix.lastAt < AFFIX.teleporter.interval) continue
+        affix.lastAt = state.t
+        // Рывок: точка на кольце вокруг текущей позиции игрока
+        const angle = state.rand() * Math.PI * 2
+        const d = AFFIX.teleporter.minDist
+          + state.rand() * (AFFIX.teleporter.maxDist - AFFIX.teleporter.minDist)
+        e.x = p.x + Math.cos(angle) * d
+        e.y = p.y + Math.sin(angle) * d
+      } else if (affix.key === 'mortar') {
+        if (!e.aggro || state.t - affix.lastAt < AFFIX.mortar.interval) continue
+        affix.lastAt = state.t
+        // Медленный снаряд в точку, где игрок сейчас (можно уйти движением)
+        const dx = p.x - e.x
+        const dy = p.y - e.y
+        const len = Math.hypot(dx, dy) || 1
+        const speed = RANGED.speed * AFFIX.mortar.speedRatio
+        state.eProjectiles.push({
+          id: state.nextId++, x: e.x, y: e.y,
+          vx: (dx / len) * speed, vy: (dy / len) * speed, speed,
+          traveled: 0, bornAt: state.t, dmg: e.dmg,
+        })
+      }
+    }
   }
 }
 
@@ -265,19 +364,34 @@ export function killEnemy(state, e) {
   }
 }
 
-function damageEnemy(state, e, rawDamage) {
+// Итог забега для банкинга в мету (main.py bank_run_results): собранное
+// золото, тряпки, самоцветы, предметы и тир сложности
+export function runResult(state) {
+  return {
+    tier: state.tier,
+    gold: state.coinsCollected,
+    materials: { ...state.materialsCollected },
+    gems: { ...state.gemsCollected },
+    items: [...state.itemsCollected],
+  }
+}
+
+// Урон оружием/элементом по врагу: крит, всплывающая цифра, аффиксы элиток,
+// лут при смерти. Экспортирован для зеркальных тестов аффиксов
+export function damageEnemy(state, e, rawDamage) {
   const p = state.player
   let dmg = rawDamage
   const crit = state.rand() < p.critChance
   if (crit) dmg = Math.trunc(dmg * p.critDamage)
   e.hp -= dmg
+  affixReflect(state, e, dmg)
   pushDamagePop(state, e, dmg, crit)
   // crit_vampire лечит за крит (§15.4)
   if (crit && p.critVampire > 0) {
     p.hp = Math.min(p.maxHp, p.hp + p.critVampire)
     state.pops.push({ id: state.nextId++, x: p.x, y: p.y - 26, text: `+${p.critVampire}`, until: state.t + POP_MS })
   }
-  if (e.hp <= 0) killEnemy(state, e)
+  killIfDead(state, e)
 }
 
 // Цифра урона над врагом: крит — «30!» крупным кремово-золотым и кучнее
@@ -413,7 +527,8 @@ function applySplash(state, target, damage) {
     if (e.hp <= 0 || e === target) continue
     if (dist(e, target) <= ELEMENTS.water.splashRadius) {
       e.hp -= damage
-      if (e.hp <= 0) killEnemy(state, e)
+      affixReflect(state, e, damage)
+      killIfDead(state, e)
     }
   }
 }
@@ -428,8 +543,9 @@ function updateStatusTicks(state) {
       if (state.t - f.lastTick > f.tickInterval) {
         f.lastTick = state.t
         e.hp -= f.damagePerTick
+        affixReflect(state, e, f.damagePerTick)
         state.pops.push({ id: state.nextId++, x: e.x, y: e.y, text: String(f.damagePerTick), color: STATUS_COLORS[type], until: state.t + POP_MS })
-        if (e.hp <= 0) killEnemy(state, e)
+        killIfDead(state, e)
       }
     }
   }
@@ -577,12 +693,14 @@ function updateEnemies(state) {
   for (const e of state.enemies) {
     if (e.hp <= 0) { despawn.push(e); continue }
     const d = dist(e, p)
-    // Элита стоит, пока игрок не подойдёт; тогда поднимается вся свита
+    // Элита и её эскорт стоят, пока игрок не подойдёт; агрится вся пачка
+    // (enemy.py _aggro_pack: лидер + вся свита предводителя)
     if (!e.aggro) {
-      if (e.elite && d <= ELITE.aggroDist) {
+      const leaderId = e.elite ? e.id : e.leaderId
+      if (leaderId != null && d <= ELITE.aggroDist) {
         e.aggro = true
-        for (const minion of state.enemies) {
-          if (minion.leaderId === e.id) minion.aggro = true
+        for (const other of state.enemies) {
+          if (other.id === leaderId || other.leaderId === leaderId) other.aggro = true
         }
       } else {
         if (d > (e.elite ? SPAWN.eliteDespawnDist : SPAWN.despawnDist)) despawn.push(e)
@@ -609,7 +727,7 @@ function updateEnemies(state) {
       const len = Math.hypot(dx, dy) || 1
       state.eProjectiles.push({
         id: state.nextId++, x: e.x, y: e.y,
-        vx: (dx / len) * RANGED.speed, vy: (dy / len) * RANGED.speed,
+        vx: (dx / len) * RANGED.speed, vy: (dy / len) * RANGED.speed, speed: RANGED.speed,
         traveled: 0, bornAt: state.t, dmg: e.dmg,
       })
     }
@@ -737,6 +855,7 @@ export function stepRun(state, frames = 1) {
       spawnElite(state)
     }
 
+    updateAffixes(state)
     updateEnemies(state)
     if (state.over) return
     updateStatusTicks(state)
@@ -752,7 +871,7 @@ export function stepRun(state, frames = 1) {
     for (const pr of state.eProjectiles) {
       pr.x += pr.vx
       pr.y += pr.vy
-      pr.traveled += RANGED.speed
+      pr.traveled += pr.speed
       if (Math.hypot(pr.x - p.x, pr.y - p.y) <= RANGED.radius + p.radius) {
         pr.dead = true
         p.hp -= pr.dmg
