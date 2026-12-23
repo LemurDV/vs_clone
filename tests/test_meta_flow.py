@@ -18,7 +18,8 @@ def test_start_menu_builds_and_draws(tmp_path):
     menu = StartMenu(meta)
 
     # 4 персонажа + 7 оружий пула + подпись + 4 сложности + 3 действия
-    assert len(menu.buttons) == 19
+    # + подпись и 4 переключалки авторазбора
+    assert len(menu.buttons) == 24
     menu.draw(pygame.display.get_surface())
 
 

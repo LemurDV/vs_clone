@@ -1,10 +1,11 @@
+import json
 from unittest.mock import patch
 
 from entities.enemies import SlimeEnemy
 from entities.enemy_rarity import ELITE_RARITIES, Rarity
 from entities.loot.equipment_drop import EquipmentDrop
 from game import Game
-from meta.equipment import EQUIPMENT_SLOT_IDS
+from meta.equipment import ARMOR_MATERIALS, EQUIPMENT_SLOT_IDS
 from meta.items import roll_item
 from meta.save import MetaSave
 from settings import (
@@ -12,6 +13,7 @@ from settings import (
     EQUIPMENT_DROP_CHANCE_BY_TIER,
     ITEM_RARITIES,
     NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
+    SALVAGE_REWARDS,
 )
 from systems.loot_system import item_roll_for
 
@@ -149,6 +151,45 @@ def test_notification_text_uses_rarity_name():
 
     notification = game.loot_notifications[-1]
     assert notification.text == f"Обувь [{_RARITY_NAMES['orange']}]"
+
+
+def test_auto_salvage_pickup_converts_item_to_materials(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    meta.toggle_auto_salvage("blue")
+    game = Game(meta_save=meta)
+    item = roll_item("gloves", "blue", uid=4)
+
+    EquipmentDrop(0, 0, item).apply(game.player, game)
+
+    # Предмет не доходит до пула: сразу превращается в тряпки мета-банка
+    assert game.player.run_inventory == []
+    material_id, count = SALVAGE_REWARDS["blue"]
+    assert meta.materials[material_id] == count
+    notification = game.loot_notifications[-1]
+    assert (
+        notification.text
+        == f"Разобрано: {ARMOR_MATERIALS[material_id].name} +{count}"
+    )
+
+
+def test_auto_salvage_settings_survive_save_and_reload(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+
+    meta = MetaSave(path)
+    meta.toggle_auto_salvage("white")
+    meta.toggle_auto_salvage("orange")
+    meta.toggle_auto_salvage("white")
+    meta.save()
+    assert MetaSave(path).auto_salvage == {"orange"}
+
+    # Неизвестные редкости из сейва отбрасываются
+    with open(path, encoding="utf-8") as file:
+        data = json.load(file)
+    data["auto_salvage"].append("rainbow")
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(data, file)
+    assert MetaSave(path).auto_salvage == {"orange"}
 
 
 def test_run_items_are_banked(tmp_path):

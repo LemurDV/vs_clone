@@ -1,8 +1,9 @@
 import pygame
 
 from entities.loot.loot_item import LootItem
+from meta.equipment import ARMOR_MATERIALS
 from meta.items import item_display_name
-from settings.items import ITEM_RARITIES
+from settings.items import ITEM_RARITIES, SALVAGE_REWARDS
 
 
 # Нейтральный цвет основы: спрайтов брони пока нет
@@ -32,8 +33,23 @@ class EquipmentDrop(LootItem):
         self.item = item
 
     def apply(self, player, game):
-        player.run_inventory.append(self.item)
         rarity = _RARITIES[self.item.rarity]
+        # Авторазбор: редкости из настроек сразу уходят в тряпки мета-банка
+        # (без множителя сложности - как обычный разбор в меню)
+        meta_save = getattr(game, "meta_save", None)
+        if meta_save is not None and self.item.rarity in meta_save.auto_salvage:
+            material_id, count = SALVAGE_REWARDS[self.item.rarity]
+            material = ARMOR_MATERIALS[material_id]
+            meta_save.materials[material_id] = (
+                meta_save.materials.get(material_id, 0) + count
+            )
+            game.add_loot_notification(
+                icon=_item_icon(rarity.color),
+                text=f"Разобрано: {material.name} +{count}",
+                color=rarity.color,
+            )
+            return
+        player.run_inventory.append(self.item)
         game.add_loot_notification(
             icon=_item_icon(rarity.color),
             text=f"{item_display_name(self.item)} [{rarity.name}]",
