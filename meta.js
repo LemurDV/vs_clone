@@ -201,6 +201,8 @@ export function applyItemAffixes(player, equippedItems) {
       else if (affix.statId === 'crit_damage') player.critDamage += affix.value
       else if (affix.statId === 'speed') player.speed += affix.value
       else if (affix.statId === 'cooldown') player.cooldownMult -= affix.value
+      else if (affix.statId === 'hp_regen') player.hpRegen += Math.trunc(affix.value)
+      else if (affix.statId === 'vampire') player.vampire += Math.trunc(affix.value)
     }
   }
   return player
