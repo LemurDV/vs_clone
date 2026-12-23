@@ -398,16 +398,17 @@ export const ITEM_RARITIES = {
   orange: { name: 'Оранжевый', color: [255, 165, 0], affixCount: 4 },
 }
 
-// Диапазоны пересекающиеся: удачливый белый ≈ неудачливый синий
+// Диапазоны в основном пересекающиеся: удачливый белый ≈ неудачливый синий
+// Пулы: атака - в оружейных слотах, живучесть/мобильность - в броневых
 export const AFFIX_POOLS = {
-  gloves: ['base_damage', 'crit_chance'],
-  body: ['base_damage', 'max_health'],
-  weapon: ['base_damage', 'crit_chance', 'crit_damage'],
-  helmet: ['cooldown', 'max_health'],
+  weapon: ['base_damage', 'crit_chance', 'crit_damage', 'attack_size', 'vampire'],
+  gloves: ['base_damage', 'crit_chance', 'crit_damage'],
+  bracers: ['crit_chance', 'crit_damage', 'attack_size'],
+  helmet: ['cooldown', 'hp_regen'],
   shoulders: ['attack_size', 'cooldown'],
-  bracers: ['crit_damage', 'crit_chance'],
-  boots: ['speed', 'max_health'],
-  legs: ['speed', 'max_health'],
+  body: ['max_health', 'hp_regen'],
+  legs: ['max_health', 'speed', 'hp_regen'],
+  boots: ['max_health', 'speed'],
 }
 export const ITEM_SLOT_IDS = Object.keys(AFFIX_POOLS).sort()
 
@@ -420,17 +421,22 @@ export const AFFIX_STAT_NAMES = {
   attack_size: { name: 'Размер атак', short: 'размер' },
   speed: { name: 'Скорость', short: 'скорость' },
   cooldown: { name: 'Откат оружия', short: 'откат' },
+  hp_regen: { name: 'Регенерация HP', short: 'реген' },
+  vampire: { name: 'Вампиризм', short: 'вампир' },
 }
 
-// Проценты — доли (0.01 = 1%), урон/HP — очки
+// Проценты — доли (0.01 = 1%), урон/HP — очки.
+// Криты сведены к цели: средний оранжевый сет ≈ 36% КШ / 70% КУ (1:2)
 export const AFFIX_RANGES = {
-  base_damage: { white: [1, 3], blue: [2, 5], purple: [3, 7], orange: [5, 9] },
+  base_damage: { white: [1, 3], blue: [2, 5], purple: [3, 7], orange: [6, 9] },
   max_health: { white: [5, 10], blue: [8, 15], purple: [12, 25], orange: [20, 35] },
-  crit_chance: { white: [0.01, 0.02], blue: [0.02, 0.03], purple: [0.03, 0.04], orange: [0.04, 0.06] },
-  crit_damage: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.2, 0.3] },
+  crit_chance: { white: [0.02, 0.03], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.1, 0.14] },
+  crit_damage: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.2, 0.27] },
   attack_size: { white: [0.02, 0.04], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.09, 0.12] },
   cooldown: { white: [0.02, 0.04], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.09, 0.12] },
   speed: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.2, 0.3] },
+  hp_regen: { white: [1, 1], blue: [1, 2], purple: [2, 3], orange: [2, 4] },
+  vampire: { white: [1, 1], blue: [1, 2], purple: [1, 2], orange: [2, 2] },
 }
 
 // Дроп по тирам сложности: обычные мобы, элиты — по своей редкости
@@ -520,7 +526,9 @@ export function itemFromDict(data) {
   if (!ITEM_RARITIES[rarity]) throw new Error(`Неизвестная редкость предмета: ${rarity}`)
   if (!Number.isFinite(data?.uid)) throw new Error('Предмет без uid')
   const affixes = (data?.affixes || []).map((a) => {
-    if (!AFFIX_POOLS[slotId].includes(a?.stat_id)) throw new Error(`Неизвестный стат аффикса: ${a?.stat_id}`)
+    // Стат проверяем глобально, а не по текущему пулу слота: пулы правились,
+    // старые сохранённые предметы (стат вне нового пула) должны грузиться
+    if (!AFFIX_STAT_NAMES[a?.stat_id]) throw new Error(`Неизвестный стат аффикса: ${a?.stat_id}`)
     if (!Number.isFinite(a?.value)) throw new Error('Аффикс без значения')
     return { statId: a.stat_id, value: a.value }
   })

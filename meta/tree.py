@@ -157,3 +157,9 @@ def apply_item_affixes(meta_save, game):
             elif affix.stat_id == "cooldown":
                 # Хранится положительным: множитель кулдаунов снижается
                 player.cooldown_multiplier += -value
+            elif affix.stat_id == "hp_regen":
+                # Регенерация HP за тик (раз в 5 секунд)
+                player.hp_regen += int(value)
+            elif affix.stat_id == "vampire":
+                # Вампиризм: лечение за каждого поражённого врага
+                player.vampire += int(value)

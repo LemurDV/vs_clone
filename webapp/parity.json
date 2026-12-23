@@ -510,38 +510,43 @@
     }
   },
   "affixPools": {
-    "gloves": [
-      "base_damage",
-      "crit_chance"
-    ],
-    "body": [
-      "base_damage",
-      "max_health"
-    ],
     "weapon": [
+      "base_damage",
+      "crit_chance",
+      "crit_damage",
+      "attack_size",
+      "vampire"
+    ],
+    "gloves": [
       "base_damage",
       "crit_chance",
       "crit_damage"
     ],
+    "bracers": [
+      "crit_chance",
+      "crit_damage",
+      "attack_size"
+    ],
     "helmet": [
       "cooldown",
-      "max_health"
+      "hp_regen"
     ],
     "shoulders": [
       "attack_size",
       "cooldown"
     ],
-    "bracers": [
-      "crit_damage",
-      "crit_chance"
-    ],
-    "boots": [
-      "speed",
-      "max_health"
+    "body": [
+      "max_health",
+      "hp_regen"
     ],
     "legs": [
+      "max_health",
       "speed",
-      "max_health"
+      "hp_regen"
+    ],
+    "boots": [
+      "max_health",
+      "speed"
     ]
   },
   "affixStatNames": {
@@ -572,6 +577,14 @@
     "cooldown": {
       "name": "Откат оружия",
       "short": "откат"
+    },
+    "hp_regen": {
+      "name": "Регенерация HP",
+      "short": "реген"
+    },
+    "vampire": {
+      "name": "Вампиризм",
+      "short": "вампир"
     }
   },
   "affixRanges": {
@@ -589,7 +602,7 @@
         7
       ],
       "orange": [
-        5,
+        6,
         9
       ]
     },
@@ -613,20 +626,20 @@
     },
     "crit_chance": {
       "white": [
-        0.01,
-        0.02
-      ],
-      "blue": [
         0.02,
         0.03
       ],
-      "purple": [
-        0.03,
-        0.04
-      ],
-      "orange": [
+      "blue": [
         0.04,
         0.06
+      ],
+      "purple": [
+        0.06,
+        0.09
+      ],
+      "orange": [
+        0.1,
+        0.14
       ]
     },
     "crit_damage": {
@@ -644,7 +657,7 @@
       ],
       "orange": [
         0.2,
-        0.3
+        0.27
       ]
     },
     "attack_size": {
@@ -699,6 +712,42 @@
       "orange": [
         0.2,
         0.3
+      ]
+    },
+    "hp_regen": {
+      "white": [
+        1,
+        1
+      ],
+      "blue": [
+        1,
+        2
+      ],
+      "purple": [
+        2,
+        3
+      ],
+      "orange": [
+        2,
+        4
+      ]
+    },
+    "vampire": {
+      "white": [
+        1,
+        1
+      ],
+      "blue": [
+        1,
+        2
+      ],
+      "purple": [
+        1,
+        2
+      ],
+      "orange": [
+        2,
+        2
       ]
     }
   },

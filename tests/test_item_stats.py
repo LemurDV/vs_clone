@@ -92,6 +92,22 @@ def test_cooldown_affix_reduces_cooldown_multiplier(tmp_path):
     assert abs(player.cooldown_multiplier - (1 - 0.03)) < 1e-9
 
 
+def test_hp_regen_affix_adds_points_per_tick(tmp_path):
+    base = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    item = make_item("body", "hp_regen", 2.9)
+    player = apply_with_item(tmp_path, item)
+
+    assert player.hp_regen == base.hp_regen + 2
+
+
+def test_vampire_affix_adds_points_per_hit(tmp_path):
+    base = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    item = make_item("weapon", "vampire", 1.9)
+    player = apply_with_item(tmp_path, item)
+
+    assert player.vampire == base.vampire + 1
+
+
 def test_no_equipment_keeps_player_stats(tmp_path):
     base = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
 
