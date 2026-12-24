@@ -177,14 +177,17 @@ export function salvageItemOp(blob, uid) {
   return true
 }
 
-// Реролл одного аффикса: слот/редкость/uid сохраняются, меняется только
-// указанный стат - новый стат не совпадает с прочими аффиксами предмета
+// Реролл одного аффикса (как в D3): первый реролл зачаровывает выбранный
+// стат - дальше меняется только он, прочие аффиксы заперты навсегда.
+// Слот/редкость/uid сохраняются, новый стат не совпадает с прочими
 // (meta/save.py reroll_affix). rand — внедрённый генератор забега
 export function rerollAffixOp(blob, uid, statId, rand) {
   const current = blob.inventory.find((it) => it.uid === uid)
   if (!current) return false
   const cost = REROLL_COST[current.rarity]
   if (!cost || !current.affixes.some((a) => a.statId === statId)) return false
+  // Зачарован другой аффикс - этот заперт навсегда
+  if (current.enchanted && current.enchanted !== statId) return false
   if ((blob.materials[cost.matId] || 0) < cost.count) return false
   blob.materials[cost.matId] -= cost.count
   const replacement = rollSingleAffix(
@@ -197,6 +200,9 @@ export function rerollAffixOp(blob, uid, statId, rand) {
     it.uid === uid
       ? {
           ...it,
+          // Зачаровывается слот аффикса: если стат сменился, зачарован
+          // новый стат этого слота (как в D3)
+          enchanted: replacement.statId,
           affixes: it.affixes.map((a) => (a.statId === statId ? replacement : a)),
         }
       : it)
