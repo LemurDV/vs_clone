@@ -941,15 +941,16 @@ describe('Дерево: гемология', () => {
 })
 
 // ── Блоб v4 (§15.7, §15.9) ─────────────────────────────────────────────────
-describe('Миграция блоба v4', () => {
-  it('старый блоб итерации 2 → v4: недостающее пустое, пуля своя', () => {
+describe('Миграция блоба v5', () => {
+  it('старый блоб итерации 2 → v5: недостающее пустое, пуля своя', () => {
     const b = migrateBlob({ version: 1, gold: 30, runs: 2, tier: 2, tree: { base_health: 2 } })
     expect(b).toMatchObject({
-      version: 4, gold: 30, runs: 2, tier: 2,
+      version: 5, gold: 30, runs: 2, tier: 2,
       owned_weapons: ['magic_bullet'],
       materials: { scraps_common: 0, scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
       gems: { fire: 0, toxic: 0, blood: 0, water: 0, wind: 0 },
       sockets: {}, inventory: [], equipped_items: {},
+      auto_salvage: [],
     })
     expect(b.tree.base_health).toBe(2)
   })
@@ -998,7 +999,7 @@ describe('Миграция блоба v4', () => {
 
   it('пустой блоб — нули и пустые карты', () => {
     const b = migrateBlob(undefined)
-    expect(b.version).toBe(4)
+    expect(b.version).toBe(5)
     expect(b.gold).toBe(0)
     expect(b.sockets).toEqual({})
     expect(b.inventory).toEqual([])
