@@ -125,10 +125,12 @@ class EnemyManager:
             self.experience_multiplier += self.exp_increase_per_minute
             self.speed_multiplier += self.speed_increase_per_minute
 
+            logger.info("=================================")
             logger.info(f"Сложность увеличена! Минута #{self.elapsed_minutes}")
             logger.info(f"Множитель опыта: x{self.experience_multiplier:.1f}")
             logger.info(f"Множитель здоровья: x{self.health_multiplier:.1f}")
             logger.info(f"Текущая сложность: {self.current_difficulty:.1f}")
+            logger.info("=================================\n")
 
     def try_spawn_elite(self, player, current_time):
         """Раз в элитный интервал выбранной сложности спавнить элиту"""
@@ -163,6 +165,7 @@ class EnemyManager:
         for affix in base_enemy.affixes:
             affix.on_attach(base_enemy)
 
+        logger.info("=========================================")
         logger.info(
             f"Спавн элиты: {base_enemy.__class__.__name__} "
             f"({rarity.value}), HP: {base_enemy.health}, "
@@ -170,6 +173,7 @@ class EnemyManager:
         )
         self.enemies.append(base_enemy)
         self.spawn_minion_pack(base_enemy, rarity)
+        logger.info("=========================================\n")
 
     def spawn_minion_pack(self, leader, rarity):
         """Свита элиты в стиле Diablo: 2-4 усиленных миньона вперемешку.
