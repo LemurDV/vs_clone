@@ -135,7 +135,16 @@ def dps_arena(monkeypatch):
     return run
 
 
+_BONUS_CACHE: int | None = None
+
+
 def player_damage_bonus() -> int:
-    """Бонус игрока к удару (weapon.get_damage() = damage + bonus // 2)"""
-    game = Game()
-    return game.player.get_damage() // 2
+    """Бонус игрока к удару (weapon.get_damage() = damage + bonus // 2).
+
+    Константа базовых статов - считается один раз и кэшируется.
+    """
+    global _BONUS_CACHE
+    if _BONUS_CACHE is None:
+        game = Game()
+        _BONUS_CACHE = game.player.get_damage() // 2
+    return _BONUS_CACHE
