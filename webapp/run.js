@@ -10,7 +10,7 @@ import {
   STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
   CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS,
   ITEM_RARITIES, ITEM_SLOT_IDS, itemRollFor, rollItem, weightedRarity,
-  KNIFE_ANGLES, AFFIX, AFFIX_COLOR, pickAffixes,
+  KNIFE_ANGLES, AFFIX, AFFIX_COLOR, pickAffixes, SALVAGE_REWARDS,
 } from './logic.js?v=9'
 import {
   applyMetaTree, applyCharacterBonuses, applyItemAffixes, itemDisplayName,
@@ -36,8 +36,12 @@ const BALL_MAX_DIST = 300
 // tier — сложность, tree — метадерево, characterId — герой, equippedItems —
 // надетые предметы героя ({слот: предмет}), gem — сокет-самоцвет героя,
 // owned — купленное стартовое оружие (§15.4–15.7, §15.9).
-// Порядок старта: персонаж → дерево → предметы → самоцвет.
-export function createRun(rand, { tier = 1, tree = {}, characterId = null, equippedItems = null, gem = null, owned = ['magic_bullet'] } = {}) {
+// startWeapon — выбор стартового оружия в стартовом меню (start_menu.py:186-205);
+// некупленное там не выбрать, по умолчанию magic_bullet (weapons.py:62).
+// autoSalvage — редкости предметов, подбираемых сразу в тряпки (§15.9,
+// loot/equipment_drop.py:31-47). Порядок старта: персонаж → оружие → дерево →
+// предметы → самоцвет.
+export function createRun(rand, { tier = 1, tree = {}, characterId = null, equippedItems = null, gem = null, owned = ['magic_bullet'], startWeapon = 'magic_bullet', autoSalvage = [] } = {}) {
   const state = {
     rand,
     tier,
@@ -75,6 +79,7 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
     pops: [],
     swings: [],
     arcs: [],
+    autoSalvage: new Set(autoSalvage.filter((r) => ITEM_RARITIES[r])),
     spawnAt: TIERS[tier].spawnMs,
 
     eliteAt: TIERS[tier].eliteEveryMs,
@@ -88,8 +93,10 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
   applyMetaTree(state.player, tree)
   applyItemAffixes(state.player, equippedItems)
   // Стартовое оружие выдаётся сразу, как в Python (game.py:128 init_game);
-  // меню выбора стартового в вебе нет — дефолт magic_bullet (weapons.py:62)
-  state.player.weapons.magic_bullet = { key: 'magic_bullet', level: 1, ...WEAPONS.magic_bullet.level1 }
+  // выбранное в стартовом меню, некупленное там не выбрать (weapon_menu.py);
+  // неизвестный ключ — дефолт magic_bullet (weapons.py:62)
+  const startKey = WEAPONS[startWeapon] ? startWeapon : 'magic_bullet'
+  state.player.weapons[startKey] = { key: startKey, level: 1, ...WEAPONS[startKey].level1 }
   state.player.hp = state.player.maxHp
   if (gem) addElement(state, gem.gemId ?? gem.id, gem.level ?? 1)
   return state
@@ -805,14 +812,22 @@ function updatePickups(state) {
     }
   }
   state.materialsArr = state.materialsArr.filter((m) => !m.dead)
-  // Предметы: магнит тянет, подбор — в забег-инвентарь и лут-ленту (§15.9)
+  // Предметы: магнит тянет, подбор — авторазбор или забег-инвентарь (§15.9,
+  // loot/equipment_drop.py:31-47): редкость из авторазбора сразу в тряпки
+  // (без множителя сложности, как разбор в меню), фид — «Разобрано: …»
   for (const drop of state.itemsArr) {
     if (dist(drop, p) < p.magnet) moveToward(drop, p.x, p.y, MAGNET_SPEED)
     if (Math.abs(drop.x - p.x) < OVERLAP_PLAYER_ITEM.x && Math.abs(drop.y - p.y) < OVERLAP_PLAYER_ITEM.y) {
       drop.dead = true
       const rarity = ITEM_RARITIES[drop.item.rarity]
-      state.itemsCollected.push(drop.item)
-      feedPush(state, { kind: 'item', id: drop.id, text: `${itemDisplayName(drop.item)} [${rarity.name}]`, color: rarity.color })
+      if (state.autoSalvage.has(drop.item.rarity)) {
+        const reward = SALVAGE_REWARDS[drop.item.rarity]
+        state.materialsCollected[reward.matId] = (state.materialsCollected[reward.matId] || 0) + reward.count
+        feedPush(state, { kind: 'item', id: drop.id, text: `Разобрано: ${MATERIALS[reward.matId].name} +${reward.count}`, color: rarity.color })
+      } else {
+        state.itemsCollected.push(drop.item)
+        feedPush(state, { kind: 'item', id: drop.id, text: `${itemDisplayName(drop.item)} [${rarity.name}]`, color: rarity.color })
+      }
     }
   }
   state.itemsArr = state.itemsArr.filter((m) => !m.dead)
