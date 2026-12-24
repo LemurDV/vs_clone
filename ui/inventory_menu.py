@@ -39,20 +39,22 @@ ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS}
 # Кубик сокета самоцвета - под слотом оружия
 SOCKET_RECT = (205, 496, 96, 56)
 
-# Ряд выбора камня: клетки под сокетом, когда камней несколько типов
+# Ряд выбора камня и кнопка «Сменить»: под сокетом, чтобы не перекрывать
+# слот оружия - клик в зоне перекрытия уходил в оружие под кнопкой
 GEM_CHOICE_CELL_WIDTH = 104
 GEM_CHOICE_CELL_HEIGHT = 40
-GEM_CHOICE_Y = 446
+GEM_CHOICE_Y = SOCKET_RECT[1] + SOCKET_RECT[3] + 2
 
 # Процентные статы аффиксов; откат оружия снижается - с минусом
 PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown"}
 
-# Пул инвентаря справа от манекена: ряды предметов
+# Пул инвентаря справа от манекена: ряды предметов (ниже ячеек героев,
+# чтобы клики по верхнему ряду не переключали героя)
 POOL_X = 620
 POOL_ROW_WIDTH = 168
-POOL_ROW_HEIGHT = 72
-POOL_ROW_STEP = 76
-POOL_FIRST_Y = 150
+POOL_ROW_HEIGHT = 70
+POOL_ROW_STEP = 73
+POOL_FIRST_Y = 182
 POOL_MAX_ROWS = 5
 
 # Панель суммарных бонусов экипировки слева от манекена
@@ -197,6 +199,7 @@ class InventoryMenu(ButtonMenu):
                     36,
                     label,
                     on_click,
+                    small=True,
                 )
             )
 

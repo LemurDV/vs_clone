@@ -528,7 +528,7 @@ export function rollItem(rand, slotId, rarity, uid = null) {
     const value = low >= 1 && high >= 1 ? Math.round(raw) : Math.round(raw * 1000) / 1000
     return { statId, value }
   })
-  return { uid: uid ?? nextItemUid(), slotId, rarity, affixes }
+  return { uid: uid ?? nextItemUid(), slotId, rarity, affixes, enchanted: null }
 }
 
 // Ролл одного аффикса: стат из пула слота вне exclude, значение по редкости
@@ -560,7 +560,12 @@ export function itemFromDict(data) {
     if (!Number.isFinite(a?.value)) throw new Error('Аффикс без значения')
     return { statId: a.stat_id, value: a.value }
   })
-  return { uid: data.uid, slotId, rarity, affixes }
+  // enchanted опционален: предметы старых сейвов без реролла грузятся
+  const enchanted = data?.enchanted ?? null
+  if (enchanted !== null && !affixes.some((a) => a.statId === enchanted)) {
+    throw new Error(`Зачарованный стат ${enchanted} не у предмета`)
+  }
+  return { uid: data.uid, slotId, rarity, affixes, enchanted }
 }
 
 export function itemToDict(item) {
@@ -568,6 +573,7 @@ export function itemToDict(item) {
     uid: item.uid,
     slot_id: item.slotId,
     rarity: item.rarity,
+    enchanted: item.enchanted ?? null,
     affixes: item.affixes.map((a) => ({ stat_id: a.statId, value: a.value })),
   }
 }

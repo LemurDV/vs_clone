@@ -105,6 +105,7 @@ def test_roundtrip_to_dict_and_back():
         "uid": 7,
         "slot_id": "gloves",
         "rarity": "purple",
+        "enchanted": None,
         "affixes": [
             {"stat_id": affix.stat_id, "value": affix.value}
             for affix in item.affixes
@@ -362,6 +363,9 @@ def test_reroll_affix_replaces_one_and_keeps_identity(tmp_path):
     assert rerolled.uid == 7
     assert rerolled.slot_id == "gloves"
     assert rerolled.rarity == "blue"
+    # Реролл зачаровывает слот аффикса (D3): зачарован стат этого слота,
+    # остальные заперты
+    assert rerolled.enchanted == rerolled.affixes[0].stat_id
     # Менялся ровно один аффикс, остальные заморожены
     assert len(rerolled.affixes) == len(item.affixes)
     assert rerolled.affixes[1] == frozen
@@ -372,6 +376,79 @@ def test_reroll_affix_replaces_one_and_keeps_identity(tmp_path):
     assert rerolled.affixes[0].stat_id not in other_stats
     # Старый предмет заменён, а не дополнен
     assert len(meta.inventory) == 1
+
+
+def test_reroll_locks_other_affixes_but_not_enchanted(tmp_path):
+    import random
+
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("gloves", "purple", uid=1)
+    meta.bank_items([item])
+    meta.materials["scraps_epic"] = 100
+
+    # Первый реролл: зачаровывает слот первого аффикса
+    enchanted_stat = item.affixes[0].stat_id
+    random.seed(5)
+    assert meta.reroll_affix(1, enchanted_stat)
+    enchanted_item = meta.inventory[0]
+    assert enchanted_item.enchanted is not None
+    assert enchanted_item.enchanted in (
+        affix.stat_id for affix in enchanted_item.affixes
+    )
+
+    # Прочие аффиксы заперты навсегда: реролл другого стата - отказ
+    locked_stat = enchanted_item.affixes[1].stat_id
+    materials_before = meta.materials["scraps_epic"]
+    assert not meta.reroll_affix(1, locked_stat)
+    assert meta.inventory[0] == enchanted_item
+    assert meta.materials["scraps_epic"] == materials_before
+
+    # Зачарованный стат можно крутить дальше сколько угодно
+    random.seed(6)
+    assert meta.reroll_affix(1, enchanted_item.enchanted)
+    again = meta.inventory[0]
+    assert again.enchanted in (affix.stat_id for affix in again.affixes)
+    # Запертые аффиксы не тронулись
+    locked_before = [
+        affix
+        for affix in enchanted_item.affixes
+        if affix.stat_id != enchanted_item.enchanted
+    ]
+    locked_after = [
+        affix
+        for affix in again.affixes
+        if affix.stat_id != again.enchanted
+    ]
+    assert locked_after == locked_before
+
+
+def test_enchanted_stat_survives_save_load(tmp_path):
+    import random
+
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    meta.bank_items([roll_item("gloves", "blue", uid=5)])
+    meta.materials["scraps_rare"] = 10
+    stat_id = meta.inventory[0].affixes[0].stat_id
+    random.seed(1)
+    assert meta.reroll_affix(5, stat_id)
+    enchanted = meta.inventory[0].enchanted
+    meta.save()
+
+    loaded = MetaSave(path)
+    assert loaded.inventory[0].enchanted == enchanted
+
+
+def test_item_without_reroll_roundtrip_keeps_no_enchantment(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    item = roll_item("gloves", "white", uid=9)
+    meta.bank_items([item])
+    meta.save()
+
+    loaded = MetaSave(path)
+    assert loaded.inventory[0] == item
+    assert loaded.inventory[0].enchanted is None
 
 
 def test_reroll_affix_deducts_cost(tmp_path):

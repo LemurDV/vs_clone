@@ -14,12 +14,16 @@ from ui.button_menu import ButtonMenu
 # Ряды предметов пула: та же сетка, что в меню разбора
 ROW_WIDTH = 260
 FIRST_Y = 120
-# Ряд предмета: строка имени + кнопка реролла на каждый аффикс
+ROW_HEIGHT = 62
+ROW_STEP = 66
+BACK_Y = 506
+MAX_ROWS = 5
+
+# Ряд выбранного предмета: строка имени + кнопка реролла на каждый аффикс
+AFFIX_FIRST_Y = 140
 NAME_HEIGHT = 18
 AFFIX_HEIGHT = 40
 AFFIX_STEP = 44
-BACK_Y = 506
-MAX_ROWS = 5
 
 # Процентные статы аффиксов; откат оружия снижается - с минусом
 PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown"}
@@ -28,12 +32,12 @@ RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
 
 
 class RerollMenu(ButtonMenu):
-    """Реролл аффиксов предметов пула за тряпки.
+    """Реролл аффиксов предметов пула за тряпки, как в Diablo III.
 
-    Каждый аффикс предмета - отдельная кнопка: клик перероллит только
-    его (стат выпадает заново, не совпадая с прочими аффиксами
-    предмета), остальные аффиксы не трогаются. Слот, редкость и uid
-    те же, цена - в подписи кнопки. Надетые предметы не рероллятся:
+    Шаг 1 - выбор предмета из пула. Шаг 2 - выбор аффикса: первый
+    реролл зачаровывает выбранный стат, прочие аффиксы запираются
+    навсегда (показываются серыми с «запечатан»), зачарованный можно
+    крутить дальше по цене редкости. Надетые предметы не рероллятся:
     сначала снимите их в инвентаре.
     """
 
@@ -41,6 +45,7 @@ class RerollMenu(ButtonMenu):
         super().__init__("РЕРОЛЛ АФФИКСОВ")
         self.meta_save = meta_save
         self.tiny_font = pygame.font.Font(None, 14)
+        self.selected_uid: int | None = None
         self._item_names: list[tuple[object, int]] = []
         self._build_buttons()
 
@@ -49,29 +54,10 @@ class RerollMenu(ButtonMenu):
         self.buttons = []
         self._item_names = []
 
-        y = FIRST_Y
-        for item in self.meta_save.inventory[:MAX_ROWS]:
-            name_height = NAME_HEIGHT + len(item.affixes) * AFFIX_STEP
-            if y + name_height > BACK_Y:
-                break
-            self._item_names.append((item, y))
-            material_id, count = REROLL_COST[item.rarity]
-            material = ARMOR_MATERIALS[material_id]
-            for affix in sorted_affixes(item):
-                self.buttons.append(
-                    self.make_button(
-                        SCREEN_WIDTH // 2 - ROW_WIDTH // 2,
-                        y + NAME_HEIGHT,
-                        ROW_WIDTH,
-                        AFFIX_HEIGHT,
-                        self._affix_line(affix),
-                        lambda picked=(item.uid, affix.stat_id): (
-                            self._click_reroll(*picked)
-                        ),
-                        hint=f"реролл -{count} {material.short_name}",
-                    )
-                )
-            y += name_height
+        if self.selected_uid is None:
+            self._build_pool()
+        else:
+            self._build_affixes()
 
         self.buttons.append(
             self.make_button(
@@ -79,10 +65,80 @@ class RerollMenu(ButtonMenu):
                 BACK_Y,
                 ROW_WIDTH,
                 36,
-                "Назад",
-                self.go_back,
+                "Назад" if self.selected_uid is None else "К предметам",
+                self.go_back if self.selected_uid is None else self._back_to_pool,
             )
         )
+
+    def _build_pool(self):
+        """Шаг 1: ряды предметов, клик выбирает предмет для реролла"""
+        y = FIRST_Y
+        for item in self.meta_save.inventory[:MAX_ROWS]:
+            if y + ROW_HEIGHT > BACK_Y:
+                break
+            self._item_names.append((item, y))
+            self.buttons.append(
+                self.make_button(
+                    SCREEN_WIDTH // 2 - ROW_WIDTH // 2,
+                    y,
+                    ROW_WIDTH,
+                    ROW_HEIGHT - 4,
+                    "",
+                    lambda picked=item.uid: self._select_item(picked),
+                    hint="выбрать аффикс",
+                )
+            )
+            y += ROW_STEP
+
+    def _build_affixes(self):
+        """Шаг 2: кнопки аффиксов выбранного предмета"""
+        item = self._selected_item()
+        if item is None:
+            self.selected_uid = None
+            self._build_pool()
+            return
+        self._item_names.append((item, AFFIX_FIRST_Y))
+        material_id, count = REROLL_COST[item.rarity]
+        material = ARMOR_MATERIALS[material_id]
+        for index, affix in enumerate(sorted_affixes(item)):
+            locked = item.enchanted is not None and affix.stat_id != item.enchanted
+            self.buttons.append(
+                self.make_button(
+                    SCREEN_WIDTH // 2 - ROW_WIDTH // 2,
+                    AFFIX_FIRST_Y + NAME_HEIGHT + index * AFFIX_STEP,
+                    ROW_WIDTH,
+                    AFFIX_HEIGHT,
+                    self._affix_line(affix),
+                    lambda picked=(item.uid, affix.stat_id): (
+                        self._click_reroll(*picked)
+                    ),
+                    hint=(
+                        "запечатан навсегда" if locked
+                        else f"реролл -{count} {material.short_name}"
+                    ),
+                    disabled=locked,
+                )
+            )
+
+    def _selected_item(self):
+        return next(
+            (
+                item
+                for item in self.meta_save.inventory
+                if item.uid == self.selected_uid
+            ),
+            None,
+        )
+
+    def _select_item(self, uid: int):
+        """Шаг 2: аффиксы выбранного предмета"""
+        self.selected_uid = uid
+        self._build_buttons()
+
+    def _back_to_pool(self):
+        """Вернуться к выбору предмета"""
+        self.selected_uid = None
+        self._build_buttons()
 
     def _materials_label(self) -> str:
         parts = [
@@ -112,7 +168,10 @@ class RerollMenu(ButtonMenu):
             rarity = RARITY_BY_ID[item.rarity]
             name = f"{item_display_name(item)} [{rarity.name}]"
             surface = self.tiny_font.render(name, True, rarity.color)
-            screen.blit(surface, (SCREEN_WIDTH // 2 - ROW_WIDTH // 2 + 6, y))
+            screen.blit(
+                surface,
+                (SCREEN_WIDTH // 2 - surface.get_width() // 2, y + 4),
+            )
 
     def draw(self, screen):
         self._draw_background(screen)

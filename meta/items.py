@@ -36,12 +36,17 @@ class ItemAffix:
 
 @dataclass(frozen=True)
 class Item:
-    """Предмет экипировки с аффиксами"""
+    """Предмет экипировки с аффиксами
+
+    enchanted - стат зачарованного аффикса (D3-реролл): после первого
+    реролла меняется только он, прочие аффиксы заперты навсегда.
+    """
 
     uid: int
     slot_id: str
     rarity: str
     affixes: tuple[ItemAffix, ...]
+    enchanted: str | None = None
 
 
 def _roll_value(stat_id: str, rarity: str) -> float:
@@ -113,6 +118,7 @@ def item_to_dict(item: Item) -> dict:
         "uid": item.uid,
         "slot_id": item.slot_id,
         "rarity": item.rarity,
+        "enchanted": item.enchanted,
         "affixes": [
             {"stat_id": affix.stat_id, "value": affix.value}
             for affix in item.affixes
@@ -138,11 +144,18 @@ def item_from_dict(data: dict) -> Item:
                 f"Стат {stat_id} не входит в пул слота {slot_id}"
             )
         affixes.append(ItemAffix(stat_id=stat_id, value=affix_data["value"]))
+    # enchanted опционален: предметы старых сейвов без реролла грузятся
+    enchanted = data.get("enchanted")
+    if enchanted is not None and enchanted not in (
+        affix.stat_id for affix in affixes
+    ):
+        raise KeyError(f"Зачарованный стат {enchanted} не у предмета")
     return Item(
         uid=data["uid"],
         slot_id=slot_id,
         rarity=rarity,
         affixes=tuple(affixes),
+        enchanted=enchanted,
     )
 
 

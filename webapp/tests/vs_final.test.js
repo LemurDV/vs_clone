@@ -824,13 +824,39 @@ describe('Предметы в сейве', () => {
     expect(rerolled.slotId).toBe('gloves')
     expect(rerolled.rarity).toBe('blue')
     expect(rerolled.affixes.length).toBe(2)
-    // Замороженный аффикс не тронут, реролл не совпал с прочим статом
-    expect(rerolled.affixes[1]).toEqual(frozen)
-    expect(rerolled.affixes[0].statId).not.toBe(rerolled.affixes[1].statId)
+    // Реролл зачаровывает слот аффикса (D3): зачарован стат этого слота
+    expect(rerolled.enchanted).toBe(rerolled.affixes[0].statId)
     expect(b.materials.scraps_rare).toBe(10 - REROLL_COST.blue.count)
     // Контрольный ролл с той же очередью rand — тот же новый аффикс
     expect(rerolled.affixes[0]).toEqual(
       rollSingleAffix(seqRand([0, 0]), 'gloves', 'blue', [frozen.statId]))
+  })
+
+  it('после реролла прочие аффиксы заперты навсегда, зачарованный крутится дальше', () => {
+    const b = blob()
+    const item = rollItem(seqRand([0, 0, 0, 0]), 'gloves', 'purple', 11)
+    bankItemsOp(b, [item])
+    b.materials.scraps_epic = 100
+
+    const enchantedStat = item.affixes[0].statId
+    const lockedStat = item.affixes[1].statId
+    expect(rerollAffixOp(b, 11, enchantedStat, seqRand([0, 0]))).toBe(true)
+    const enchanted = b.inventory[0]
+    expect(enchanted.enchanted).not.toBeNull()
+    expect(enchanted.enchanted).toBe(enchanted.affixes[0].statId)
+
+    // Реролл другого аффикса - отказ без списания тряпок
+    const materials = b.materials.scraps_epic
+    expect(rerollAffixOp(b, 11, lockedStat, seqRand([]))).toBe(false)
+    expect(b.inventory[0]).toEqual(enchanted)
+    expect(b.materials.scraps_epic).toBe(materials)
+
+    // Зачарованный стат можно крутить дальше
+    expect(rerollAffixOp(b, 11, enchanted.enchanted, seqRand([0.5, 0.5]))).toBe(true)
+    const again = b.inventory[0]
+    expect(again.enchanted).toBe(again.affixes[0].statId)
+    expect(again.affixes.filter((a) => a.statId !== again.enchanted))
+      .toEqual(enchanted.affixes.filter((a) => a.statId !== enchanted.enchanted))
   })
 
   it('реролл без тряпок, надетого предмета и чужого стата — отказ без изменений', () => {
@@ -982,10 +1008,10 @@ describe('Миграция блоба v5', () => {
     expect(b.sockets).toEqual({ barbarian: { blood: 5 } })
     expect(b.gems).toEqual({ fire: 0, toxic: 0, blood: 4, water: 0, wind: 0 })
     expect(b.inventory).toEqual([
-      { uid: 1, slotId: 'gloves', rarity: 'blue', affixes: [{ statId: 'crit_chance', value: 0.02 }] },
+      { uid: 1, slotId: 'gloves', rarity: 'blue', enchanted: null, affixes: [{ statId: 'crit_chance', value: 0.02 }] },
     ])
     expect(b.equipped_items).toEqual({
-      barbarian: { gloves: { uid: 9, slotId: 'gloves', rarity: 'white', affixes: [] } },
+      barbarian: { gloves: { uid: 9, slotId: 'gloves', rarity: 'white', enchanted: null, affixes: [] } },
     })
   })
 

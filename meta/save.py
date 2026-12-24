@@ -279,13 +279,14 @@ class MetaSave:
         return True
 
     def reroll_affix(self, uid: int, stat_id: str) -> bool:
-        """Перероллить один аффикс предмета из пула за тряпки.
+        """Перероллить один аффикс предмета из пула за тряпки (как в D3).
 
-        Слот, редкость и uid предмета сохраняются, меняется только
-        аффикс с указанным статом: новый стат не совпадает с прочими
-        аффиксами предмета, значение роллится заново (цена -
-        REROLL_COST по редкости). Надетые предметы не рероллятся:
-        они не в пуле инвентаря.
+        Первый реролл зачаровывает выбранный стат: дальше меняется
+        только он, прочие аффиксы заперты навсегда. Слот, редкость и
+        uid сохраняются, новый стат не совпадает с прочими аффиксами
+        предмета, значение роллится заново (цена - REROLL_COST по
+        редкости). Надетые предметы не рероллятся: они не в пуле
+        инвентаря.
         """
         index = next(
             (
@@ -302,6 +303,9 @@ class MetaSave:
             return False
         old = self.inventory[index]
         if stat_id not in (affix.stat_id for affix in old.affixes):
+            return False
+        # Зачарован другой аффикс - этот заперт навсегда
+        if old.enchanted is not None and stat_id != old.enchanted:
             return False
         material_id, count = cost
         if self.materials.get(material_id, 0) < count:
@@ -325,6 +329,9 @@ class MetaSave:
             slot_id=old.slot_id,
             rarity=old.rarity,
             affixes=affixes,
+            # Зачаровывается слот аффикса: если стат сменился, зачарован
+            # новый стат этого слота (как в D3)
+            enchanted=replacement.stat_id,
         )
         return True
 
