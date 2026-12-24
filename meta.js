@@ -83,13 +83,13 @@ export function applyCharacterBonuses(player, characterId) {
 
 // ── Стартовое оружие (§15.5, meta/weapons.py) ──────────────────────────────
 export const STARTER_WEAPONS = [
-  { id: 'magic_bullet', name: 'Магические пульки', cost: 0 },
-  { id: 'aura', name: 'Аура', cost: 150 },
-  { id: 'axe', name: 'Топор', cost: 200 },
-  { id: 'scythe', name: 'Смертельная коса', cost: 250 },
-  { id: 'knives', name: 'Метательные ножи', cost: 150 },
-  { id: 'lightning_ball', name: 'Шар молний', cost: 300 },
-  { id: 'laser_beam', name: 'Лазерный луч', cost: 400 },
+  { id: 'magic_bullet', name: 'Магические пульки', short_name: 'Пульки', cost: 0 },
+  { id: 'aura', name: 'Аура', short_name: 'Аура', cost: 150 },
+  { id: 'axe', name: 'Топор', short_name: 'Топор', cost: 200 },
+  { id: 'scythe', name: 'Смертельная коса', short_name: 'Коса', cost: 250 },
+  { id: 'knives', name: 'Метательные ножи', short_name: 'Ножи', cost: 150 },
+  { id: 'lightning_ball', name: 'Шар молний', short_name: 'Молнии', cost: 300 },
+  { id: 'laser_beam', name: 'Лазерный луч', short_name: 'Лазер', cost: 400 },
 ]
 export const WEAPON_IDS = STARTER_WEAPONS.map((w) => w.id)
 
@@ -328,8 +328,9 @@ function ownedFrom(raw) {
   return [...new Set([...known, 'magic_bullet'])].sort()
 }
 
-// Блоб {version 4, gold, runs, tier, tree, owned_weapons, materials, gems,
-// sockets, inventory, equipped_items}. Предметы и аффиксы — §15.9;
+// Блоб {version 5, gold, runs, tier, tree, owned_weapons, materials, gems,
+// sockets, inventory, equipped_items, auto_salvage}. Предметы и аффиксы — §15.9;
+// auto_salvage — редкости мгновенного разбора (start_menu.py:152-177, save.py:47);
 // старые блобы v3 с уровнями слотов (equipment) мигрируют со сбросом
 // прокачки без компенсаций; ещё более старые — {version, gold, runs},
 // итерация-1 {runs, coins}: coins → gold, недостающее — нули/пустые карты.
@@ -343,7 +344,7 @@ export function migrateBlob(raw) {
   )
   seedItemUidCounter(maxUid + 1)
   return {
-    version: 4,
+    version: 5,
     gold: Number.isFinite(raw?.gold) ? raw.gold : (Number.isFinite(raw?.coins) ? raw.coins : 0),
     runs: Number.isFinite(raw?.runs) ? raw.runs : 0,
     tier: raw?.tier >= 1 && raw?.tier <= 4 && Number.isInteger(raw.tier) ? raw.tier : 1,
@@ -354,7 +355,13 @@ export function migrateBlob(raw) {
     sockets: levelMap(raw?.sockets, CHARACTER_IDS, Object.keys(GEM_NAMES), 1, GEM_MAX_LEVEL),
     inventory,
     equipped_items,
+    auto_salvage: autoSalvageFrom(raw?.auto_salvage),
   }
+}
+
+// Редкости авторазбора: только известные ид, без дублей (meta/save.py:140-145)
+function autoSalvageFrom(raw) {
+  return [...new Set((Array.isArray(raw) ? raw : []).filter((id) => ITEM_RARITIES[id]))]
 }
 
 // Предметы из сейва: битые записи молча пропускаются (meta/save.py)
