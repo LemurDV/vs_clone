@@ -1,0 +1,31 @@
+webapp/meta.js
+  s_6f644bda1d3e47::t_ff90e1b2c494fd 86-92,318-320,334,345,349-353
+webapp/run.js
+  s_6f644bda1d3e47::t_4b6a953b4f9aeb 13,39-44,82,96-99,815-817,823-830
+webapp/tests/vs_run_options.test.js
+  s_d44bc49311afd1::t_b13e5ebda9657f 1-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4a06a3f643e20e359122c02fd6beb62ddc62a43e",
+  "prompts": {},
+  "sessions": {
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_d44bc49311afd1": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5d0e5c2dffeiDnTSy553a3GFD",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
