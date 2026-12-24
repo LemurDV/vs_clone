@@ -61,14 +61,16 @@
   <div>Выживач · стенд vs_clone</div>
   <div id="heroes"></div>
   <div id="hero-desc"></div>
+  <div id="weapons"></div>
   <div id="difficulty"></div>
+  <div id="autos"></div>
   <button id="go">В бой</button>
 </div>
 <script src="/libs/phaser.min.js"></script>
 <script type="module">
 import { createVs } from './scene.js'
-import { migrateBlob, socketOf, CHARACTERS, bankRunOp, MATERIALS, GEM_NAMES } from './meta.js?v=7'
-import { WEAPONS, UPGRADE_BY_KEY, TIERS } from './logic.js?v=9'
+import { migrateBlob, socketOf, CHARACTERS, bankRunOp, MATERIALS, GEM_NAMES, STARTER_WEAPONS } from './meta.js?v=7'
+import { WEAPONS, UPGRADE_BY_KEY, TIERS, ITEM_RARITIES } from './logic.js?v=9'
 
 const el = (id) => document.getElementById(id)
 const cssColor = (rgb) => `rgb(${rgb ? rgb.join(',') : '255,255,255'})`
@@ -104,6 +106,40 @@ function buildDifficulty() {
   }))
 }
 buildDifficulty()
+
+// Выбор стартового оружия: некупленное серым и заблокировано (start_menu.py:91-104),
+// покупка — в магазине оружий (weapon_menu.py)
+let selectedWeapon = 'magic_bullet'
+function buildWeapons() {
+  el('weapons').replaceChildren(...STARTER_WEAPONS.map((w) => {
+    const b = document.createElement('button')
+    b.textContent = w.short_name
+    const owned = save.owned_weapons.includes(w.id)
+    if (owned) b.onclick = () => { selectedWeapon = w.id; buildWeapons() }
+    else b.disabled = true
+    if (w.id === selectedWeapon) b.className = 'sel'
+    return b
+  }))
+}
+buildWeapons()
+
+// Авторазбор: какие редкости сразу разбирать в тряпки при подборе (start_menu.py:152-177)
+let autoSalvage = [...(save.auto_salvage || [])]
+function buildAutos() {
+  el('autos').replaceChildren(...Object.entries(ITEM_RARITIES).map(([id, r]) => {
+    const b = document.createElement('button')
+    b.textContent = r.name
+    if (autoSalvage.includes(id)) b.className = 'sel'
+    b.onclick = () => {
+      autoSalvage = autoSalvage.includes(id)
+        ? autoSalvage.filter((x) => x !== id)
+        : [...autoSalvage, id]
+      buildAutos()
+    }
+    return b
+  }))
+}
+buildAutos()
 
 const world = createVs(el('scene'), {
   onHud(s) {
@@ -182,7 +218,8 @@ resize()
 
 function startRun() {
   el('start').hidden = true
-  // Как VsView.startRun: тир, дерево, герой, снаряжение и сокет из сейва (spec §12–§13)
+  // Как VsView.startRun: тир, дерево, герой, снаряжение, сокет и стартовое
+  // оружие с авторазбором из сейва (spec §12–§13, §15.5)
   const heroId = selectedCharacter.id
   world.start({
     tier: selectedTier,
@@ -191,6 +228,8 @@ function startRun() {
     equippedItems: save.equipped_items[heroId] || {},
     gem: socketOf(save, heroId),
     owned: save.owned_weapons,
+    startWeapon: selectedWeapon,
+    autoSalvage,
   })
 }
 el('go').onclick = startRun
