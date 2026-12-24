@@ -38,8 +38,8 @@ AFFIX_POOLS = {
 AFFIX_STAT_NAMES = {
     "base_damage": ("Базовый урон", "урон"),
     "max_health": ("Макс. HP", "HP"),
-    "crit_chance": ("Шанс крита", "К.Ш"),
-    "crit_damage": ("Крит. урон", "К.У"),
+    "crit_chance": ("Крит шанс", "К.Ш"),
+    "crit_damage": ("Крит урон", "К.У"),
     "attack_size": ("Размер атак", "размер"),
     "speed": ("Скорость", "скорость"),
     "cooldown": ("Откат оружия", "откат"),
