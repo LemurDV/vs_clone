@@ -1,0 +1,21 @@
+tests/dps_harness.py
+  s_09d1b41c506b02::t_262b70a83441b4 1-141
+tests/test_weapon_dps.py
+  s_09d1b41c506b02::t_49499b337cf769 1-189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8abd709feb9089a65d93fe19ae35b31480ac69c8",
+  "prompts": {},
+  "sessions": {
+    "s_09d1b41c506b02": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5d6b379bffeZSWKpcImm2tsGz",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
