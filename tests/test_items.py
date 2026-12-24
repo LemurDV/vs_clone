@@ -4,10 +4,13 @@ import pytest
 
 from meta.items import (
     Item,
+    ItemAffix,
     item_display_name,
     item_from_dict,
     item_to_dict,
     roll_item,
+    roll_single_affix,
+    sorted_affixes,
 )
 from meta.save import MetaSave
 from settings.items import (
@@ -34,6 +37,27 @@ def test_stat_ids_unique():
             item = roll_item(slot_id, rarity.id)
             stat_ids = [affix.stat_id for affix in item.affixes]
             assert len(set(stat_ids)) == len(stat_ids)
+
+
+def test_sorted_affixes_orders_by_stat_order():
+    # Порядок отображения: статы выстраиваются по STAT_ORDER
+    item = Item(
+        uid=1,
+        slot_id="weapon",
+        rarity="orange",
+        affixes=(
+            ItemAffix(stat_id="vampire", value=1),
+            ItemAffix(stat_id="crit_chance", value=0.1),
+            ItemAffix(stat_id="base_damage", value=7),
+            ItemAffix(stat_id="attack_size", value=0.09),
+        ),
+    )
+    assert [affix.stat_id for affix in sorted_affixes(item)] == [
+        "base_damage",
+        "crit_chance",
+        "vampire",
+        "attack_size",
+    ]
 
 
 def _slot_for_stat(stat_id: str) -> str:
@@ -81,6 +105,7 @@ def test_roundtrip_to_dict_and_back():
         "uid": 7,
         "slot_id": "gloves",
         "rarity": "purple",
+        "enchanted": None,
         "affixes": [
             {"stat_id": affix.stat_id, "value": affix.value}
             for affix in item.affixes
@@ -314,10 +339,10 @@ def test_salvaged_materials_survive_save_load(tmp_path):
     assert loaded.materials["scraps_common"] == 1
 
 
-# --- Реролл аффиксов предметов ---
+# --- Реролл одного аффикса предмета ---
 
 
-def test_reroll_replaces_affixes_and_keeps_identity(tmp_path):
+def test_reroll_affix_replaces_one_and_keeps_identity(tmp_path):
     import random
 
     meta = MetaSave(str(tmp_path / "meta_save.json"))
@@ -325,46 +350,143 @@ def test_reroll_replaces_affixes_and_keeps_identity(tmp_path):
     meta.bank_items([item])
     meta.materials["scraps_rare"] = 10
 
-    # Засеянный ролл: реролл внутри метода выдаёт ровно тот же предмет,
-    # что и контрольный roll_item с той же последовательностью RNG
+    # Засеянный ролл: реролл первого аффикса внутри метода выдаёт ровно
+    # тот же новый аффикс, что и контрольный roll_single_affix
     random.seed(123)
-    assert meta.reroll_item(7)
+    stat_id = item.affixes[0].stat_id
+    frozen = item.affixes[1]
+    assert meta.reroll_affix(7, stat_id)
     random.seed(123)
-    expected = roll_item("gloves", "blue", uid=7)
+    replacement = roll_single_affix("gloves", "blue", (frozen.stat_id,))
 
     rerolled = meta.inventory[0]
     assert rerolled.uid == 7
     assert rerolled.slot_id == "gloves"
     assert rerolled.rarity == "blue"
-    assert rerolled == expected
+    # Реролл зачаровывает слот аффикса (D3): зачарован стат этого слота,
+    # остальные заперты
+    assert rerolled.enchanted == rerolled.affixes[0].stat_id
+    # Менялся ровно один аффикс, остальные заморожены
+    assert len(rerolled.affixes) == len(item.affixes)
+    assert rerolled.affixes[1] == frozen
+    assert rerolled.affixes[0].stat_id == replacement.stat_id
+    assert rerolled.affixes[0].value == replacement.value
+    # Новый стат не совпал с прочими аффиксами предмета
+    other_stats = {affix.stat_id for affix in item.affixes[1:]}
+    assert rerolled.affixes[0].stat_id not in other_stats
     # Старый предмет заменён, а не дополнен
     assert len(meta.inventory) == 1
 
 
-def test_reroll_deducts_cost(tmp_path):
+def test_reroll_locks_other_affixes_but_not_enchanted(tmp_path):
+    import random
+
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("gloves", "purple", uid=1)
+    meta.bank_items([item])
+    meta.materials["scraps_epic"] = 100
+
+    # Первый реролл: зачаровывает слот первого аффикса
+    enchanted_stat = item.affixes[0].stat_id
+    random.seed(5)
+    assert meta.reroll_affix(1, enchanted_stat)
+    enchanted_item = meta.inventory[0]
+    assert enchanted_item.enchanted is not None
+    assert enchanted_item.enchanted in (
+        affix.stat_id for affix in enchanted_item.affixes
+    )
+
+    # Прочие аффиксы заперты навсегда: реролл другого стата - отказ
+    locked_stat = enchanted_item.affixes[1].stat_id
+    materials_before = meta.materials["scraps_epic"]
+    assert not meta.reroll_affix(1, locked_stat)
+    assert meta.inventory[0] == enchanted_item
+    assert meta.materials["scraps_epic"] == materials_before
+
+    # Зачарованный стат можно крутить дальше сколько угодно
+    random.seed(6)
+    assert meta.reroll_affix(1, enchanted_item.enchanted)
+    again = meta.inventory[0]
+    assert again.enchanted in (affix.stat_id for affix in again.affixes)
+    # Запертые аффиксы не тронулись
+    locked_before = [
+        affix
+        for affix in enchanted_item.affixes
+        if affix.stat_id != enchanted_item.enchanted
+    ]
+    locked_after = [
+        affix
+        for affix in again.affixes
+        if affix.stat_id != again.enchanted
+    ]
+    assert locked_after == locked_before
+
+
+def test_enchanted_stat_survives_save_load(tmp_path):
+    import random
+
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    meta.bank_items([roll_item("gloves", "blue", uid=5)])
+    meta.materials["scraps_rare"] = 10
+    stat_id = meta.inventory[0].affixes[0].stat_id
+    random.seed(1)
+    assert meta.reroll_affix(5, stat_id)
+    enchanted = meta.inventory[0].enchanted
+    meta.save()
+
+    loaded = MetaSave(path)
+    assert loaded.inventory[0].enchanted == enchanted
+
+
+def test_item_without_reroll_roundtrip_keeps_no_enchantment(tmp_path):
+    path = str(tmp_path / "meta_save.json")
+    meta = MetaSave(path)
+    item = roll_item("gloves", "white", uid=9)
+    meta.bank_items([item])
+    meta.save()
+
+    loaded = MetaSave(path)
+    assert loaded.inventory[0] == item
+    assert loaded.inventory[0].enchanted is None
+
+
+def test_reroll_affix_deducts_cost(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     item = roll_item("gloves", "blue", uid=1)
     meta.bank_items([item])
     meta.materials["scraps_rare"] = 10
 
-    assert meta.reroll_item(1)
+    assert meta.reroll_affix(1, item.affixes[0].stat_id)
     material_id, count = REROLL_COST[item.rarity]
     assert meta.materials[material_id] == 10 - count
 
 
-def test_reroll_without_materials_fails(tmp_path):
+def test_reroll_affix_without_materials_fails(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     item = roll_item("gloves", "purple", uid=1)
     meta.bank_items([item])
 
     before = meta.inventory[0]
-    assert not meta.reroll_item(1)
+    assert not meta.reroll_affix(1, item.affixes[0].stat_id)
     # Предмет не тронут, материалы не ушли в минус
     assert meta.inventory[0] == before
     assert meta.materials.get("scraps_epic", 0) == 0
 
 
-def test_reroll_unknown_uid_and_equipped_fail(tmp_path):
+def test_reroll_affix_unknown_stat_fails(tmp_path):
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    item = roll_item("gloves", "blue", uid=1)
+    meta.bank_items([item])
+    meta.materials["scraps_rare"] = 10
+
+    # Стата нет на предмете: отказ без списания и без изменений
+    assert not meta.reroll_affix(1, "max_health")
+    assert meta.inventory[0] == item
+    assert meta.materials["scraps_rare"] == 10
+
+
+def test_reroll_affix_unknown_uid_and_equipped_fail(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     item = roll_item("boots", "white", uid=2)
     meta.bank_items([item])
@@ -372,19 +494,20 @@ def test_reroll_unknown_uid_and_equipped_fail(tmp_path):
     meta.inventory.clear()
     meta.materials["scraps_common"] = 100
 
-    assert not meta.reroll_item(2)
-    assert not meta.reroll_item(999)
+    assert not meta.reroll_affix(2, item.affixes[0].stat_id)
+    assert not meta.reroll_affix(999, "max_health")
     # Надетый предмет остался на месте, тряпки не списаны
     assert meta.equipped_item("barbarian", "boots") is item
     assert meta.materials["scraps_common"] == 100
 
 
-def test_rerolled_materials_survive_save_load(tmp_path):
+def test_rerolled_affix_survives_save_load(tmp_path):
     path = str(tmp_path / "meta_save.json")
     meta = MetaSave(path)
-    meta.bank_items([roll_item("gloves", "blue", uid=5)])
+    item = roll_item("gloves", "blue", uid=5)
+    meta.bank_items([item])
     meta.materials["scraps_rare"] = 3
-    assert meta.reroll_item(5)
+    assert meta.reroll_affix(5, item.affixes[0].stat_id)
     meta.save()
 
     loaded = MetaSave(path)

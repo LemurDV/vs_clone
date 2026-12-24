@@ -1,7 +1,7 @@
 import pygame
 
 from meta.equipment import ARMOR_MATERIALS
-from meta.items import item_display_name
+from meta.items import item_display_name, sorted_affixes
 from settings import (
     AFFIX_STAT_NAMES,
     ITEM_RARITIES,
@@ -141,7 +141,7 @@ class SalvageMenu(ButtonMenu):
         """Строки ряда: имя предмета с редкостью и его аффиксы"""
         rarity = RARITY_BY_ID[item.rarity]
         lines = [f"{item_display_name(item)} [{rarity.name}]"]
-        lines.extend(self._affix_line(affix) for affix in item.affixes)
+        lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
         return lines
 
     def _draw_pool(self, screen):

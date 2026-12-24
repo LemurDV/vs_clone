@@ -3,7 +3,7 @@ import pygame
 from assets.cache import get_image
 from meta.characters import CHARACTERS
 from meta.equipment import ARMOR_MATERIALS, EQUIPMENT_SLOTS
-from meta.items import item_display_name
+from meta.items import item_display_name, sorted_affixes
 from settings import (
     AFFIX_STAT_NAMES,
     FIRE_MAX_LEVEL,
@@ -12,6 +12,7 @@ from settings import (
     GEM_UI_NAMES,
     ITEM_RARITIES,
     SCREEN_WIDTH,
+    STAT_ORDER,
     gem_upgrade_cost,
 )
 from ui.button import Button
@@ -38,20 +39,22 @@ ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS}
 # Кубик сокета самоцвета - под слотом оружия
 SOCKET_RECT = (205, 496, 96, 56)
 
-# Ряд выбора камня: клетки под сокетом, когда камней несколько типов
+# Ряд выбора камня и кнопка «Сменить»: под сокетом, чтобы не перекрывать
+# слот оружия - клик в зоне перекрытия уходил в оружие под кнопкой
 GEM_CHOICE_CELL_WIDTH = 104
 GEM_CHOICE_CELL_HEIGHT = 40
-GEM_CHOICE_Y = 446
+GEM_CHOICE_Y = SOCKET_RECT[1] + SOCKET_RECT[3] + 2
 
 # Процентные статы аффиксов; откат оружия снижается - с минусом
 PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown"}
 
-# Пул инвентаря справа от манекена: ряды предметов
+# Пул инвентаря справа от манекена: ряды предметов (ниже ячеек героев,
+# чтобы клики по верхнему ряду не переключали героя)
 POOL_X = 620
 POOL_ROW_WIDTH = 168
-POOL_ROW_HEIGHT = 72
-POOL_ROW_STEP = 76
-POOL_FIRST_Y = 150
+POOL_ROW_HEIGHT = 70
+POOL_ROW_STEP = 73
+POOL_FIRST_Y = 182
 POOL_MAX_ROWS = 5
 
 # Панель суммарных бонусов экипировки слева от манекена
@@ -196,6 +199,7 @@ class InventoryMenu(ButtonMenu):
                     36,
                     label,
                     on_click,
+                    small=True,
                 )
             )
 
@@ -338,14 +342,14 @@ class InventoryMenu(ButtonMenu):
             return [slot.short_name, "Пусто"], None
         rarity = RARITY_BY_ID[item.rarity]
         lines = [slot.short_name, item_display_name(item)]
-        lines.extend(self._affix_line(affix) for affix in item.affixes)
+        lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
         return lines, rarity
 
     def _item_lines(self, item) -> tuple[list[str], object]:
         """Строки ряда пула: имя с редкостью и аффиксы предмета"""
         rarity = RARITY_BY_ID[item.rarity]
         lines = [f"{item_display_name(item)} [{rarity.name}]"]
-        lines.extend(self._affix_line(affix) for affix in item.affixes)
+        lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
         return lines, rarity
 
     def _bonus_totals(self) -> dict[str, float]:
@@ -366,7 +370,10 @@ class InventoryMenu(ButtonMenu):
         if not totals:
             return ["Нет бонусов"]
         lines = []
-        for stat_id, total in totals.items():
+        for stat_id in STAT_ORDER:
+            if stat_id not in totals:
+                continue
+            total = totals[stat_id]
             short = AFFIX_STAT_NAMES[stat_id][1]
             if stat_id == "cooldown":
                 # Откат применяется отрицательно - показываем снижение

@@ -88,6 +88,7 @@ class ButtonMenu:
         hint="",
         selected=False,
         icon=None,
+        small=False,
     ):
         return Button(
             pygame.Rect(x, y, width, height),
@@ -97,4 +98,5 @@ class ButtonMenu:
             hint=hint,
             selected=selected,
             icon=icon,
+            small=small,
         )

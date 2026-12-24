@@ -8,6 +8,7 @@ from settings.items import (
     AFFIX_STAT_NAMES,
     ITEM_RARITIES,
     ITEM_RARITY_IDS,
+    STAT_ORDER,
 )
 
 
@@ -35,12 +36,17 @@ class ItemAffix:
 
 @dataclass(frozen=True)
 class Item:
-    """Предмет экипировки с аффиксами"""
+    """Предмет экипировки с аффиксами
+
+    enchanted - стат зачарованного аффикса (D3-реролл): после первого
+    реролла меняется только он, прочие аффиксы заперты навсегда.
+    """
 
     uid: int
     slot_id: str
     rarity: str
     affixes: tuple[ItemAffix, ...]
+    enchanted: str | None = None
 
 
 def _roll_value(stat_id: str, rarity: str) -> float:
@@ -80,12 +86,39 @@ def roll_item(slot_id: str, rarity: str, uid: int | None = None) -> Item:
     return Item(uid=uid, slot_id=slot_id, rarity=rarity, affixes=affixes)
 
 
+def roll_single_affix(
+    slot_id: str, rarity: str, exclude: tuple[str, ...] = ()
+) -> ItemAffix:
+    """Ролл одного аффикса: стат из пула слота вне exclude, значение по редкости.
+
+    Дубликатов статов нет: исключая статы уже имеющихся аффиксов
+    предмета, новый аффикс не совпадёт ни с одним из них.
+    """
+    pool = [
+        stat_id
+        for stat_id in AFFIX_POOLS.get(slot_id, [])
+        if stat_id not in exclude
+    ]
+    if not pool:
+        raise KeyError(f"В пуле слота {slot_id} нет статов вне {exclude}")
+    stat_id = random.choice(pool)
+    return ItemAffix(stat_id=stat_id, value=_roll_value(stat_id, rarity))
+
+
+def sorted_affixes(item: Item) -> tuple[ItemAffix, ...]:
+    """Аффиксы предмета в порядке важности статов (STAT_ORDER) для UI"""
+    return tuple(
+        sorted(item.affixes, key=lambda affix: STAT_ORDER.index(affix.stat_id))
+    )
+
+
 def item_to_dict(item: Item) -> dict:
     """Сериализация предмета для JSON-сейва"""
     return {
         "uid": item.uid,
         "slot_id": item.slot_id,
         "rarity": item.rarity,
+        "enchanted": item.enchanted,
         "affixes": [
             {"stat_id": affix.stat_id, "value": affix.value}
             for affix in item.affixes
@@ -111,11 +144,18 @@ def item_from_dict(data: dict) -> Item:
                 f"Стат {stat_id} не входит в пул слота {slot_id}"
             )
         affixes.append(ItemAffix(stat_id=stat_id, value=affix_data["value"]))
+    # enchanted опционален: предметы старых сейвов без реролла грузятся
+    enchanted = data.get("enchanted")
+    if enchanted is not None and enchanted not in (
+        affix.stat_id for affix in affixes
+    ):
+        raise KeyError(f"Зачарованный стат {enchanted} не у предмета")
     return Item(
         uid=data["uid"],
         slot_id=slot_id,
         rarity=rarity,
         affixes=tuple(affixes),
+        enchanted=enchanted,
     )
 
 

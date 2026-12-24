@@ -2,7 +2,7 @@ import pygame
 
 from meta.characters import CHARACTERS
 from meta.equipment import ARMOR_MATERIALS
-from meta.items import ItemAffix, roll_item
+from meta.items import ItemAffix, roll_item, roll_single_affix
 from meta.save import MetaSave
 from settings import REROLL_COST, SALVAGE_REWARDS
 from ui.inventory_menu import InventoryMenu
@@ -98,6 +98,37 @@ def test_inventory_menu_swap_returns_previous_to_pool(tmp_path):
     assert first.uid in menu._pool_buttons
 
 
+def test_inventory_menu_buttons_do_not_overlap(tmp_path):
+    import random
+
+    meta = make_meta(tmp_path)
+    meta.gems["fire"] = 2
+    meta.gems["water"] = 1
+    random.seed(3)
+    meta.bank_items([roll_item("weapon", "blue", uid=1)])
+
+    def assert_no_overlap(menu):
+        rects = [button.rect for button in menu.buttons]
+        for index, rect in enumerate(rects):
+            for other in rects[index + 1:]:
+                assert not rect.colliderect(other), (rect, other)
+
+    # Пустой сокет, вставленный камень и выбор камня - во всех состояниях
+    # кнопки не перекрываются (перекрытие = клик уходит в кнопку под ней)
+    assert_no_overlap(InventoryMenu(meta))
+
+    meta.equip_item("barbarian", 1)
+    meta.socket_gem("barbarian", "fire")
+    menu = InventoryMenu(meta)
+    assert_no_overlap(menu)
+
+    # Смена камня: камень снимается и открывается ряд выбора
+    meta.unsocket_gem("barbarian")
+    menu.choosing_gem = True
+    menu._build_buttons()
+    assert_no_overlap(menu)
+
+
 def test_inventory_menu_unequip_returns_item_to_pool(tmp_path):
     meta = make_meta(tmp_path)
     item = roll_item("gloves", "blue")
@@ -161,7 +192,7 @@ def test_reroll_menu_builds_and_draws_empty(tmp_path):
     menu.draw(pygame.display.get_surface())
 
 
-def test_reroll_menu_click_rerolls_item(tmp_path):
+def test_reroll_menu_click_rerolls_single_affix(tmp_path):
     import random
 
     meta = make_meta(tmp_path)
@@ -170,30 +201,107 @@ def test_reroll_menu_click_rerolls_item(tmp_path):
     meta.materials["scraps_rare"] = 10
     menu = RerollMenu(meta)
 
-    # Клик по ряду сразу перероллит предмет: засеянный контрольный
-    # ролл даёт ровно тот же результат, что и реролл внутри метода
+    # Шаг 1 - выбор предмета, шаг 2 - реролл аффикса: засеянный
+    # контрольный ролл даёт ровно тот же новый аффикс, что и клик
+    menu._select_item(1)
+    stat_id = item.affixes[0].stat_id
+    frozen = item.affixes[1]
     random.seed(123)
-    menu._click_reroll(1)
+    menu._click_reroll(1, stat_id)
     random.seed(123)
-    expected = roll_item("gloves", "blue", uid=1)
+    expected = roll_single_affix("gloves", "blue", (frozen.stat_id,))
     material_id, count = REROLL_COST[item.rarity]
     assert meta.inventory[0].uid == 1
-    assert meta.inventory[0].affixes == expected.affixes
+    assert meta.inventory[0].affixes[1] == frozen
+    assert meta.inventory[0].affixes[0] == expected
+    assert meta.inventory[0].enchanted == meta.inventory[0].affixes[0].stat_id
     assert meta.materials[material_id] == 10 - count
 
     menu.draw(pygame.display.get_surface())
 
 
-def test_reroll_menu_row_label_shows_cost(tmp_path):
+def test_reroll_menu_affix_button_shows_cost(tmp_path):
     meta = make_meta(tmp_path)
     item = roll_item("gloves", "blue")
     meta.bank_items([item])
     menu = RerollMenu(meta)
+    menu._select_item(item.uid)
 
     material_id, count = REROLL_COST[item.rarity]
-    expected = f"Реролл (-{count} {ARMOR_MATERIALS[material_id].short_name})"
-    labels = [button.label for button in menu.buttons]
-    assert expected in labels
+    assert len(menu.buttons) == 3  # по кнопке на аффикс + "К предметам"
+    for button in menu.buttons[:2]:
+        assert button.hint == f"реролл -{count} {ARMOR_MATERIALS[material_id].short_name}"
+
+
+def test_reroll_menu_locked_affixes_disabled_after_reroll(tmp_path):
+    import random
+
+    from meta.items import sorted_affixes
+
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "purple", uid=1)
+    meta.bank_items([item])
+    meta.materials["scraps_epic"] = 100
+    menu = RerollMenu(meta)
+
+    # До реролла все аффиксы активны
+    menu._select_item(1)
+    assert all(not button.disabled for button in menu.buttons[:3])
+
+    # После реролла выбранного аффикса прочие заперты: серые «запечатан»
+    stat_id = item.affixes[0].stat_id
+    random.seed(1)
+    menu._click_reroll(1, stat_id)
+    # Зачарован слот: ищем его по итоговому зачарованному стату
+    enchanted_stat = meta.inventory[0].enchanted
+    enchanted_index = [
+        affix.stat_id for affix in sorted_affixes(meta.inventory[0])
+    ].index(enchanted_stat)
+    hints = [button.hint for button in menu.buttons[:3]]
+    disabled = [button.disabled for button in menu.buttons[:3]]
+    assert hints[enchanted_index] == (
+        f"реролл -4 {ARMOR_MATERIALS['scraps_epic'].short_name}"
+    )
+    assert not disabled[enchanted_index]
+    for index, (hint, is_disabled) in enumerate(zip(hints, disabled)):
+        if index != enchanted_index:
+            assert hint == "запечатан навсегда"
+            assert is_disabled
+
+    # Возврат к выбору предмета и повторный вход: блокировка на месте
+    menu._back_to_pool()
+    menu._select_item(1)
+    for index, button in enumerate(menu.buttons[:3]):
+        assert button.disabled == (index != enchanted_index)
+
+
+def test_reroll_menu_back_button_returns_to_pool(tmp_path):
+    meta = make_meta(tmp_path)
+    item = roll_item("gloves", "blue", uid=1)
+    meta.bank_items([item])
+    menu = RerollMenu(meta)
+
+    menu._select_item(1)
+    assert menu.selected_uid == 1
+    back = menu.buttons[-1]
+    assert back.label == "К предметам"
+    back.on_click()
+    assert menu.selected_uid is None
+    assert menu.buttons[-1].label == "Назад"
+
+
+def test_reroll_menu_affix_buttons_do_not_overlap(tmp_path):
+    meta = make_meta(tmp_path)
+    # Оранжевое оружие: 4 аффикса - у каждого своя кнопка в ряду
+    item = roll_item("weapon", "orange", uid=1)
+    meta.bank_items([item])
+    menu = RerollMenu(meta)
+    menu._select_item(1)
+
+    rects = [button.rect for button in menu.buttons if button.hint]
+    assert len(rects) == 4
+    assert len(set((r.x, r.y) for r in rects)) == 4
+    assert sorted(r.y for r in rects) == [r.y for r in rects]
 
 
 def test_reroll_menu_click_without_materials_is_noop(tmp_path):
@@ -203,7 +311,7 @@ def test_reroll_menu_click_without_materials_is_noop(tmp_path):
     menu = RerollMenu(meta)
 
     # Тряпок нет: клик ничего не меняет
-    menu._click_reroll(1)
+    menu._click_reroll(1, item.affixes[0].stat_id)
     assert meta.inventory[0] == item
     assert meta.materials == {}
 

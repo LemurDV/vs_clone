@@ -20,6 +20,7 @@ class Button:
         hint: str = "",
         selected: bool = False,
         icon: pygame.Surface | None = None,
+        small: bool = False,
     ):
         self.rect = rect
         self.label = label
@@ -28,6 +29,7 @@ class Button:
         self.hint = hint  # подпись второй строкой (серым)
         self.selected = selected  # спокойный синий у выбранного варианта
         self.icon = icon
+        self.small = small  # подпись мелким шрифтом (узкие кнопки)
         self.hovered = False
 
     def handle_mouse_motion(self, mouse_pos):
@@ -68,7 +70,9 @@ class Button:
                 ),
             )
 
-        label = font.render(self.label, True, label_color)
+        label = (small_font if self.small else font).render(
+            self.label, True, label_color
+        )
         label_y = (
             self.rect.y + 5
             if self.hint
