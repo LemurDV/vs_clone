@@ -1,0 +1,14 @@
+plans/2026-12-21-d3-equipment-items.md
+  h_2a6cdef8f36f37 45-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f78c3893023d50f46d56588371154aa922535cd2",
+  "prompts": {},
+  "humans": {
+    "h_2a6cdef8f36f37": {
+      "author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
