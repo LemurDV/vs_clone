@@ -129,7 +129,6 @@ class LaserBeamWeapon(Weapon):
         self._update_beam_positions(game)
 
         beam_word = "лучей" if self.beam_count > 1 else "луч"
-        logger.debug(f"Лазер активирован: {self.beam_count} {beam_word}")
 
     def _create_beams(self, player_center):
         self.active_beams.clear()
