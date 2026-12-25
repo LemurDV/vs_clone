@@ -1,0 +1,14 @@
+settings/items.py
+  h_2a6cdef8f36f37 27,29-30,32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "56c6a48306238cf3c288c26220abc67af32a5c33",
+  "prompts": {},
+  "humans": {
+    "h_2a6cdef8f36f37": {
+      "author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
