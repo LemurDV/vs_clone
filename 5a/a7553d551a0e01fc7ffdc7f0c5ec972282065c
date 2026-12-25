@@ -1,0 +1,27 @@
+entities/loot/equipment_drop.py
+  s_db6eccb19a2e8b::t_e35fdb024a3eca 7,54-57,60
+tests/test_legendary_hooks.py
+  s_db6eccb19a2e8b::t_60eb64ca66f82e 1-64
+tests/test_legendary_powers.py
+  s_db6eccb19a2e8b::t_04ea3e2188e3d7 1-153
+tests/test_legendary_ui.py
+  s_db6eccb19a2e8b::t_a32a8e4374075c 1-86
+tests/test_new_weapons.py
+  s_db6eccb19a2e8b::t_541c507d6f5505 3-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5aa7553d551a0e01fc7ffdc7f0c5ec972282065c",
+  "prompts": {},
+  "sessions": {
+    "s_db6eccb19a2e8b": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d52fe7442ffemmllSfMtFTLHjA",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
