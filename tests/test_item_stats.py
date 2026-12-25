@@ -2,9 +2,8 @@ from types import SimpleNamespace
 
 from entities.player import Player
 from meta.characters import CHARACTERS
-from meta.items import Item, ItemAffix
+from meta.items import Item, ItemAffix, apply_item_affixes
 from meta.save import MetaSave
-from meta.tree import apply_meta_upgrades
 from systems.evolution_manager import WeaponEvolutionManager
 from systems.loot_system import LootSystem
 
@@ -30,7 +29,7 @@ def apply_with_item(tmp_path, item: Item, character_id: str = "barbarian"):
     player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     meta.item_equipped[character_id] = {item.slot_id: item}
-    apply_meta_upgrades(meta, make_game(player))
+    apply_item_affixes(meta, make_game(player))
     return player
 
 
@@ -108,12 +107,43 @@ def test_vampire_affix_adds_points_per_hit(tmp_path):
     assert player.vampire == base.vampire + 1
 
 
+def test_magnet_affix_adds_radius_points(tmp_path):
+    base = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    item = make_item("boots", "magnet", 4.9)
+    player = apply_with_item(tmp_path, item)
+
+    assert player.magnet_radius == base.magnet_radius + 4
+
+
+def test_exp_gain_affix_adds_to_exp_boost(tmp_path):
+    base = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    item = make_item("helmet", "exp_gain", 0.05)
+    player = apply_with_item(tmp_path, item)
+
+    assert abs(player.exp_boost - (base.exp_boost + 0.05)) < 1e-9
+
+
+def test_coin_luck_affix_adds_coin_chance(tmp_path):
+    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    meta.item_equipped["barbarian"] = {
+        "boots": make_item("boots", "coin_luck", 0.05)
+    }
+    game = make_game(player)
+    base_coin_chance = LootSystem().drop_chances["coin"]
+    apply_item_affixes(meta, game)
+
+    assert abs(
+        game.loot_manager.drop_chances["coin"] - (base_coin_chance + 0.05)
+    ) < 1e-9
+
+
 def test_no_equipment_keeps_player_stats(tmp_path):
     base = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
 
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
-    apply_meta_upgrades(meta, make_game(player))
+    apply_item_affixes(meta, make_game(player))
 
     assert player.max_health == base.max_health
     assert player.health == base.health
@@ -141,7 +171,7 @@ def test_two_items_affixes_stack(tmp_path):
         "boots": make_item("boots", "speed", 0.1, uid=2),
     }
     player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
-    apply_meta_upgrades(meta, make_game(player))
+    apply_item_affixes(meta, make_game(player))
 
     assert player.max_health == base.max_health + 10
     assert abs(player.speed - (base.speed + 0.1)) < 1e-9

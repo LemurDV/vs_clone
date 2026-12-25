@@ -25,7 +25,7 @@ from settings.elements import (
     FIRE_MAX_LEVEL,
     GEM_BLOOD,
     GEM_DROP_CHANCES,
-    GEM_DROP_MAX_LEVEL,
+    GEM_NIGHTMARE_TIER,
     GEM_FIRE,
     GEM_IDS,
     GEM_SPRITES,

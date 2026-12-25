@@ -46,7 +46,7 @@ GEM_CHOICE_CELL_HEIGHT = 40
 GEM_CHOICE_Y = SOCKET_RECT[1] + SOCKET_RECT[3] + 2
 
 # Процентные статы аффиксов; откат оружия снижается - с минусом
-PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown"}
+PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown", "exp_gain", "coin_luck"}
 
 # Пул инвентаря справа от манекена: ряды предметов (ниже ячеек героев,
 # чтобы клики по верхнему ряду не переключали героя)

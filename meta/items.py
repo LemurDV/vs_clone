@@ -137,12 +137,10 @@ def item_from_dict(data: dict) -> Item:
     affixes = []
     for affix_data in data["affixes"]:
         stat_id = affix_data["stat_id"]
+        # Стат проверяем глобально, а не по текущему пулу слота: пулы
+        # правились, старые сохранённые предметы должны грузиться
         if stat_id not in AFFIX_STAT_NAMES:
             raise KeyError(f"Неизвестный стат аффикса: {stat_id}")
-        if stat_id not in AFFIX_POOLS[slot_id]:
-            raise KeyError(
-                f"Стат {stat_id} не входит в пул слота {slot_id}"
-            )
         affixes.append(ItemAffix(stat_id=stat_id, value=affix_data["value"]))
     # enchanted опционален: предметы старых сейвов без реролла грузятся
     enchanted = data.get("enchanted")
@@ -165,3 +163,44 @@ def item_display_name(item: Item) -> str:
         if slot.id == item.slot_id:
             return slot.name
     return item.slot_id
+
+
+def apply_item_affixes(meta_save, game):
+    """Применить аффиксы надетых предметов героя к забегу при старте"""
+    player = game.player
+    character_id = game.character.id
+    for item in meta_save.item_equipped.get(character_id, {}).values():
+        for affix in item.affixes:
+            value = affix.value
+            if affix.stat_id == "max_health":
+                bonus = int(value)
+                player.max_health += bonus
+                player.health += bonus
+            elif affix.stat_id == "crit_chance":
+                player.critical_chance += value
+            elif affix.stat_id == "base_damage":
+                player.base_damage += int(value)
+            elif affix.stat_id == "attack_size":
+                # Размер атак - множитель: прибавляем к 1.0 базе
+                player.increase_weapon_size(1 + value)
+            elif affix.stat_id == "crit_damage":
+                player.critical_damage += value
+            elif affix.stat_id == "speed":
+                player.speed += value
+            elif affix.stat_id == "cooldown":
+                # Хранится положительным: множитель кулдаунов снижается
+                player.cooldown_multiplier += -value
+            elif affix.stat_id == "hp_regen":
+                # Регенерация HP за тик (раз в 5 секунд)
+                player.hp_regen += int(value)
+            elif affix.stat_id == "vampire":
+                # Вампиризм: лечение за каждого поражённого врага
+                player.vampire += int(value)
+            elif affix.stat_id == "magnet":
+                player.magnet_radius += int(value)
+            elif affix.stat_id == "exp_gain":
+                # Бонус опыта: прибавка к множителю exp_boost
+                player.exp_boost += value
+            elif affix.stat_id == "coin_luck":
+                # Шанс монет с обычного моба
+                game.loot_manager.drop_chances["coin"] += value

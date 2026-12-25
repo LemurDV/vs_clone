@@ -9,7 +9,7 @@ from elements.wind_element import WindElement
 from entities.loot_notification import LootNotification
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
-from meta.tree import apply_meta_upgrades
+from meta.items import apply_item_affixes
 from meta.weapons import DEFAULT_WEAPON_ID, get_starter_weapon
 from settings import (
     FPS,
@@ -123,11 +123,11 @@ class Game:
         self.init_game()
 
     def init_game(self):
-        """Инициализация игры: выбранное стартовое оружие + дерево прокачки"""
+        """Инициализация игры: выбранное стартовое оружие + экипировка героя"""
         self.player.add_weapon(self.weapon_class())
         self.apply_character_bonuses()
         if self.meta_save:
-            apply_meta_upgrades(self.meta_save, self)
+            apply_item_affixes(self.meta_save, self)
             self.apply_socketed_element()
 
     def apply_character_bonuses(self):

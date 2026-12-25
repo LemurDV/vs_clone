@@ -35,6 +35,7 @@ from settings.elements import (
     FIRE_MAX_CHANCE,
     GEM_DROP_CHANCES,
     GEM_IDS,
+    GEM_NIGHTMARE_TIER,
     GEM_UPGRADE_GOLD_BASE,
     TOXIC_CHANCE_STEP,
     TOXIC_DAMAGE_STEP,
@@ -265,8 +266,8 @@ def elements():
 def gems():
     return {
         "ids": sorted(GEM_IDS),
-        "dropMaxLevel": 5,
-        "dropChances": {key: list(values) for key, values in GEM_DROP_CHANCES.items()},
+        "nightmareTier": GEM_NIGHTMARE_TIER,
+        "dropChances": dict(GEM_DROP_CHANCES),
         "upgradeGoldBase": GEM_UPGRADE_GOLD_BASE,
     }
 

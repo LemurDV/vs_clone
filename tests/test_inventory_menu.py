@@ -41,7 +41,7 @@ def test_inventory_menu_bonus_lines_sum_equipment_affixes(tmp_path):
     # Одинаковые статы нескольких предметов суммируются
     lines = menu._bonus_lines()
     assert "урон +5" in lines
-    assert "крит.шанс +5%" in lines
+    assert "К.Ш +5%" in lines
 
     # Переключение героя: у него экипировки нет, у варвара всё на месте
     menu._select_character(CHARACTERS[1])

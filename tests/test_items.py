@@ -131,12 +131,14 @@ def test_item_from_dict_rejects_bad_data():
         item_from_dict(bad_stat)
 
 
-def test_item_from_dict_rejects_stat_out_of_slot_pool():
-    # Аффикс из чужого пула: max_health не входит в пул перчаток
+def test_item_from_dict_accepts_stat_out_of_slot_pool():
+    # Пулы правились: предмет со статом вне текущего пула слота грузится
+    # (валидация только по глобальному списку статов)
     good = item_to_dict(roll_item("gloves", "blue", uid=1))
-    bad = dict(good, affixes=[{"stat_id": "max_health", "value": 10}])
-    with pytest.raises(KeyError):
-        item_from_dict(bad)
+    legacy = dict(good, affixes=[{"stat_id": "max_health", "value": 10}])
+    item = item_from_dict(legacy)
+
+    assert item.affixes[0].stat_id == "max_health"
 
 
 def test_roll_item_unknown_slot_and_rarity():

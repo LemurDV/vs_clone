@@ -218,12 +218,11 @@ resize()
 
 function startRun() {
   el('start').hidden = true
-  // Как VsView.startRun: тир, дерево, герой, снаряжение, сокет и стартовое
-  // оружие с авторазбором из сейва (spec §12–§13, §15.5)
+  // Как VsView.startRun: тир, герой, снаряжение, сокет и стартовое
+  // оружие с авторазбором из сейва (spec §12, §15.5)
   const heroId = selectedCharacter.id
   world.start({
     tier: selectedTier,
-    tree: save.tree,
     characterId: heroId,
     equippedItems: save.equipped_items[heroId] || {},
     gem: socketOf(save, heroId),
