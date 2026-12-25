@@ -203,7 +203,7 @@ export const WEAPONS = {
   // §14.1: поле замедления вокруг игрока, внутри — микро-зоны урона
   frost_aura: {
     name: 'Позёмка', unit: 'зона', maxLevel: 5,
-    level1: { damage: 3, cooldown: 800, slowRadius: 90, slowFactor: 0.6, slowMs: 1000, zoneRadius: 24, zoneLifetimeMs: 2000, spawnMs: 1200, maxZones: 2 },
+    level1: { damage: 3, cooldown: 800, slowRadius: 90, slowFactor: 0.6, slowMs: 1000, zoneRadius: 24, zoneLifetimeMs: 2000, spawnMs: 1200, maxZones: 2, enemyTargetChance: 0.5 },
     levelUp(w) {
       w.damage += 1
       w.slowRadius += 10
