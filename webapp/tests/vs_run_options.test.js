@@ -82,10 +82,10 @@ describe('Авторазбор редкостей при подборе (equipme
   })
 })
 
-describe('Блоб v5: auto_salvage (save.py:47, 140-153)', () => {
+describe('Блоб v6: auto_salvage (save.py:47, 140-153)', () => {
   it('миграция: только известные редкости, без дублей; по умолчанию пусто', () => {
     expect(migrateBlob({}).auto_salvage).toEqual([])
     expect(migrateBlob({ auto_salvage: ['blue', 'blue', 'pink'] }).auto_salvage).toEqual(['blue'])
-    expect(migrateBlob(undefined).version).toBe(5)
+    expect(migrateBlob(undefined).version).toBe(6)
   })
 })

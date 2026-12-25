@@ -7,7 +7,6 @@ from meta.items import roll_item
 from meta.save import MetaSave
 from meta.weapons import get_starter_weapon
 from ui.character_menu import CharacterMenu
-from ui.skill_tree_menu import SkillTreeMenu
 from ui.start_menu import StartMenu
 from ui.weapon_menu import WeaponMenu
 from weapons import AxeWeapon, MagicBulletWeapon, ScytheWeapon
@@ -17,9 +16,9 @@ def test_start_menu_builds_and_draws(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    # 4 персонажа + 7 оружий пула + подпись + 4 сложности + 3 действия
-    # + подпись и 4 переключалки авторазбора
-    assert len(menu.buttons) == 24
+    # 4 персонажа + 7 оружий пула + карусель сложности (3 кнопки)
+    # + старт + 3 мелких действия (инвентарь, магазин, разбор)
+    assert len(menu.buttons) == 18
     menu.draw(pygame.display.get_surface())
 
 
@@ -37,26 +36,6 @@ def test_start_menu_locks_unowned_weapons(tmp_path):
     meta.buy_weapon("aura")
     menu._build_buttons()
     assert not menu.buttons[5].disabled  # аура
-
-
-def test_skill_tree_buys_and_disables(tmp_path, monkeypatch):
-    meta = MetaSave(str(tmp_path / "meta_save.json"))
-    meta.bank_gold(1000)
-    tree = SkillTreeMenu(meta)
-    tree.draw(pygame.display.get_surface())
-
-    assert not tree.buttons[0].disabled  # 50 <= 1000
-    meta.gold = 10
-    tree._build_buttons()
-    assert tree.buttons[0].disabled  # не хватает золота
-
-    meta.gold = 1000
-    tree._build_buttons()
-    tree._buy("base_damage")
-    tree._buy("base_health")
-    assert meta.meta_level("base_damage") == 1
-    assert meta.meta_level("base_health") == 1
-    assert meta.gold == 1000 - 75 - 50
 
 
 def test_character_selection(tmp_path):
@@ -79,7 +58,8 @@ def test_start_menu_selection_flow(tmp_path):
 
     menu._select_character(CHARACTERS[2])
     menu._select_weapon(get_starter_weapon("scythe"))
-    menu._select_difficulty(3)
+    menu._step_difficulty(1)
+    menu._step_difficulty(1)
     menu._start_run()
 
     character, weapon_class, tier = menu.result
@@ -92,9 +72,14 @@ def test_start_menu_has_four_difficulties(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    menu._select_difficulty(4)
+    menu._step_difficulty(1)
+    menu._step_difficulty(1)
+    menu._step_difficulty(1)
     menu._start_run()
     assert menu.result[2] == 4
+    # Дальше карусель зацикливается на лёгкой
+    menu._step_difficulty(1)
+    assert menu.selected_difficulty == 1
 
 
 def test_bank_run_results_multiplies_by_tier(tmp_path):
@@ -130,7 +115,6 @@ def test_difficulty_tier_applied_to_run(tmp_path):
 def test_run_uses_selected_weapon_and_meta(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     meta.bank_gold(1000)
-    meta.meta_levels = {"base_damage": 1, "base_health": 1}
     game = Game(
         character=CHARACTERS[2],
         weapon_class=get_starter_weapon("scythe").weapon_class,
@@ -138,8 +122,9 @@ def test_run_uses_selected_weapon_and_meta(tmp_path):
     )
 
     assert "scythe" in game.player.weapons
-    assert game.player.base_damage > 3
-    assert game.player.max_health == 110
+    # Дерева больше нет: чистые базовые статы героя
+    assert game.player.base_damage == 2.5
+    assert game.player.max_health == 100
 
 
 def test_death_ends_run_and_banks_gold(tmp_path):

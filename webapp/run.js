@@ -8,12 +8,12 @@ import {
   multipliersAt, spawnStats, randInt, pickRarity, potionDrop, weaponDamage, xpLevelUp,
   rollChoices, applyUpgrade, pointSegmentDist, angleDiffDeg,
   STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
-  CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS,
+  CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS, GEM_NIGHTMARE_TIER,
   ITEM_RARITIES, ITEM_SLOT_IDS, itemRollFor, rollItem, weightedRarity,
   KNIFE_ANGLES, AFFIX, AFFIX_COLOR, pickAffixes, SALVAGE_REWARDS,
 } from './logic.js?v=9'
 import {
-  applyMetaTree, applyCharacterBonuses, applyItemAffixes, itemDisplayName,
+  applyCharacterBonuses, applyItemAffixes, itemDisplayName,
   GEM_NAMES, MATERIALS,
 } from './meta.js?v=6'
 
@@ -33,19 +33,18 @@ const GOLD_POP_MS = 2000
 // Шар молний гаснет, пролетев 300 пкс (weapons/lightning_ball_weapon.py)
 const BALL_MAX_DIST = 300
 
-// tier — сложность, tree — метадерево, characterId — герой, equippedItems —
+// tier — сложность, characterId — герой, equippedItems —
 // надетые предметы героя ({слот: предмет}), gem — сокет-самоцвет героя,
 // owned — купленное стартовое оружие (§15.4–15.7, §15.9).
 // startWeapon — выбор стартового оружия в стартовом меню (start_menu.py:186-205);
 // некупленное там не выбрать, по умолчанию magic_bullet (weapons.py:62).
 // autoSalvage — редкости предметов, подбираемых сразу в тряпки (§15.9,
-// loot/equipment_drop.py:31-47). Порядок старта: персонаж → оружие → дерево →
-// предметы → самоцвет.
-export function createRun(rand, { tier = 1, tree = {}, characterId = null, equippedItems = null, gem = null, owned = ['magic_bullet'], startWeapon = 'magic_bullet', autoSalvage = [] } = {}) {
+// loot/equipment_drop.py:31-47). Порядок старта: персонаж → оружие → предметы →
+// самоцвет.
+export function createRun(rand, { tier = 1, characterId = null, equippedItems = null, gem = null, owned = ['magic_bullet'], startWeapon = 'magic_bullet', autoSalvage = [] } = {}) {
   const state = {
     rand,
     tier,
-    tree,
     t: 0,
     over: false,
     paused: false,
@@ -90,7 +89,6 @@ export function createRun(rand, { tier = 1, tree = {}, characterId = null, equip
     nextId: 1,
   }
   applyCharacterBonuses(state.player, characterId)
-  applyMetaTree(state.player, tree)
   applyItemAffixes(state.player, equippedItems)
   // Стартовое оружие выдаётся сразу, как в Python (game.py:128 init_game);
   // выбранное в стартовом меню, некупленное там не выбрать (weapon_menu.py);
@@ -358,7 +356,8 @@ export function killEnemy(state, e) {
   if (e.elite) {
     const scraps = rollScraps(state.rand, e.rarity)
     if (scraps) state.materialsArr.push({ id: state.nextId++, x: e.x, y: e.y, matId: scraps.matId, count: scraps.count })
-    const gem = rollGemDrop(state.rand, state.tree?.gem_hunting || 0, e.rarity)
+    // Самоцветы падают только на Кошмаре (тир 4, loot_system.py try_drop_gem)
+    const gem = state.tier >= GEM_NIGHTMARE_TIER ? rollGemDrop(state.rand, e.rarity) : null
     if (gem) state.gemsArr.push({ id: state.nextId++, x: e.x, y: e.y, gemId: gem.gemId })
   }
   // Предмет экипировки: обычные мобы — редкий шанс (белый/синий),

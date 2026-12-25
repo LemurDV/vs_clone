@@ -20,7 +20,7 @@ class ScytheWeapon(Weapon):
         self,
         name: str = WEAPON_SCYTHE,
         name_ui: str = "Смертельная коса",
-        damage: int = 5,
+        damage: int = 6,
         cooldown: int = 1200,
         weapon_type=WeaponTypes.MELEE,
         causes_bleeding_chance: float = 0.0,

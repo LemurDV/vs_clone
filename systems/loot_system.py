@@ -16,6 +16,7 @@ from settings import (
     EQUIPMENT_DROP_CHANCE_BY_TIER,
     GEM_DROP_CHANCES,
     GEM_IDS,
+    GEM_NIGHTMARE_TIER,
     MIMIC_COIN_CHANCE,
     MIMIC_COIN_VALUE_MULTIPLIER,
     NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
@@ -159,18 +160,16 @@ class LootSystem:
         game.add_loot_item(EquipmentDrop(x, y, roll_item(slot_id, rarity)))
 
     def try_drop_gem(self, game, enemy, x, y):
-        """Самоцвет с эпической/легендарной элитки, если открыта "Огранка"."""
-        meta_save = getattr(game, "meta_save", None)
-        gem_level = meta_save.meta_level("gem_hunting") if meta_save else 0
-        if gem_level <= 0:
+        """Самоцвет с эпической/легендарной элитки на Кошмаре (тир 4)."""
+        if game.enemy_manager.difficulty_tier < GEM_NIGHTMARE_TIER:
             return
 
         drop_key = ELITE_RARITIES[enemy.rarity].drop_key
-        chances = GEM_DROP_CHANCES.get(drop_key)
-        if not chances:
+        chance = GEM_DROP_CHANCES.get(drop_key)
+        if not chance:
             return
 
-        if random.random() < chances[gem_level - 1]:
+        if random.random() < chance:
             game.add_loot_item(GemDrop(x, y, random.choice(sorted(GEM_IDS))))
 
     def coin_chance(self, enemy) -> float:

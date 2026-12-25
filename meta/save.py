@@ -9,7 +9,6 @@ from meta.items import (
     roll_single_affix,
     seed_uid_counter,
 )
-from meta.tree import META_UPGRADES
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
 from settings import (
     FIRE_MAX_LEVEL,
@@ -26,14 +25,13 @@ class MetaSave:
     """Текстовая (JSON) мини-бд мета-прогрессии.
 
     Единственная точка чтения/записи данных между забегами:
-    накопленное золото, уровни улучшений дерева прокачки,
-    купленные стартовые оружия, материалы, самоцветы и предметы героев.
+    накопленное золото, купленные стартовые оружия, материалы,
+    самоцветы и предметы героев.
     """
 
     def __init__(self, path: str = "meta_save.json"):
         self.path = path
         self.gold = 0
-        self.meta_levels: dict[str, int] = {}
         self.owned_weapons: set[str] = set()
         self.materials: dict[str, int] = {}
         self.gems: dict[str, int] = {}
@@ -52,11 +50,6 @@ class MetaSave:
             with open(self.path, encoding="utf-8") as file:
                 data = json.load(file)
             self.gold = int(data.get("gold", 0))
-            levels = data.get("meta_levels", {})
-            self.meta_levels = {
-                upgrade.id: int(levels.get(upgrade.id, 0))
-                for upgrade in META_UPGRADES
-            }
             self._load_owned_weapons(data.get("owned_weapons", []))
             self._load_materials(data.get("materials", {}))
             self._load_gems(data.get("gems", {}))
@@ -67,7 +60,6 @@ class MetaSave:
             self._seed_uid_counter()
         except (FileNotFoundError, json.JSONDecodeError):
             self.gold = 0
-            self.meta_levels = {upgrade.id: 0 for upgrade in META_UPGRADES}
             self._load_owned_weapons([])
             self.materials = {}
             self.gems = {}
@@ -166,7 +158,6 @@ class MetaSave:
     def save(self):
         data = {
             "gold": self.gold,
-            "meta_levels": self.meta_levels,
             "owned_weapons": sorted(self.owned_weapons),
             "materials": self.materials,
             "gems": self.gems,
@@ -405,31 +396,3 @@ class MetaSave:
         self.gems[gem_id] = self.gems.get(gem_id, 0) + refund
         del self.sockets[character_id]
         return True
-
-    def meta_level(self, upgrade_id: str) -> int:
-        return self.meta_levels.get(upgrade_id, 0)
-
-    def meta_cost(self, upgrade_id: str) -> int:
-        """Цена следующего уровня улучшения"""
-        upgrade = self._find_upgrade(upgrade_id)
-        level = self.meta_level(upgrade_id)
-        return upgrade.base_cost + upgrade.cost_growth * level
-
-    def can_buy(self, upgrade_id: str) -> bool:
-        upgrade = self._find_upgrade(upgrade_id)
-        return self.meta_level(
-            upgrade_id
-        ) < upgrade.max_level and self.gold >= self.meta_cost(upgrade_id)
-
-    def buy(self, upgrade_id: str) -> bool:
-        if not self.can_buy(upgrade_id):
-            return False
-        self.gold -= self.meta_cost(upgrade_id)
-        self.meta_levels[upgrade_id] += 1
-        return True
-
-    def _find_upgrade(self, upgrade_id: str):
-        for upgrade in META_UPGRADES:
-            if upgrade.id == upgrade_id:
-                return upgrade
-        raise KeyError(f"Неизвестное улучшение: {upgrade_id}")

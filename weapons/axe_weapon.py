@@ -23,7 +23,7 @@ class AxeWeapon(Weapon):
         self,
         name: str = WEAPON_AXE,
         name_ui: str = "Топор",
-        damage: int = 7,
+        damage: int = 5,
         cooldown: int = 1800,
         weapon_type=WeaponTypes.MELEE,
         causes_bleeding_chance: float = 0.0,
@@ -45,7 +45,7 @@ class AxeWeapon(Weapon):
 
         self.attack_range = 80
         self.attack_min_range = AXE_INNER_RANGE
-        self.attack_angle = 120
+        self.attack_angle = 90
         self.attack_duration = 350
         self.attack_start_time = 0
         self.is_attacking = False

@@ -26,7 +26,7 @@ AFFIX_HEIGHT = 40
 AFFIX_STEP = 44
 
 # Процентные статы аффиксов; откат оружия снижается - с минусом
-PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown"}
+PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown", "exp_gain", "coin_luck"}
 
 RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
 

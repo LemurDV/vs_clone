@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import {
   PLAYER_BASE, ENEMY_TYPES, TIERS, PER_MINUTE, SPAWN, ELITE, RARITIES, RANGED,
   ENEMY_RADIUS, ENEMY_HALF_SIZE_MARGIN, COIN_CHANCE, POTION, WEAPONS,
-  STATUS_SPEC, ELEMENTS, GEM_IDS, GEM_DROP_CHANCES,   ITEM_RARITIES,
+  STATUS_SPEC, ELEMENTS, GEM_IDS, GEM_DROP_CHANCES, GEM_NIGHTMARE_TIER, ITEM_RARITIES,
   AFFIX_POOLS, AFFIX_STAT_NAMES, AFFIX_RANGES, EQUIPMENT_DROP_CHANCE_BY_TIER,
   NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER, ELITE_ITEM_DROPS_BY_TIER, STAT_ORDER,
   SALVAGE_REWARDS, REROLL_COST,   ELITE_SCRAPS, rollScraps, xpLevelUp, MAX_WEAPONS, MAX_PASSIVES,
@@ -140,15 +140,16 @@ describe('Паритет констант ядра (parity.json ↔ logic.js)', 
     expect(ELEMENTS.wind.critStep).toBe(el.wind.critStep)
   })
 
-  it('самоцветы: id, шансы дропа, цена прокачки', () => {
+  it('самоцветы: id, тир и шансы дропа, цена прокачки', () => {
     expect(GEM_IDS).toEqual(parity.gems.ids)
-    for (let level = 1; level <= parity.gems.dropMaxLevel; level++) {
-      expect(GEM_DROP_CHANCES[level - 1][0], `epic L${level}`).toBe(parity.gems.dropChances.epic[level - 1])
-      expect(GEM_DROP_CHANCES[level - 1][1], `legendary L${level}`).toBe(parity.gems.dropChances.legendary[level - 1])
-      expect(gemUpgradeCost(level)).toEqual({
-        gems: level, gold: parity.gems.upgradeGoldBase * level,
-      })
-    }
+    expect(GEM_NIGHTMARE_TIER).toBe(parity.gems.nightmareTier)
+    expect(GEM_DROP_CHANCES).toEqual(parity.gems.dropChances)
+    expect(gemUpgradeCost(1)).toEqual({
+      gems: 1, gold: parity.gems.upgradeGoldBase * 1,
+    })
+    expect(gemUpgradeCost(4)).toEqual({
+      gems: 4, gold: parity.gems.upgradeGoldBase * 4,
+    })
   })
 
   it('оружия: базовые статы уровня 1', () => {

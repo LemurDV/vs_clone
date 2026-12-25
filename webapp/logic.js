@@ -140,7 +140,7 @@ export const WEAPONS = {
   // (рукоятка), в ней урона нет; angle — полный угол
   axe: {
     name: 'Топор', unit: 'топор', maxLevel: 5,
-    level1: { damage: 7, cooldown: 1800, range: 80, inner: 35, angle: 120, swingMs: 350 },
+    level1: { damage: 5, cooldown: 1800, range: 80, inner: 35, angle: 90, swingMs: 350 },
     levelUp(w) {
       w.damage += 3
       w.range += 25
@@ -181,7 +181,7 @@ export const WEAPONS = {
   // §14.1: конус ближнего боя, angle — полный угол (30° в каждую сторону)
   scythe: {
     name: 'Коса', unit: 'коса', maxLevel: 6,
-    level1: { damage: 5, cooldown: 1200, range: 80, angle: 60, swingMs: 300 },
+    level1: { damage: 6, cooldown: 1200, range: 80, angle: 60, swingMs: 300 },
     levelUp(w) {
       w.damage += 1
       w.range += 10
@@ -357,15 +357,14 @@ export const DAMAGE_COLOR = [255, 0, 0]
 export const CRIT_SPREAD = 15
 export const DAMAGE_SPREAD = 25
 
-// Шанс самоцвета с эпик/легендарной элиты, [эпик, легендарная] по уровню−1 (§15.3)
-export const GEM_DROP_CHANCES = [
-  [0.01, 0.02], [0.02, 0.04], [0.03, 0.06], [0.04, 0.08], [0.05, 0.1],
-]
+// Самоцветы падают только на Кошмаре (тир 4): фиксированные шансы
+// с эпик/легендарной элиты (settings/elements.py GEM_DROP_CHANCES)
+export const GEM_NIGHTMARE_TIER = 4
+export const GEM_DROP_CHANCES = { epic: 0.05, legendary: 0.1 }
 
-export function rollGemDrop(rand, gemLevel, rarity) {
-  if (gemLevel <= 0 || rarity === 'rare') return null
-  const chance = GEM_DROP_CHANCES[gemLevel - 1][rarity === 'epic' ? 0 : 1]
-  if (rand() >= chance) return null
+export function rollGemDrop(rand, rarity) {
+  const chance = GEM_DROP_CHANCES[rarity]
+  if (!chance || rand() >= chance) return null
   return { gemId: GEM_IDS[Math.floor(rand() * GEM_IDS.length)] }
 }
 
@@ -404,11 +403,11 @@ export const AFFIX_POOLS = {
   weapon: ['base_damage', 'crit_chance', 'crit_damage', 'attack_size', 'vampire'],
   gloves: ['base_damage', 'crit_chance', 'crit_damage'],
   bracers: ['crit_chance', 'crit_damage', 'attack_size'],
-  helmet: ['cooldown', 'hp_regen'],
-  shoulders: ['attack_size', 'cooldown'],
+  helmet: ['cooldown', 'max_health', 'crit_chance', 'hp_regen', 'exp_gain'],
+  shoulders: ['attack_size', 'max_health', 'cooldown'],
   body: ['max_health', 'hp_regen'],
   legs: ['max_health', 'speed', 'hp_regen'],
-  boots: ['max_health', 'speed'],
+  boots: ['max_health', 'speed', 'magnet', 'coin_luck'],
 }
 export const ITEM_SLOT_IDS = Object.keys(AFFIX_POOLS).sort()
 
@@ -416,13 +415,16 @@ export const ITEM_SLOT_IDS = Object.keys(AFFIX_POOLS).sort()
 export const AFFIX_STAT_NAMES = {
   base_damage: { name: 'Базовый урон', short: 'урон' },
   max_health: { name: 'Макс. HP', short: 'HP' },
-  crit_chance: { name: 'Шанс крита', short: 'крит.шанс' },
-  crit_damage: { name: 'Крит. урон', short: 'крит.урон' },
+  crit_chance: { name: 'Крит шанс', short: 'К.Ш' },
+  crit_damage: { name: 'Крит урон', short: 'К.У' },
   attack_size: { name: 'Размер атак', short: 'размер' },
   speed: { name: 'Скорость', short: 'скорость' },
   cooldown: { name: 'Откат оружия', short: 'откат' },
   hp_regen: { name: 'Регенерация HP', short: 'реген' },
   vampire: { name: 'Вампиризм', short: 'вампир' },
+  magnet: { name: 'Радиус магнита', short: 'магнит' },
+  exp_gain: { name: 'Бонус опыта', short: 'опыт' },
+  coin_luck: { name: 'Шанс монет', short: 'монеты' },
 }
 
 // Порядок статов для отображения: урон и криты впереди,
@@ -437,20 +439,26 @@ export const STAT_ORDER = [
   'speed',
   'cooldown',
   'hp_regen',
+  'magnet',
+  'exp_gain',
+  'coin_luck',
 ]
 
 // Проценты — доли (0.01 = 1%), урон/HP — очки.
-// Криты сведены к цели: средний оранжевый сет ≈ 36% КШ / 70% КУ (1:2)
+// Криты сведены к цели: средний оранжевый сет ≈ 48% КШ / 96% КУ (1:2)
 export const AFFIX_RANGES = {
   base_damage: { white: [1, 3], blue: [2, 5], purple: [3, 7], orange: [6, 9] },
   max_health: { white: [5, 10], blue: [8, 15], purple: [12, 25], orange: [20, 35] },
   crit_chance: { white: [0.02, 0.03], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.1, 0.14] },
-  crit_damage: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.2, 0.27] },
+  crit_damage: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.24, 0.4] },
   attack_size: { white: [0.02, 0.04], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.09, 0.12] },
   cooldown: { white: [0.02, 0.04], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.09, 0.12] },
   speed: { white: [0.05, 0.1], blue: [0.1, 0.15], purple: [0.15, 0.2], orange: [0.2, 0.3] },
   hp_regen: { white: [1, 1], blue: [1, 2], purple: [2, 3], orange: [2, 4] },
   vampire: { white: [1, 1], blue: [1, 2], purple: [1, 2], orange: [2, 2] },
+  magnet: { white: [3, 5], blue: [5, 10], purple: [8, 15], orange: [12, 20] },
+  exp_gain: { white: [0.02, 0.04], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.09, 0.12] },
+  coin_luck: { white: [0.02, 0.04], blue: [0.04, 0.06], purple: [0.06, 0.09], orange: [0.09, 0.12] },
 }
 
 // Дроп по тирам сложности: обычные мобы, элиты — по своей редкости

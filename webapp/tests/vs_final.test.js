@@ -15,7 +15,7 @@ import {
   rollItem, itemFromDict, itemToDict, itemRollFor, weightedRarity, rollSingleAffix,
 } from '../logic.js'
 import {
-  META_TREE, TREE_BY_ID, migrateBlob, CHARACTERS, applyCharacterBonuses,
+  migrateBlob, CHARACTERS, applyCharacterBonuses,
   EQUIPMENT_SLOTS, MATERIALS, itemDisplayName, applyItemAffixes,
   bankItemsOp, equippedItemOf, equipItemOp, unequipItemOp,
   salvageItemOp, rerollAffixOp,
@@ -354,37 +354,35 @@ describe('Косы-эволюции (§14.4)', () => {
     const inDeadZone = enemyAt(run, p.x + 20, p.y)
     const behind = enemyAt(run, p.x - 70, p.y)
     stepRun(run, 1)
-    expect(9999 - inSector.hp).toBe(7 + Math.floor(Math.trunc(p.baseDamage * p.damageMultiplier) / 2))
+    expect(9999 - inSector.hp).toBe(5 + Math.floor(Math.trunc(p.baseDamage * p.damageMultiplier) / 2))
     expect(inDeadZone.hp).toBe(9999)
     expect(behind.hp).toBe(9999)
     expect(run.swings).toHaveLength(1)
-    expect(run.swings[0]).toMatchObject({ range: 80, half: 60, inner: 35 })
+    expect(run.swings[0]).toMatchObject({ range: 80, half: 45, inner: 35 })
   })
 })
 
 // ── Лут: самоцветы и тряпки (§15.3, §15.6) ────────────────────────────────
 describe('Самоцветы и тряпки с элит', () => {
-  it('таблица шансов по уровню гемологии', () => {
-    expect(GEM_DROP_CHANCES[0]).toEqual([0.01, 0.02])
-    expect(GEM_DROP_CHANCES[4]).toEqual([0.05, 0.1])
+  it('таблица шансов Кошмара и состав id', () => {
+    expect(GEM_DROP_CHANCES).toEqual({ epic: 0.05, legendary: 0.1 })
     expect(GEM_IDS).toEqual(['blood', 'fire', 'toxic', 'water', 'wind'])   // sorted, 5 типов
   })
 
   it('редкая элита самоцвет не роняет', () => {
-    expect(rollGemDrop(() => 0, 5, 'rare')).toBeNull()
-    expect(rollGemDrop(() => 0, 0, 'legendary')).toBeNull()   // без гемологии
+    expect(rollGemDrop(() => 0, 'rare')).toBeNull()
   })
 
-  it('эпик-элита: шанс уровня 1 = 0.01, легендарная уровня 5 = 0.10', () => {
-    expect(rollGemDrop(() => 0.009, 1, 'epic')).not.toBeNull()
-    expect(rollGemDrop(() => 0.01, 1, 'epic')).toBeNull()
-    expect(rollGemDrop(() => 0.099, 5, 'legendary')).not.toBeNull()
-    expect(rollGemDrop(() => 0.1, 5, 'legendary')).toBeNull()
+  it('шансы Кошмара: эпик 0.05, легендарная 0.10', () => {
+    expect(rollGemDrop(() => 0.049, 'epic')).not.toBeNull()
+    expect(rollGemDrop(() => 0.05, 'epic')).toBeNull()
+    expect(rollGemDrop(() => 0.099, 'legendary')).not.toBeNull()
+    expect(rollGemDrop(() => 0.1, 'legendary')).toBeNull()
   })
 
   it('тип самоцвета равномерен по 5 отсортированным ид', () => {
-    expect(rollGemDrop(seqRand([0, 0]), 1, 'epic').gemId).toBe('blood')
-    expect(rollGemDrop(seqRand([0, 0.999]), 1, 'epic').gemId).toBe('wind')
+    expect(rollGemDrop(seqRand([0, 0]), 'epic').gemId).toBe('blood')
+    expect(rollGemDrop(seqRand([0, 0.999]), 'epic').gemId).toBe('wind')
   })
 
   it('тряпки: шанс 0.7, 1–2 штуки, качество по редкости элиты', () => {
@@ -633,8 +631,8 @@ describe('Аффиксы предметов в забеге', () => {
       equippedItems: {
         body: item('body', 'blue', [{ statId: 'max_health', value: 12.6 }, { statId: 'hp_regen', value: 2.9 }]),
         gloves: item('gloves', 'white', [{ statId: 'crit_damage', value: 0.1 }]),
-        helmet: item('helmet', 'purple', [{ statId: 'cooldown', value: 0.06 }]),
-        boots: item('boots', 'blue', [{ statId: 'speed', value: 0.12 }]),
+        helmet: item('helmet', 'purple', [{ statId: 'cooldown', value: 0.06 }, { statId: 'exp_gain', value: 0.05 }]),
+        boots: item('boots', 'blue', [{ statId: 'speed', value: 0.12 }, { statId: 'magnet', value: 4.9 }]),
         weapon: item('weapon', 'purple', [{ statId: 'vampire', value: 1.9 }]),
       },
     })
@@ -643,19 +641,20 @@ describe('Аффиксы предметов в забеге', () => {
     expect(p.hp).toBe(112)             // нагрудник лечит на старте
     expect(p.hpRegen).toBe(2)          // int(2.9)
     expect(p.vampire).toBe(1)          // int(1.9)
+    expect(p.magnet).toBe(50 + 4)      // int(4.9)
+    expect(p.expBoost).toBeCloseTo(1 + 0.05, 10)
     expect(p.critDamage).toBeCloseTo(1.5 + 0.1, 10)
     expect(p.cooldownMult).toBeCloseTo(1 - 0.06, 10)
     expect(p.speed).toBeCloseTo(2 + 0.12, 10)
   })
 
-  it('порядок старта: персонаж → дерево → предметы → самоцвет', () => {
+  it('порядок старта: персонаж → предметы → самоцвет', () => {
     const run = createRun(seqRand([]), {
       characterId: 'barbarian',
-      tree: { base_health: 1 },
       equippedItems: { body: item('body', 'white', [{ statId: 'max_health', value: 5 }]) },
       gem: { id: 'blood', level: 1 },
     })
-    expect(run.player.maxHp).toBe(100 + 15 + 10 + 5)
+    expect(run.player.maxHp).toBe(100 + 15 + 5)
     expect(run.player.elements.blood).toBe(1)
   })
 
@@ -913,13 +912,20 @@ describe('Стартовое оружие', () => {
     expect(avail).not.toContain('blood_scythe')   // эволюции картами не выдаются
   })
 
-  it('элита в забеге роняет самоцвет при гемологии (интеграция)', () => {
-    const run = createRun(seqRand([]), { tree: { gem_hunting: 1 } })
-    // монеты: 1 бросок количества + 3 на монету (x, y, ценность), зелье,
-    // шанс тряпок — итого 39 бросков до шанса самоцвета
-    run.rand = seqRand([...Array(39).fill(0.99), 0.005])
+  it('элита в забеге роняет самоцвет на Кошмаре (интеграция)', () => {
+    const run = createRun(seqRand([]), { tier: 4 })
+    // 66 бросков до шанса самоцвета (монеты, зелье, тряпки, аффиксы),
+    // затем шанс 0.0 < 0.05 — всегда дроп
+    run.rand = seqRand([...Array(66).fill(0.99), 0.0])
     killEnemy(run, { id: 8, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 0, xp: 2, speed: 0, size: 35, elite: true, minion: false, rarity: 'epic' })
     expect(run.gemsArr).toHaveLength(1)
+  })
+
+  it('элита ниже Кошмара самоцвет не роняет (интеграция)', () => {
+    const run = createRun(seqRand([]), { tier: 3 })
+    run.rand = seqRand([...Array(66).fill(0.99), 0.0])
+    killEnemy(run, { id: 8, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 0, xp: 2, speed: 0, size: 35, elite: true, minion: false, rarity: 'epic' })
+    expect(run.gemsArr).toHaveLength(0)
   })
 
   it('элита любого типа по весам спавна, свита вперемешку', () => {
@@ -957,28 +963,19 @@ describe('Стартовое оружие', () => {
   })
 })
 
-// ── Дерево: gem_hunting (§13) ──────────────────────────────────────────────
-describe('Дерево: гемология', () => {
-  it('восьмая строка дерева', () => {
-    expect(META_TREE.map((u) => u.id)).toContain('gem_hunting')
-    expect(META_TREE).toHaveLength(8)
-    expect(TREE_BY_ID.gem_hunting.max).toBe(5)
-  })
-})
-
-// ── Блоб v4 (§15.7, §15.9) ─────────────────────────────────────────────────
-describe('Миграция блоба v5', () => {
-  it('старый блоб итерации 2 → v5: недостающее пустое, пуля своя', () => {
+// ── Блоб v6 (§15.7, §15.9) ─────────────────────────────────────────────────
+describe('Миграция блоба v6', () => {
+  it('старый блоб итерации 2 → v6: недостающее пустое, пуля своя', () => {
     const b = migrateBlob({ version: 1, gold: 30, runs: 2, tier: 2, tree: { base_health: 2 } })
     expect(b).toMatchObject({
-      version: 5, gold: 30, runs: 2, tier: 2,
+      version: 6, gold: 30, runs: 2, tier: 2,
       owned_weapons: ['magic_bullet'],
       materials: { scraps_common: 0, scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
       gems: { fire: 0, toxic: 0, blood: 0, water: 0, wind: 0 },
       sockets: {}, inventory: [], equipped_items: {},
       auto_salvage: [],
     })
-    expect(b.tree.base_health).toBe(2)
+    expect('tree' in b).toBe(false)
   })
 
   it('уровни слотов из v3 сбрасываются без компенсаций', () => {
@@ -1025,7 +1022,7 @@ describe('Миграция блоба v5', () => {
 
   it('пустой блоб — нули и пустые карты', () => {
     const b = migrateBlob(undefined)
-    expect(b.version).toBe(5)
+    expect(b.version).toBe(6)
     expect(b.gold).toBe(0)
     expect(b.sockets).toEqual({})
     expect(b.inventory).toEqual([])

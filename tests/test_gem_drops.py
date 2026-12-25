@@ -5,22 +5,21 @@ from entities.enemy_rarity import Rarity
 from entities.loot.gem_drop import GemDrop
 from game import Game
 from meta.save import MetaSave
-from meta.tree import META_UPGRADES
 from settings import (
     GEM_BLOOD,
     GEM_DROP_CHANCES,
     GEM_FIRE,
     GEM_IDS,
+    GEM_NIGHTMARE_TIER,
     GEM_UPGRADE_GOLD_BASE,
     gem_upgrade_cost,
 )
 
 
-def make_meta_with_gems(tmp_path, gem_level: int):
+def make_game_with_tier(tmp_path, tier: int = GEM_NIGHTMARE_TIER):
     path = str(tmp_path / "meta_save.json")
     meta = MetaSave(path)
-    meta.meta_levels = {"gem_hunting": gem_level}
-    return Game(meta_save=meta)
+    return Game(meta_save=meta, difficulty_tier=tier)
 
 
 def kill_elite(game, rarity: str):
@@ -36,16 +35,9 @@ def kill_elite(game, rarity: str):
 
 
 def test_gem_drop_chances_table():
-    assert GEM_DROP_CHANCES["epic"] == [0.01, 0.02, 0.03, 0.04, 0.05]
-    assert GEM_DROP_CHANCES["legendary"] == [0.02, 0.04, 0.06, 0.08, 0.10]
+    assert GEM_DROP_CHANCES["epic"] == 0.05
+    assert GEM_DROP_CHANCES["legendary"] == 0.10
     assert "rare" not in GEM_DROP_CHANCES
-
-
-def test_gem_hunting_upgrade_in_tree():
-    upgrade = next(u for u in META_UPGRADES if u.id == "gem_hunting")
-    assert upgrade.max_level == 5
-    assert upgrade.base_cost == 250
-    assert upgrade.cost_growth == 150
 
 
 def test_gem_upgrade_cost_curve():
@@ -53,20 +45,14 @@ def test_gem_upgrade_cost_curve():
     assert gem_upgrade_cost(4) == (4, 4 * GEM_UPGRADE_GOLD_BASE)
 
 
-def test_no_gem_drops_without_gem_hunting(tmp_path):
-    game = Game()  # без мета-сохранения вообще
+def test_no_gem_drops_below_nightmare():
+    game = Game()  # тир 1 без мета-сохранения
     gems = kill_elite(game, "legendary")
     assert gems == []
 
-    # Уровень "Огранки" 0 - камней нет даже с сохранением
-    meta = MetaSave(str(tmp_path / "meta_save.json"))
-    game = Game(meta_save=meta)
-    gems = kill_elite(game, "epic")
-    assert gems == []
 
-
-def test_epic_elite_drops_gem_at_level(tmp_path):
-    game = make_meta_with_gems(tmp_path, 1)
+def test_epic_elite_drops_gem_on_nightmare(tmp_path):
+    game = make_game_with_tier(tmp_path)
 
     with patch("random.random", return_value=0.0):  # всегда дроп
         gems = kill_elite(game, "epic")
@@ -76,11 +62,9 @@ def test_epic_elite_drops_gem_at_level(tmp_path):
 
 
 def test_elite_can_drop_any_element_gem(tmp_path):
-    game = make_meta_with_gems(tmp_path, 1)
-
     # Подменяем и шанс, и выбор типа: элита дропает заданный камень
     for expected_gem in (GEM_FIRE, GEM_BLOOD):
-        game = make_meta_with_gems(tmp_path, 1)
+        game = make_game_with_tier(tmp_path)
         with patch("random.random", return_value=0.0), patch(
             "random.choice", return_value=expected_gem
         ):
@@ -91,7 +75,7 @@ def test_elite_can_drop_any_element_gem(tmp_path):
 
 
 def test_no_gem_drop_when_chance_missed(tmp_path):
-    game = make_meta_with_gems(tmp_path, 5)
+    game = make_game_with_tier(tmp_path)
 
     with patch("random.random", return_value=0.99):  # всегда мимо
         gems = kill_elite(game, "legendary")
@@ -100,9 +84,9 @@ def test_no_gem_drop_when_chance_missed(tmp_path):
 
 
 def test_legendary_drops_at_higher_chance_than_epic(tmp_path):
-    game = make_meta_with_gems(tmp_path, 3)
+    game = make_game_with_tier(tmp_path)
 
-    # Шанс 0.05: epic (3%) не дропает, legendary (6%) дропает
+    # Шанс 0.05: epic (5%) не дропает (не строго меньше), legendary (10%) дропает
     with patch("random.random", return_value=0.05):
         epic_gems = kill_elite(game, "epic")
         legendary_gems = kill_elite(game, "legendary")

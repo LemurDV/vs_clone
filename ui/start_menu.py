@@ -3,7 +3,7 @@ from meta.characters import CHARACTERS
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS
 from settings import ITEM_RARITIES, SCREEN_WIDTH
 from ui.button_menu import ButtonMenu
-from ui.improvements_menu import ImprovementsMenu
+from ui.inventory_menu import InventoryMenu
 from ui.weapon_menu import WeaponMenu
 
 
@@ -19,25 +19,45 @@ DIFFICULTY_OPTIONS = [
 CELL_WIDTH = 176
 CELL_HEIGHT = 42
 CELL_GAP = 12
-GRID_X = SCREEN_WIDTH // 2 - (
-    len(DIFFICULTY_OPTIONS) * CELL_WIDTH
-    + (len(DIFFICULTY_OPTIONS) - 1) * CELL_GAP
+
+# Ряд героев: 4 кнопки в одну строку по центру
+CHARACTER_WIDTH = 180
+CHARACTERS_X = SCREEN_WIDTH // 2 - (
+    len(CHARACTERS) * CHARACTER_WIDTH + (len(CHARACTERS) - 1) * CELL_GAP
 ) // 2
-
-# Сетка героев: 2 колонки, 2 ряда, воздух между рядами
 CHARACTER_GRID_Y = 150
-CHARACTER_ROW_GAP = 12
 
-WEAPON_CELL_WIDTH = 104
-WEAPON_CELL_GAP = 8
+WEAPON_CELL_WIDTH = 96
+WEAPON_CELL_GAP = 6
 WEAPONS_X = SCREEN_WIDTH // 2 - (
     len(STARTER_WEAPONS) * WEAPON_CELL_WIDTH
     + (len(STARTER_WEAPONS) - 1) * WEAPON_CELL_GAP
 ) // 2
+WEAPONS_Y = 232
 
-# Ряд авторазбора: подпись + переключалки по редкостям
-AUTO_SALVAGE_CAPTION_Y = 524
-AUTO_SALVAGE_Y = 554
+# Карусель сложности: [<] название [>]
+DIFFICULTY_Y = 314
+ARROW_WIDTH = 44
+DIFFICULTY_LABEL_WIDTH = 220
+DIFFICULTY_GAP = 10
+DIFFICULTY_X = SCREEN_WIDTH // 2 - (
+    2 * ARROW_WIDTH + DIFFICULTY_LABEL_WIDTH + 2 * DIFFICULTY_GAP
+) // 2
+
+# Большая кнопка старта забега
+START_Y = 388
+START_WIDTH = 260
+START_HEIGHT = 52
+
+# Нижний ряд мелких действий: инвентарь, магазин, настройка разбора
+SMALL_Y = 468
+SMALL_WIDTH = 170
+SMALL_HEIGHT = 30
+SMALL_GAP = 14
+SMALL_X = SCREEN_WIDTH // 2 - (
+    3 * SMALL_WIDTH + 2 * SMALL_GAP
+) // 2
+
 AUTO_SALVAGE_LABELS = {
     "white": "Белое",
     "blue": "Синее",
@@ -46,8 +66,47 @@ AUTO_SALVAGE_LABELS = {
 }
 
 
+class AutoSalvageMenu(ButtonMenu):
+    """Настройка авторазбора: какие редкости сразу разбирать на тряпки"""
+
+    def __init__(self, meta_save):
+        super().__init__("АВТОРАЗБОР")
+        self.meta_save = meta_save
+        self._build_buttons()
+
+    def _build_buttons(self):
+        self.buttons = []
+        for index, rarity in enumerate(ITEM_RARITIES):
+            self.buttons.append(
+                self.make_button(
+                    SMALL_X + index * (SMALL_WIDTH + SMALL_GAP),
+                    200,
+                    SMALL_WIDTH,
+                    36,
+                    AUTO_SALVAGE_LABELS[rarity.id],
+                    lambda rarity_id=rarity.id: self._toggle(rarity_id),
+                    selected=rarity.id in self.meta_save.auto_salvage,
+                )
+            )
+        self.buttons.append(
+            self.make_button(
+                SCREEN_WIDTH // 2 - 80,
+                300,
+                160,
+                40,
+                "Готово",
+                self.go_back,
+            )
+        )
+
+    def _toggle(self, rarity_id):
+        self.meta_save.toggle_auto_salvage(rarity_id)
+        self.meta_save.save()
+        self._build_buttons()
+
+
 class StartMenu(ButtonMenu):
-    """Начало игры: персонаж, стартовое оружие и сложность в одной сетке"""
+    """Начало игры: персонаж, стартовое оружие, сложность - и в бой"""
 
     def __init__(self, meta_save):
         super().__init__("VAMPIRE SURVIVORS CLONE")
@@ -73,13 +132,13 @@ class StartMenu(ButtonMenu):
         self.gold_label = f"Золото: {self.meta_save.gold}"
         self.buttons = []
 
-        # Ряд 1-2: персонажи сеткой 2x2 (портрет; особенности - строкой под сеткой)
+        # Ряд героев в одну строку (особенности - строкой под рядом)
         for index, character in enumerate(CHARACTERS):
             self.buttons.append(
                 self.make_button(
-                    self._cell_x(index % 2),
-                    CHARACTER_GRID_Y + (index // 2) * (CELL_HEIGHT + CHARACTER_ROW_GAP),
-                    CELL_WIDTH,
+                    CHARACTERS_X + index * (CHARACTER_WIDTH + CELL_GAP),
+                    CHARACTER_GRID_Y,
+                    CHARACTER_WIDTH,
                     CELL_HEIGHT,
                     character.name,
                     lambda selected=character: self._select_character(selected),
@@ -88,13 +147,13 @@ class StartMenu(ButtonMenu):
                 )
             )
 
-        # Ряд 3: все оружия пула; некупленные серые и заблокированы
+        # Оружия пула; некупленные серые и заблокированы
         for index, weapon in enumerate(STARTER_WEAPONS):
             owned = self.meta_save.is_weapon_owned(weapon.id)
             self.buttons.append(
                 self.make_button(
                     WEAPONS_X + index * (WEAPON_CELL_WIDTH + WEAPON_CELL_GAP),
-                    282,
+                    WEAPONS_Y,
                     WEAPON_CELL_WIDTH,
                     CELL_HEIGHT,
                     weapon.short_name,
@@ -104,80 +163,81 @@ class StartMenu(ButtonMenu):
                 )
             )
 
-        # Подпись сложности (неактивная кнопка вместо текстового лейбла)
+        # Карусель сложности: [<] название [>]
         self.buttons.append(
             self.make_button(
-                GRID_X,
-                356,
-                3 * CELL_WIDTH + 2 * CELL_GAP,
-                26,
-                "СЛОЖНОСТЬ",
+                DIFFICULTY_X,
+                DIFFICULTY_Y,
+                ARROW_WIDTH,
+                40,
+                "<",
+                lambda: self._step_difficulty(-1),
+            )
+        )
+        self.buttons.append(
+            self.make_button(
+                DIFFICULTY_X + ARROW_WIDTH + DIFFICULTY_GAP,
+                DIFFICULTY_Y,
+                DIFFICULTY_LABEL_WIDTH,
+                40,
+                self._difficulty_name(),
                 lambda: None,
                 disabled=True,
             )
         )
-
-        # Ряд 4: сложность
-        for index, (name, tier) in enumerate(DIFFICULTY_OPTIONS):
-            self.buttons.append(
-                self.make_button(
-                    self._cell_x(index),
-                    394,
-                    CELL_WIDTH,
-                    40,
-                    name,
-                    lambda tier=tier: self._select_difficulty(tier),
-                    selected=self.selected_difficulty == tier,
-                )
+        self.buttons.append(
+            self.make_button(
+                DIFFICULTY_X + ARROW_WIDTH + DIFFICULTY_GAP + DIFFICULTY_LABEL_WIDTH + DIFFICULTY_GAP,
+                DIFFICULTY_Y,
+                ARROW_WIDTH,
+                40,
+                ">",
+                lambda: self._step_difficulty(1),
             )
+        )
 
-        # Ряд 5: действия
+        # Единственная большая кнопка - старт забега
+        self.buttons.append(
+            self.make_button(
+                SCREEN_WIDTH // 2 - START_WIDTH // 2,
+                START_Y,
+                START_WIDTH,
+                START_HEIGHT,
+                "В БОЙ",
+                self._start_run,
+            )
+        )
+
+        # Нижний ряд мелких действий
         actions = [
-            ("В БОЙ", self._start_run),
-            ("Улучшения", self._open_improvements),
+            ("Инвентарь", self._open_inventory),
             ("Магазин оружий", self._open_weapon_shop),
+            ("Разбор", self._open_auto_salvage),
         ]
         for index, (label, on_click) in enumerate(actions):
             self.buttons.append(
                 self.make_button(
-                    self._cell_x(index),
-                    470,
-                    CELL_WIDTH,
-                    46,
+                    SMALL_X + index * (SMALL_WIDTH + SMALL_GAP),
+                    SMALL_Y,
+                    SMALL_WIDTH,
+                    SMALL_HEIGHT,
                     label,
                     on_click,
+                    small=True,
                 )
             )
 
-        # Ряд 6: авторазбор - что разбирать на тряпки сразу при подборе
-        self.buttons.append(
-            self.make_button(
-                GRID_X,
-                AUTO_SALVAGE_CAPTION_Y,
-                3 * CELL_WIDTH + 2 * CELL_GAP,
-                26,
-                "АВТОРАЗБОР",
-                lambda: None,
-                disabled=True,
-            )
-        )
-        for index, rarity in enumerate(ITEM_RARITIES):
-            self.buttons.append(
-                self.make_button(
-                    self._cell_x(index),
-                    AUTO_SALVAGE_Y,
-                    CELL_WIDTH,
-                    28,
-                    AUTO_SALVAGE_LABELS[rarity.id],
-                    lambda rarity_id=rarity.id: self._toggle_auto_salvage(
-                        rarity_id
-                    ),
-                    selected=rarity.id in self.meta_save.auto_salvage,
-                )
-            )
+    def _difficulty_name(self):
+        for name, tier in DIFFICULTY_OPTIONS:
+            if tier == self.selected_difficulty:
+                return name
+        return DIFFICULTY_OPTIONS[0][0]
 
-    def _cell_x(self, index):
-        return GRID_X + index * (CELL_WIDTH + CELL_GAP)
+    def _step_difficulty(self, step):
+        tiers = [tier for _, tier in DIFFICULTY_OPTIONS]
+        index = tiers.index(self.selected_difficulty)
+        self.selected_difficulty = tiers[(index + step) % len(tiers)]
+        self._build_buttons()
 
     def _select_character(self, character):
         self.selected_character = character
@@ -185,15 +245,6 @@ class StartMenu(ButtonMenu):
 
     def _select_weapon(self, weapon):
         self.selected_weapon = weapon
-        self._build_buttons()
-
-    def _select_difficulty(self, tier):
-        self.selected_difficulty = tier
-        self._build_buttons()
-
-    def _toggle_auto_salvage(self, rarity_id):
-        self.meta_save.toggle_auto_salvage(rarity_id)
-        self.meta_save.save()
         self._build_buttons()
 
     def _start_run(self):
@@ -204,8 +255,8 @@ class StartMenu(ButtonMenu):
         )
         self.active = False
 
-    def _open_improvements(self):
-        if not ImprovementsMenu(self.meta_save).run():
+    def _open_inventory(self):
+        if not InventoryMenu(self.meta_save).run():
             # Крест окна в подменю - закрываем приложение
             self.app_running = False
             self.active = False
@@ -222,6 +273,13 @@ class StartMenu(ButtonMenu):
         )
         self._build_buttons()
 
+    def _open_auto_salvage(self):
+        if not AutoSalvageMenu(self.meta_save).run():
+            self.app_running = False
+            self.active = False
+            return
+        self._build_buttons()
+
     def run(self):
         """Вернуть (персонаж, класс оружия, тир сложности) или None (выход)"""
         super().run()
@@ -229,7 +287,7 @@ class StartMenu(ButtonMenu):
 
     def draw(self, screen):
         super().draw(screen)
-        # Особенности выбранного героя под сеткой портретов
+        # Особенности выбранного героя под рядом портретов
         description = self.small_font.render(
             self.selected_character.description, True, (200, 200, 200)
         )
@@ -237,10 +295,7 @@ class StartMenu(ButtonMenu):
             description,
             (
                 SCREEN_WIDTH // 2 - description.get_width() // 2,
-                CHARACTER_GRID_Y
-                + 2 * CELL_HEIGHT
-                + CHARACTER_ROW_GAP
-                + 8,
+                CHARACTER_GRID_Y + CELL_HEIGHT + 8,
             ),
         )
 

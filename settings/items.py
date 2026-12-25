@@ -24,27 +24,30 @@ ITEM_RARITY_IDS = {rarity.id for rarity in ITEM_RARITIES}
 # Пулы статов для аффиксов по слотам: атака - в оружейных слотах,
 # живучесть/мобильность - в броневых
 AFFIX_POOLS = {
-    "weapon": ["base_damage", "crit_chance", "crit_damage", "attack_size", "vampire"],
+    "weapon": ["base_damage", "crit_chance", "crit_damage", "attack_size"],
     "gloves": ["base_damage", "crit_chance", "crit_damage"],
-    "bracers": ["crit_chance", "crit_damage", "attack_size"],
-    "helmet": ["cooldown", "hp_regen"],
-    "shoulders": ["attack_size", "cooldown"],
-    "body": ["max_health", "hp_regen"],
+    "bracers": ["crit_chance", "crit_damage", "attack_size", "vampire"],
+    "helmet": ["cooldown", "max_health", "crit_chance", "hp_regen"],
+    "shoulders": ["attack_size", "max_health", "cooldown"],
+    "body": ["max_health", "hp_regen", "exp_gain"],
     "legs": ["max_health", "speed", "hp_regen"],
-    "boots": ["max_health", "speed"],
+    "boots": ["max_health", "speed", "magnet", "coin_luck"],
 }
 
 # Полное и короткое имя стата для отображения
 AFFIX_STAT_NAMES = {
     "base_damage": ("Базовый урон", "урон"),
     "max_health": ("Макс. HP", "HP"),
-    "crit_chance": ("Шанс крита", "крит.шанс"),
-    "crit_damage": ("Крит. урон", "крит.урон"),
+    "crit_chance": ("Крит шанс", "К.Ш"),
+    "crit_damage": ("Крит урон", "К.У"),
     "attack_size": ("Размер атак", "размер"),
     "speed": ("Скорость", "скорость"),
     "cooldown": ("Откат оружия", "откат"),
     "hp_regen": ("Регенерация HP", "реген"),
     "vampire": ("Вампиризм", "вампир"),
+    "magnet": ("Радиус магнита", "магнит"),
+    "exp_gain": ("Бонус опыта", "опыт"),
+    "coin_luck": ("Шанс монет", "монеты"),
 }
 
 # Порядок статов для отображения: урон и криты впереди,
@@ -59,11 +62,14 @@ STAT_ORDER = [
     "speed",
     "cooldown",
     "hp_regen",
+    "magnet",
+    "exp_gain",
+    "coin_luck",
 ]
 
 # Диапазоны роллов аффиксов: стат → редкость → (мин, макс).
 # Проценты — дробные доли (0.01 = 1%); cooldown применяется отрицательно.
-# Криты сведены к цели: средний оранжевый сет ≈ 36% КШ / 70% КУ (1:2)
+# Криты сведены к цели: средний оранжевый сет ≈ 48% КШ / 96% КУ (1:2)
 AFFIX_RANGES = {
     "base_damage": {
         "white": (1, 3),
@@ -87,7 +93,7 @@ AFFIX_RANGES = {
         "white": (0.05, 0.10),
         "blue": (0.10, 0.15),
         "purple": (0.15, 0.20),
-        "orange": (0.20, 0.27),
+        "orange": (0.24, 0.40),
     },
     "attack_size": {
         "white": (0.02, 0.04),
@@ -118,6 +124,24 @@ AFFIX_RANGES = {
         "blue": (1, 2),
         "purple": (1, 2),
         "orange": (2, 2),
+    },
+    "magnet": {
+        "white": (3, 5),
+        "blue": (5, 10),
+        "purple": (8, 15),
+        "orange": (12, 20),
+    },
+    "exp_gain": {
+        "white": (0.02, 0.04),
+        "blue": (0.04, 0.06),
+        "purple": (0.06, 0.09),
+        "orange": (0.09, 0.12),
+    },
+    "coin_luck": {
+        "white": (0.02, 0.04),
+        "blue": (0.04, 0.06),
+        "purple": (0.06, 0.09),
+        "orange": (0.09, 0.12),
     },
 }
 
