@@ -58,12 +58,12 @@ describe('Таблица оружия §14.1', () => {
     expect(WEAPONS.lightning_ball).toMatchObject({
       maxLevel: 5, level1: { damage: 2, cooldown: 800, count: 1, maxCount: 1, speed: 3, radius: 10, pulseMs: 500, pulseRadius: 60 },
     })
-    expect(WEAPONS.scythe).toMatchObject({ maxLevel: 6, level1: { damage: 5, cooldown: 1200, range: 80, angle: 60, swingMs: 300 } })
+    expect(WEAPONS.scythe).toMatchObject({ maxLevel: 6, level1: { damage: 6, cooldown: 1200, range: 80, angle: 60, swingMs: 300 } })
   })
 
   it('уравнение урона §4 действует и на новое оружие', () => {
     expect(weaponDamage(WEAPONS.aura.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(3)
-    expect(weaponDamage(WEAPONS.scythe.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(6)
+    expect(weaponDamage(WEAPONS.scythe.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(7)
   })
 })
 
@@ -96,7 +96,7 @@ describe('Прокачка §14.2', () => {
   it('коса: +1 урона, −30 мс (пол 700), +10 дальности; чётный +20° с потолком 360', () => {
     const p = freshPlayer()
     for (let i = 0; i < 6; i++) applyUpgrade(p, 'scythe')
-    expect(p.weapons.scythe).toMatchObject({ level: 6, damage: 10, cooldown: 1050, range: 130, angle: 120 })
+    expect(p.weapons.scythe).toMatchObject({ level: 6, damage: 11, cooldown: 1050, range: 130, angle: 120 })
     const w = { level: 30, ...WEAPONS.scythe.level1, angle: 350 }
     WEAPONS.scythe.levelUp(w)
     expect(w.angle).toBe(360)
@@ -293,7 +293,7 @@ describe('Коса в забеге', () => {
     const other = enemyAt(run, p.x + 50, p.y)   // позади замаха
     stepRun(run, 1)
     expect(other.hp).toBe(9999)                 // конус влево, правый не задет
-    expect(9999 - run.enemies[0].hp).toBe(6)
+    expect(9999 - run.enemies[0].hp).toBe(7)
     expect(ENEMY_HALF_SIZE_MARGIN).toBe(24)
   })
 })

@@ -1,49 +1,10 @@
-// Метапрогресс «Выживача»: дерево (§13), персонажи (§15.4), стартовое оружие
-// (§15.5), предметы экипировки с аффиксами (§15.9) и сейв-блоб v4. Чистые
-// данные и операции над блобом — без Phaser и DOM; серверу блоб прозрачен.
+// Метапрогресс «Выживача»: персонажи (§15.4), стартовое оружие (§15.5),
+// предметы экипировки с аффиксами (§15.9) и сейв-блоб. Чистые данные
+// и операции над блобом — без Phaser и DOM; серверу блоб прозрачен.
 import {
   itemFromDict, rollSingleAffix, ITEM_RARITIES,
   SALVAGE_REWARDS, REROLL_COST, seedItemUidCounter, TIERS,
 } from './logic.js?v=9'
-
-export const META_TREE = [
-  { id: 'base_health', name: 'Живучесть', max: 5, base: 50, growth: 25, delta: '+10 HP', apply: (p, n) => { p.maxHp += 10 * n; p.hp += 10 * n } },
-  { id: 'base_damage', name: 'Мощь', max: 5, base: 75, growth: 50, delta: '+1 урона', apply: (p, n) => { p.baseDamage += n } },
-  { id: 'crit_chance', name: 'Точность', max: 10, base: 100, growth: 75, delta: '+0,5% крита', apply: (p, n) => { p.critChance += 0.005 * n } },
-  { id: 'magnet_radius', name: 'Магнетизм', max: 5, base: 60, growth: 30, delta: '+20 радиуса', apply: (p, n) => { p.magnet += 20 * n } },
-  { id: 'hp_regen', name: 'Регенерация', max: 5, base: 60, growth: 30, delta: '+1 HP/5с', apply: (p, n) => { p.hpRegen += n } },
-  { id: 'coin_luck', name: 'Золотодобытчик', max: 5, base: 200, growth: 150, delta: '+5% монет', apply: (p, n) => { p.coinChance += 0.05 * n } },
-  { id: 'exp_gain', name: 'Мудрость', max: 5, base: 120, growth: 60, delta: '+10% опыта', apply: (p, n) => { p.expBoost += 0.1 * n } },
-  // §13 + итерация 4: эффект — таблица шансов самоцветов (§15.3), читается забегом
-  { id: 'gem_hunting', name: 'Гемология', max: 5, base: 150, growth: 100, delta: 'шанс самоцветов', apply: () => {} },
-]
-
-export const TREE_BY_ID = Object.fromEntries(META_TREE.map((u) => [u.id, u]))
-
-// Цена следующего уровня: base + growth × куплено (meta/tree.py)
-export function treeCost(id, level) {
-  const u = TREE_BY_ID[id]
-  return u.base + u.growth * level
-}
-
-// Уровни из блоба: только известные апгрейды, в пределах максимума
-export function treeFrom(rawTree) {
-  const tree = {}
-  for (const u of META_TREE) {
-    const v = rawTree?.[u.id]
-    tree[u.id] = Number.isFinite(v) ? Math.min(u.max, Math.max(0, Math.trunc(v))) : 0
-  }
-  return tree
-}
-
-// Применить уровни дерева к игроку перед забегом (apply_meta_upgrades)
-export function applyMetaTree(player, tree) {
-  for (const u of META_TREE) {
-    const n = tree?.[u.id] || 0
-    if (n > 0) u.apply(player, n)
-  }
-  return player
-}
 
 // ── Персонажи (§15.4, meta/characters.py) — все четыре свои ────────────────
 export const CHARACTERS = [
@@ -209,7 +170,7 @@ export function rerollAffixOp(blob, uid, statId, rand) {
   return true
 }
 
-// Аффиксы надетых предметов на старте забега (meta/tree.py apply_item_affixes)
+// Аффиксы надетых предметов на старте забега (meta/items.py apply_item_affixes)
 export function applyItemAffixes(player, equippedItems) {
   for (const item of Object.values(equippedItems || {})) {
     for (const affix of item.affixes || []) {
@@ -222,6 +183,9 @@ export function applyItemAffixes(player, equippedItems) {
       else if (affix.statId === 'cooldown') player.cooldownMult -= affix.value
       else if (affix.statId === 'hp_regen') player.hpRegen += Math.trunc(affix.value)
       else if (affix.statId === 'vampire') player.vampire += Math.trunc(affix.value)
+      else if (affix.statId === 'magnet') player.magnet += Math.trunc(affix.value)
+      else if (affix.statId === 'exp_gain') player.expBoost += affix.value
+      else if (affix.statId === 'coin_luck') player.coinChance += affix.value
     }
   }
   return player
@@ -334,12 +298,13 @@ function ownedFrom(raw) {
   return [...new Set([...known, 'magic_bullet'])].sort()
 }
 
-// Блоб {version 5, gold, runs, tier, tree, owned_weapons, materials, gems,
+// Блоб {version 6, gold, runs, tier, owned_weapons, materials, gems,
 // sockets, inventory, equipped_items, auto_salvage}. Предметы и аффиксы — §15.9;
 // auto_salvage — редкости мгновенного разбора (start_menu.py:152-177, save.py:47);
-// старые блобы v3 с уровнями слотов (equipment) мигрируют со сбросом
-// прокачки без компенсаций; ещё более старые — {version, gold, runs},
-// итерация-1 {runs, coins}: coins → gold, недостающее — нули/пустые карты.
+// старые блобы v5 с деревом прокачки мигрируют со сбросом уровней без
+// компенсаций; v3 с уровнями слотов (equipment) — так же; ещё более старые —
+// {version, gold, runs}, итерация-1 {runs, coins}: coins → gold,
+// недостающее — нули/пустые карты.
 export function migrateBlob(raw) {
   const inventory = itemsFrom(raw?.inventory)
   const equipped_items = equippedItemsFrom(raw?.equipped_items)
@@ -350,11 +315,10 @@ export function migrateBlob(raw) {
   )
   seedItemUidCounter(maxUid + 1)
   return {
-    version: 5,
+    version: 6,
     gold: Number.isFinite(raw?.gold) ? raw.gold : (Number.isFinite(raw?.coins) ? raw.coins : 0),
     runs: Number.isFinite(raw?.runs) ? raw.runs : 0,
     tier: raw?.tier >= 1 && raw?.tier <= 4 && Number.isInteger(raw.tier) ? raw.tier : 1,
-    tree: treeFrom(raw?.tree),
     owned_weapons: ownedFrom(raw?.owned_weapons),
     materials: countFrom(raw?.materials, MATERIAL_IDS),
     gems: countFrom(raw?.gems, Object.keys(GEM_NAMES)),

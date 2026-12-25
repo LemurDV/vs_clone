@@ -1,14 +1,14 @@
 /**
- * Итерация 2 «Выживача» (docs/design/vs_core_spec.md §12–§13):
- * зелье здоровья, тиры сложности, метадерево (цена, применение к забегу),
- * миграция сейв-блоба и строки эффектов карт прокачки.
+ * Итерация 2 «Выживача» (docs/design/vs_core_spec.md §12):
+ * зелье здоровья, тиры сложности, миграция сейв-блоба
+ * и строки эффектов карт прокачки.
  */
 import { describe, it, expect } from 'vitest'
 import {
   POTION, COIN_CHANCE, PLAYER_BASE, multipliersAt, tierMult, potionDrop, weaponDelta,
 } from '../logic.js'
 import {
-  META_TREE, TREE_BY_ID, treeCost, treeFrom, applyMetaTree, migrateBlob, bankRunOp,
+  migrateBlob, bankRunOp,
 } from '../meta.js'
 import { createRun, killEnemy, stepRun, runResult } from '../run.js'
 
@@ -112,65 +112,27 @@ describe('Зелье здоровья (spec §12)', () => {
   })
 })
 
-describe('Метадерево (spec §13)', () => {
-  it('восемь апгрейдов с именем, максимумом и ценой', () => {
-    expect(META_TREE.map((u) => u.id)).toEqual([
-      'base_health', 'base_damage', 'crit_chance', 'magnet_radius',
-      'hp_regen', 'coin_luck', 'exp_gain', 'gem_hunting',
-    ])
-    expect(TREE_BY_ID.base_health).toMatchObject({ name: 'Живучесть', max: 5, base: 50, growth: 25 })
-    expect(TREE_BY_ID.coin_luck).toMatchObject({ name: 'Золотодобытчик', max: 5, base: 200, growth: 150 })
-  })
-
-  it('цена следующего уровня: base + growth × куплено', () => {
-    expect(treeCost('base_health', 0)).toBe(50)
-    expect(treeCost('base_health', 1)).toBe(75)
-    expect(treeCost('base_health', 4)).toBe(150)
-    expect(treeCost('crit_chance', 9)).toBe(775)
-    expect(treeCost('base_damage', 0)).toBe(75)
-  })
-
-  it('применение к игроку перед забегом', () => {
-    const p = applyMetaTree(freshPlayer(), {
-      base_health: 1, base_damage: 2, crit_chance: 1, magnet_radius: 1,
-      hp_regen: 1, coin_luck: 3, exp_gain: 2,
+describe('Аффиксы утилити на старте забега', () => {
+  it('coin_luck с обуви повышает шанс монеты в бою', () => {
+    const item = (slotId, rarity, affixes) => ({ uid: 1, slotId, rarity, affixes })
+    const run = createRun(seqRand([]), {
+      equippedItems: { boots: item('boots', 'white', [{ statId: 'coin_luck', value: 0.1 }]) },
     })
-    expect(p.maxHp).toBe(110)
-    expect(p.hp).toBe(100)          // +10 HP и лечит
-    expect(p.baseDamage).toBe(4.5)
-    expect(p.critChance).toBeCloseTo(0.005, 10)
-    expect(p.magnet).toBe(70)
-    expect(p.hpRegen).toBe(1)
-    expect(p.coinChance).toBeCloseTo(0.3, 10)
-    expect(p.expBoost).toBeCloseTo(1.2, 10)
-  })
-
-  it('пустое дерево не меняет игрока', () => {
-    const p = applyMetaTree(freshPlayer(), {})
-    expect(p).toMatchObject({ maxHp: 100, hp: 90, baseDamage: 2.5, critChance: 0, magnet: 50, hpRegen: 0, expBoost: 1 })
-  })
-
-  it('забег стартует со статами дерева и шансом монеты', () => {
-    const run = createRun(seqRand([]), { tree: { base_health: 2, base_damage: 1, coin_luck: 2 } })
-    expect(run.player.maxHp).toBe(120)
-    expect(run.player.hp).toBe(120)
-    expect(run.player.baseDamage).toBe(3.5)
-    expect(run.player.coinChance).toBeCloseTo(0.25, 10)
-  })
-
-  it('coin_luck повышает шанс монеты в бою', () => {
-    const run = createRun(seqRand([]), { tree: { coin_luck: 2 } })
     run.rand = seqRand([0.16])
     killEnemy(run, { id: 4, type: 'slime', x: 0, y: 0, hp: 0, maxHp: 60, dmg: 8, xp: 2, speed: 0.5, size: 25, elite: false, minion: false, rarity: null })
     expect(run.coinsArr).toHaveLength(1)   // 0.16 < 0.25, но > базовых 0.15
+  })
+
+  it('без аффиксов игрок чистый', () => {
+    const run = createRun(seqRand([]))
+    expect(run.player).toMatchObject({ maxHp: 100, hp: 100, baseDamage: 2.5, critChance: 0, magnet: 50, hpRegen: 0, expBoost: 1, coinChance: COIN_CHANCE })
   })
 })
 
 describe('Миграция блоба', () => {
   it('старый блоб {version, gold, runs} → новая форма', () => {
     expect(migrateBlob({ version: 1, gold: 30, runs: 2 })).toEqual({
-      version: 5, gold: 30, runs: 2, tier: 1,
-      tree: { base_health: 0, base_damage: 0, crit_chance: 0, magnet_radius: 0, hp_regen: 0, coin_luck: 0, exp_gain: 0, gem_hunting: 0 },
+      version: 6, gold: 30, runs: 2, tier: 1,
       owned_weapons: ['magic_bullet'],
       materials: { scraps_common: 0, scraps_rare: 0, scraps_epic: 0, scraps_legendary: 0 },
       gems: { fire: 0, toxic: 0, blood: 0, water: 0, wind: 0 },
@@ -186,17 +148,15 @@ describe('Миграция блоба', () => {
     expect(b.tier).toBe(1)
   })
 
-  it('дерево обрезается до максимума, тир вне 1–4 → 1, тир 4 принимается', () => {
+  it('дерево блоба v5 игнорируется, тир вне 1–4 → 1, тир 4 принимается', () => {
     const b = migrateBlob({ gold: 5, runs: 0, tier: 7, tree: { base_health: 2, crit_chance: 99, unknown: 3 } })
     expect(b.tier).toBe(1)
     expect(migrateBlob({ tier: 4 }).tier).toBe(4)
-    expect(b.tree.base_health).toBe(2)
-    expect(b.tree.crit_chance).toBe(10)
-    expect(Object.keys(b.tree)).toHaveLength(8)
+    expect('tree' in b).toBe(false)
   })
 
   it('пустой блоб — нули', () => {
-    expect(migrateBlob(undefined)).toMatchObject({ version: 5, gold: 0, runs: 0, tier: 1 })
+    expect(migrateBlob(undefined)).toMatchObject({ version: 6, gold: 0, runs: 0, tier: 1 })
   })
 })
 
@@ -258,9 +218,5 @@ describe('Строки эффектов карт', () => {
   it('пуля и топор по своим правилам', () => {
     expect(weaponDelta('magic_bullet', 1)).toBe('+2 урона · +1 пуля · −30 мс')
     expect(weaponDelta('axe', 1)).toBe('+3 урона · +25 пкс · −100 мс')
-  })
-
-  it('у всех семи апгрейдов дерева непустая подпись эффекта', () => {
-    for (const u of META_TREE) expect(u.delta.length).toBeGreaterThan(0)
   })
 })
