@@ -16,9 +16,9 @@ def test_start_menu_builds_and_draws(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    # 4 персонажа + 7 оружий пула + подпись + 4 сложности + 3 действия
-    # + подпись и 4 переключалки авторазбора
-    assert len(menu.buttons) == 24
+    # 4 персонажа + 7 оружий пула + карусель сложности (3 кнопки)
+    # + старт + 3 мелких действия (инвентарь, магазин, разбор)
+    assert len(menu.buttons) == 18
     menu.draw(pygame.display.get_surface())
 
 
@@ -58,7 +58,8 @@ def test_start_menu_selection_flow(tmp_path):
 
     menu._select_character(CHARACTERS[2])
     menu._select_weapon(get_starter_weapon("scythe"))
-    menu._select_difficulty(3)
+    menu._step_difficulty(1)
+    menu._step_difficulty(1)
     menu._start_run()
 
     character, weapon_class, tier = menu.result
@@ -71,9 +72,14 @@ def test_start_menu_has_four_difficulties(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    menu._select_difficulty(4)
+    menu._step_difficulty(1)
+    menu._step_difficulty(1)
+    menu._step_difficulty(1)
     menu._start_run()
     assert menu.result[2] == 4
+    # Дальше карусель зацикливается на лёгкой
+    menu._step_difficulty(1)
+    assert menu.selected_difficulty == 1
 
 
 def test_bank_run_results_multiplies_by_tier(tmp_path):
