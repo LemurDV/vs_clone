@@ -262,7 +262,7 @@ def test_socket_click_sockets_then_upgrades(tmp_path):
     menu.draw(pygame.display.get_surface())
 
     # 4 героя + 8 слотов + сокет + "Реролл" + "Разбор" + "Назад"
-    assert len(menu.buttons) == 16
+    assert len(menu.buttons) == 18
 
     menu._click_socket()
     assert meta.socketed_gem("barbarian") == (GEM_FIRE, 1)

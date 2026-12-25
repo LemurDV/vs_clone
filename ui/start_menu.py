@@ -17,10 +17,10 @@ DIFFICULTY_OPTIONS = [
 # Сетка меню: компактные ячейки с воздухом между рядами
 CELL_WIDTH = 176
 CELL_HEIGHT = 42
-CELL_GAP = 12
+CELL_GAP = 8
 
-# Ряд героев: 4 кнопки в одну строку по центру
-CHARACTER_WIDTH = 180
+# Ряд героев: 6 кнопок в одну строку по центру
+CHARACTER_WIDTH = 118
 CHARACTERS_X = SCREEN_WIDTH // 2 - (
     len(CHARACTERS) * CHARACTER_WIDTH + (len(CHARACTERS) - 1) * CELL_GAP
 ) // 2
@@ -125,7 +125,7 @@ class StartMenu(ButtonMenu):
                     character.name,
                     lambda selected=character: self._select_character(selected),
                     selected=self.selected_character is character,
-                    icon=get_image(character.sprite_path, (30, 38)),
+                    icon=get_image(character.sprite_path, (24, 30)),
                 )
             )
 

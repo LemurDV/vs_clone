@@ -97,10 +97,11 @@ class InventoryMenu(ButtonMenu):
         self._slot_buttons = {}
         self._pool_buttons = {}
 
-        # Ряд выбора героя: 4 узких ячейки, чтобы герои влезли в экран
-        hero_cell_width, hero_cell_gap = 170, 25
+        # Ряд выбора героя: 6 узких ячеек, чтобы герои влезли в экран
+        hero_cell_width, hero_cell_gap = 115, 8
         grid_x = SCREEN_WIDTH // 2 - (
-            4 * hero_cell_width + 3 * hero_cell_gap
+            len(CHARACTERS) * hero_cell_width
+            + (len(CHARACTERS) - 1) * hero_cell_gap
         ) // 2
         for index, character in enumerate(CHARACTERS):
             self.buttons.append(

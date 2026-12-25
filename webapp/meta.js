@@ -28,6 +28,18 @@ export const CHARACTERS = [
     delta: '+вампиризм · −HP · +магнит',
     bonuses: { vampire: 1, maxHp: -10, hp: -10, magnet: 15 },
   },
+  {
+    // TODO: заменить спрайт-плейсхолдер на свою артку
+    id: 'cryomancer', name: 'Криомант', sprite: 'wizard.png', starterWeapon: 'frost_aura',
+    delta: '+размер · +HP · +реген · −скорость · +магнит',
+    bonuses: { sizeMult: 0.25, maxHp: 20, hp: 20, hpRegen: 1, speed: -0.3, magnet: 10 },
+  },
+  {
+    // TODO: заменить спрайт-плейсхолдер на свою артку
+    id: 'artificer', name: 'Артифекс', sprite: 'wizard.png', starterWeapon: 'laser_beam',
+    delta: '−откат · +1 луч · +скорость · −HP · +крит',
+    bonuses: { cooldownMult: -0.15, bonusProjectiles: 1, speed: 0.2, maxHp: -10, hp: -10, critChance: 0.05 },
+  },
 ]
 export const CHARACTER_IDS = CHARACTERS.map((c) => c.id)
 export const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]))

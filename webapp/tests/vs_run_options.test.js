@@ -19,6 +19,8 @@ describe('Стартовое оружие героя (meta/characters.py starter
       wizard: 'magic_bullet',
       rogue: 'knives',
       necromancer: 'scythe',
+      cryomancer: 'frost_aura',
+      artificer: 'laser_beam',
     })
   })
 

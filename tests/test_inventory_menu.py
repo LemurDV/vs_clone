@@ -55,7 +55,7 @@ def test_inventory_menu_builds_and_draws_empty(tmp_path):
     menu = InventoryMenu(meta)
 
     # 4 героя + 8 слотов манекена + сокет + "Реролл" + "Разбор" + "Назад"
-    assert len(menu.buttons) == 16
+    assert len(menu.buttons) == 18
     menu.draw(pygame.display.get_surface())
 
     # Пустые слоты показывают "Пусто" и заблокированы

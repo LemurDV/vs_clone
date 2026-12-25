@@ -8,16 +8,23 @@ from meta.save import MetaSave
 from meta.weapons import get_starter_weapon
 from ui.character_menu import CharacterMenu
 from ui.start_menu import StartMenu
-from weapons import AxeWeapon, KnifeWeapon, MagicBulletWeapon, ScytheWeapon
+from weapons import (
+    AxeWeapon,
+    FrostAuraWeapon,
+    KnifeWeapon,
+    LaserBeamWeapon,
+    MagicBulletWeapon,
+    ScytheWeapon,
+)
 
 
 def test_start_menu_builds_and_draws(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    # 4 персонажа + карусель сложности (3 кнопки)
+    # 6 персонажей + карусель сложности (3 кнопки)
     # + старт + 2 мелких действия (инвентарь, разбор)
-    assert len(menu.buttons) == 10
+    assert len(menu.buttons) == 12
     menu.draw(pygame.display.get_surface())
 
 
@@ -50,18 +57,19 @@ def test_start_menu_selection_flow(tmp_path):
 
 
 def test_every_character_starts_with_own_weapon(tmp_path):
-    expected = (
-        ("barbarian", AxeWeapon),
-        ("wizard", MagicBulletWeapon),
-        ("rogue", KnifeWeapon),
-        ("necromancer", ScytheWeapon),
-    )
+    expected = {
+        "barbarian": AxeWeapon,
+        "wizard": MagicBulletWeapon,
+        "rogue": KnifeWeapon,
+        "necromancer": ScytheWeapon,
+        "cryomancer": FrostAuraWeapon,
+        "artificer": LaserBeamWeapon,
+    }
     for character in CHARACTERS:
-        for character_id, weapon_class in expected:
-            if character.id == character_id:
-                game = Game(character=character)
-                weapon_names = list(game.player.weapons)
-                assert weapon_names == [weapon_class().name], character.id
+        game = Game(character=character)
+        weapon_class = expected[character.id]
+        weapon_names = list(game.player.weapons)
+        assert weapon_names == [weapon_class().name], character.id
 
 
 def test_start_menu_has_four_difficulties(tmp_path):
