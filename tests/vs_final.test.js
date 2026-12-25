@@ -388,15 +388,21 @@ describe('Самоцветы и тряпки с элит', () => {
 
 // ── Персонажи (§15.4) ──────────────────────────────────────────────────────
 describe('Персонажи', () => {
-  it('четыре героя, все свои: ид, имя, спрайт, бонусы', () => {
-    expect(CHARACTERS.map((c) => c.id)).toEqual(['barbarian', 'wizard', 'rogue', 'necromancer'])
-    expect(CHARACTERS.map((c) => c.name)).toEqual(['Варвар', 'Волшебник', 'Разбойник', 'Некромант'])
+  it('шесть героев, все свои: ид, имя, спрайт, бонусы', () => {
+    expect(CHARACTERS.map((c) => c.id)).toEqual([
+      'barbarian', 'wizard', 'rogue', 'necromancer', 'cryomancer', 'artificer',
+    ])
+    expect(CHARACTERS.map((c) => c.name)).toEqual([
+      'Варвар', 'Волшебник', 'Разбойник', 'Некромант', 'Криомант', 'Артифекс',
+    ])
     expect(CHARACTERS.find((c) => c.id === 'barbarian').bonuses).toEqual({
       baseDamage: 1, critDamage: 0.3, maxHp: 15, hp: 15, hpRegen: 1, speed: -0.2,
     })
     expect(CHARACTERS.find((c) => c.id === 'rogue').bonuses).toEqual({
       critChance: 0.1, critVampire: 1, speed: 0.4, magnet: 25, coinMult: 0.1,
     })
+    expect(CHARACTERS.find((c) => c.id === 'cryomancer').starterWeapon).toBe('frost_aura')
+    expect(CHARACTERS.find((c) => c.id === 'artificer').starterWeapon).toBe('laser_beam')
   })
 
   it('бонусы применяются к игроку', () => {
@@ -412,6 +418,22 @@ describe('Персонажи', () => {
     const p = { maxHp: 100, hp: 100, vampire: 0, magnet: 50 }
     applyCharacterBonuses(p, 'necromancer')
     expect(p).toMatchObject({ maxHp: 90, vampire: 1, magnet: 65 })
+  })
+
+  it('криомант: крупная позёмка, живуч, неповоротлив', () => {
+    const p = { maxHp: 100, hp: 100, sizeMult: 1, hpRegen: 0, speed: 2, magnet: 50 }
+    applyCharacterBonuses(p, 'cryomancer')
+    expect(p).toMatchObject({
+      sizeMult: 1.25, maxHp: 120, hp: 120, hpRegen: 1, speed: 1.7, magnet: 60,
+    })
+  })
+
+  it('артифекс: лучи, откаты, хрупкость', () => {
+    const p = { maxHp: 100, hp: 100, cooldownMult: 1, bonusProjectiles: 0, speed: 2, critChance: 0 }
+    applyCharacterBonuses(p, 'artificer')
+    expect(p).toMatchObject({
+      cooldownMult: 0.85, bonusProjectiles: 1, speed: 2.2, maxHp: 90, hp: 90, critChance: 0.05,
+    })
   })
 
   it('забег стартует с героем и полным HP', () => {
