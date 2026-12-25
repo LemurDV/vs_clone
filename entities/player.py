@@ -6,6 +6,7 @@ from entities.entity import Entity
 from settings import (
     BASE_EXPERIENCE,
     BLUE,
+    DOT_TICK_MULTIPLIER,
     EXPERIENCE_MULTIPLIER,
     GREEN,
     LEVEL_UP_HEAL_PERCENT,
@@ -71,8 +72,20 @@ class Player(Entity):
         self.waiting_for_upgrade = False
         self.pending_level_up = False
 
+        # Легендарные свойства надетых предметов: id эффектов из
+        # settings.legendary_powers (заполняется apply_legendary_powers)
+        self.legendary_powers: set[str] = set()
+        # Ссылка на игру для хуков легендарных свойств (задаётся в update)
+        self.game = None
+        # Стаки Снежного кома: счётчик убийств рана
+        self.snowball_stacks = 0
+        # Феникс: ревив за ран уже потрачен
+        self.phoenix_used = False
+
     def update(self, game):
         """Обновление игрока"""
+        # Ссылка на игру для хуков легендарных свойств (Феникс и др.)
+        self.game = game
         # Если ждем выбора улучшения - не обновляем движение
         if not self.waiting_for_upgrade:
             self.handle_input()
@@ -167,10 +180,36 @@ class Player(Entity):
 
     def take_damage(self, amount):
         """Получение урона"""
+        self.on_damage_taken()
         self.health -= amount
         if self.health <= 0:
+            # Легендарка может перехватить смерть (Феникс)
+            if self.on_lethal_damage(self.game):
+                return False
             self.destroy()
             return True
+        return False
+
+    # --- Хуки легендарных свойств (см. план legendary-powers) ---
+
+    def legendary_damage_multiplier(self, enemy) -> float:
+        """Множитель урона от легендарных свойств (1.0 - нет эффектов)"""
+        return 1.0
+
+    def legendary_dot_multiplier(self) -> float:
+        """Множитель урона тиков дотов от легендарных свойств"""
+        if "double_tick" in self.legendary_powers:
+            return DOT_TICK_MULTIPLIER
+        return 1.0
+
+    def on_enemy_killed(self):
+        """Событие убийства врага для легендарных свойств"""
+
+    def on_damage_taken(self):
+        """Событие получения урона для легендарных свойств"""
+
+    def on_lethal_damage(self, game) -> bool:
+        """Перехват смертельного урона; True - игрок выжил"""
         return False
 
     def add_experience(self, amount):

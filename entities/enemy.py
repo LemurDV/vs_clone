@@ -189,8 +189,9 @@ class Enemy(Entity):
                 pass
             else:
                 existing_effect.current_stack_count += 1
+                # Стак N = база урона тика x N, не выше капа эффекта
                 existing_effect.damage_per_tick = min(
-                    existing_effect.damage_per_tick
+                    existing_effect.base_damage_per_tick
                     * existing_effect.current_stack_count,
                     effect.max_damage_per_tick,
                 )
@@ -213,8 +214,13 @@ class Enemy(Entity):
 
             if current_time - effect.last_tick_time > effect.tick_interval:
                 effect.last_tick_time = current_time
+                # Легендарные свойства меняют урон тика (Двойной тик)
+                tick_damage = int(
+                    effect.damage_per_tick
+                    * game.player.legendary_dot_multiplier()
+                )
                 self.take_damage(
-                    amount=effect.damage_per_tick,
+                    amount=tick_damage,
                     game=game,
                     color=effect.color,
                 )

@@ -1,5 +1,6 @@
-import pygame
 from unittest.mock import patch
+
+import pygame
 
 from entities.enemies import BatEnemy
 from game import Game

@@ -4,6 +4,7 @@ from entities.loot.loot_item import LootItem
 from meta.equipment import ARMOR_MATERIALS
 from meta.items import item_display_name
 from settings.items import ITEM_RARITIES, SALVAGE_REWARDS
+from settings.legendary_powers import LEGENDARY_POWERS
 
 
 # Нейтральный цвет основы: спрайтов брони пока нет
@@ -50,9 +51,13 @@ class EquipmentDrop(LootItem):
             )
             return
         player.run_inventory.append(self.item)
+        name = f"{item_display_name(self.item)} [{rarity.name}]"
+        if self.item.legendary_power:
+            power = LEGENDARY_POWERS[self.item.legendary_power]
+            name += f" ★ {power.name}"
         game.add_loot_notification(
             icon=_item_icon(rarity.color),
-            text=f"{item_display_name(self.item)} [{rarity.name}]",
+            text=name,
             color=rarity.color,
         )
 
