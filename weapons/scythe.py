@@ -16,13 +16,14 @@ from weapons.weapon import Weapon, WeaponTypes
 
 
 class ScytheWeapon(Weapon):
+    WEAPON_TYPE = WeaponTypes.MELEE
+
     def __init__(
         self,
         name: str = WEAPON_SCYTHE,
         name_ui: str = "Смертельная коса",
         damage: int = 6,
         cooldown: int = 1200,
-        weapon_type=WeaponTypes.MELEE,
         causes_bleeding_chance: float = 0.0,
         causes_burn_chance: float = 0.0,
         causes_poison_chance: float = 0.0,
@@ -33,7 +34,6 @@ class ScytheWeapon(Weapon):
             name_ui=name_ui,
             damage=damage,
             cooldown=cooldown,
-            weapon_type=weapon_type,
             causes_bleeding_chance=causes_bleeding_chance,
             causes_burn_chance=causes_burn_chance,
             causes_poison_chance=causes_poison_chance,

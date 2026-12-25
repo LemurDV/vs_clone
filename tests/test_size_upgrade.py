@@ -3,17 +3,17 @@ import pygame
 from entities.enemies import BatEnemy
 from game import Game
 from upgrades import SizeUpgrade
-from weapons.aura_weapon import AuraWeapon
 from weapons.axe_weapon import AxeWeapon
 from weapons.laser_beam_weapon import LaserBeamWeapon
 from weapons.magic_bullet_weapon import MagicBulletWeapon
+from weapons.ring_of_fire_weapon import RingOfFireWeapon
 from weapons.scythe import ScytheWeapon
 
 
 def test_size_upgrade_scales_all_weapons():
     game = Game()
     player = game.player
-    aura = AuraWeapon()
+    aura = RingOfFireWeapon()
     scythe = ScytheWeapon()
     laser = LaserBeamWeapon()
     player.add_weapon(aura)
@@ -39,8 +39,8 @@ def test_new_weapon_gets_accumulated_size_multiplier():
     player = game.player
     player.add_upgrade(SizeUpgrade())
 
-    aura = AuraWeapon()
-    base_radius = AuraWeapon().radius
+    aura = RingOfFireWeapon()
+    base_radius = RingOfFireWeapon().radius
     player.add_weapon(aura)
 
     assert aura.radius == int(base_radius * 1.15)

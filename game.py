@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pygame
 
 from elements.blood_element import BloodElement
@@ -9,9 +11,14 @@ from elements.wind_element import WindElement
 from entities.loot_notification import LootNotification
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
-from meta.items import apply_item_affixes
-from meta.weapons import DEFAULT_WEAPON_ID, get_starter_weapon
+from meta.items import (
+    apply_item_affixes,
+    apply_legendary_powers,
+    roll_item,
+)
+from meta.weapons import get_starter_weapon
 from settings import (
+    DEBUG_LEGENDARY_SPAWN,
     FPS,
     GEM_BLOOD,
     GEM_FIRE,
@@ -24,7 +31,6 @@ from settings import (
 from systems.camera import Camera
 from systems.collision_system import CollisionSystem
 from systems.enemy_manager import EnemyManager
-from systems.evolution_manager import WeaponEvolutionManager
 from systems.loot_system import LootSystem
 from systems.particle_system import ParticleSystem
 from ui.base_hud import BaseHud
@@ -67,7 +73,7 @@ class Game:
         self.weapon_class = (
             weapon_class
             if weapon_class
-            else get_starter_weapon(DEFAULT_WEAPON_ID).weapon_class
+            else get_starter_weapon(self.character.starter_weapon_id).weapon_class
         )
         self.meta_save = meta_save
 
@@ -75,7 +81,6 @@ class Game:
         self.player = Player(
             x=SCREEN_WIDTH // 2,
             y=SCREEN_HEIGHT // 2,
-            evolution_manager=WeaponEvolutionManager(),
             sprite_path=self.character.sprite_path,
         )
         self.experience_orbs = []
@@ -128,6 +133,7 @@ class Game:
         self.apply_character_bonuses()
         if self.meta_save:
             apply_item_affixes(self.meta_save, self)
+            apply_legendary_powers(self.meta_save, self)
             self.apply_socketed_element()
 
     def apply_character_bonuses(self):
@@ -149,8 +155,18 @@ class Game:
         gem_id, level = socketed
         element_class = GEM_ELEMENTS.get(gem_id)
         if element_class:
-            # add_element запускает и проверку эволюций
             self.player.add_element(element_class(level=level))
+
+    def spawn_debug_legendary(self):
+        """Отладка: положить легендарку «Двойной тик» в инвентарь (клавиша G)"""
+        if not DEBUG_LEGENDARY_SPAWN:
+            return
+        item = replace(
+            roll_item("weapon", "orange"), legendary_power="double_tick"
+        )
+        if self.meta_save:
+            self.meta_save.inventory.append(item)
+            self.meta_save.save()
 
     def request_upgrade_menu(self):
         self.game_paused = True
@@ -180,6 +196,8 @@ class Game:
     def enemy_died(self, enemy):
         self.loot_manager.drop_from_enemy(enemy, self)
         self.enemies_killed += 1
+        # Событие убийства для легендарных свойств (Снежный ком и др.)
+        self.player.on_enemy_killed()
 
     def run(self):
         while self.running and self.player.active:
@@ -202,6 +220,9 @@ class Game:
 
                 if not self.game_paused and event.key == pygame.K_l:
                     self.request_element_menu()
+
+                if not self.game_paused and event.key == pygame.K_g:
+                    self.spawn_debug_legendary()
 
                 # Передаем нажатия клавиш в меню улучшений
                 if self.game_paused and self.upgrade_menu.active:

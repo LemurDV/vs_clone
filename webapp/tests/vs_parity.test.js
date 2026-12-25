@@ -24,7 +24,7 @@ const parity = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'parity.json'), 'utf8'),
 )
 
-const STATUS_BY_KEY = { bleed: 'BLEED', poison: 'POISON', burn: 'BURN' }
+const STATUS_BY_KEY = { bleed: 'BLEED', poison: 'POISON', burn: 'BURN', slow: 'SLOW' }
 
 describe('Паритет констант ядра (parity.json ↔ logic.js)', () => {
   it('база игрока', () => {
@@ -157,7 +157,7 @@ describe('Паритет констант ядра (parity.json ↔ logic.js)', 
       const spec = WEAPONS[key]
       const out = {
         maxLevel: spec.maxLevel,
-        // у источника upgradable = level_up() не возвращает False (косы-эволюции)
+        // у источника upgradable = level_up() не возвращает False
         upgradable: spec.maxLevel > 1,
         level1: { ...spec.level1 },
       }

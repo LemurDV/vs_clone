@@ -9,12 +9,18 @@ from meta.items import (
     roll_single_affix,
     seed_uid_counter,
 )
-from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
+from meta.weapons import (
+    DEFAULT_WEAPON_ID,
+    STARTER_WEAPONS,
+    WEAPON_ID_MIGRATIONS,
+    get_starter_weapon,
+)
 from settings import (
     FIRE_MAX_LEVEL,
     GEM_FIRE,
     GEM_IDS,
     ITEM_RARITY_IDS,
+    MAX_LEGENDARY_POWERS,
     REROLL_COST,
     SALVAGE_REWARDS,
     gem_upgrade_cost,
@@ -70,7 +76,8 @@ class MetaSave:
 
     def _load_owned_weapons(self, owned):
         weapon_ids = {weapon.id for weapon in STARTER_WEAPONS}
-        self.owned_weapons = {w for w in owned if w in weapon_ids}
+        migrated = (WEAPON_ID_MIGRATIONS.get(w, w) for w in owned)
+        self.owned_weapons = {w for w in migrated if w in weapon_ids}
         # Стартовое оружие по умолчанию доступно всегда
         self.owned_weapons.add(DEFAULT_WEAPON_ID)
 
@@ -216,10 +223,20 @@ class MetaSave:
         """Надетый предмет героя в слоте или None"""
         return self.item_equipped.get(character_id, {}).get(slot_id)
 
+    def legendary_count(self, character_id: str) -> int:
+        """Сколько легендарных предметов надето на героя"""
+        return sum(
+            1
+            for item in self.item_equipped.get(character_id, {}).values()
+            if item.legendary_power
+        )
+
     def equip_item(self, character_id: str, uid: int) -> bool:
         """Надеть предмет из пула в его собственный слот.
 
         Прежний предмет слота возвращается в пул инвентаря.
+        Третья легендарка на героя не надевается: свап легендарки
+        в её собственном слоте разрешён (старая уходит из слота).
         """
         index = next(
             (
@@ -233,6 +250,16 @@ class MetaSave:
             return False
         if self.inventory[index].slot_id not in EQUIPMENT_SLOT_IDS:
             return False
+        item = self.inventory[index]
+        if item.legendary_power:
+            slots = self.item_equipped.get(character_id, {})
+            legendary_count = self.legendary_count(character_id)
+            previous = slots.get(item.slot_id)
+            if previous is not None and previous.legendary_power:
+                # Свап легендарки на легендарку: слот освобождается
+                legendary_count -= 1
+            if legendary_count >= MAX_LEGENDARY_POWERS:
+                return False
         item = self.inventory.pop(index)
         previous = self.equipped_item(character_id, item.slot_id)
         if previous is not None:
@@ -323,6 +350,8 @@ class MetaSave:
             # Зачаровывается слот аффикса: если стат сменился, зачарован
             # новый стат этого слота (как в D3)
             enchanted=replacement.stat_id,
+            # Легендарный эффект запечатан навсегда: реролл его не трогает
+            legendary_power=old.legendary_power,
         )
         return True
 

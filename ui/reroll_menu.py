@@ -5,6 +5,7 @@ from meta.items import item_display_name, sorted_affixes
 from settings import (
     AFFIX_STAT_NAMES,
     ITEM_RARITIES,
+    LEGENDARY_POWERS,
     REROLL_COST,
     SCREEN_WIDTH,
 )
@@ -100,7 +101,8 @@ class RerollMenu(ButtonMenu):
         self._item_names.append((item, AFFIX_FIRST_Y))
         material_id, count = REROLL_COST[item.rarity]
         material = ARMOR_MATERIALS[material_id]
-        for index, affix in enumerate(sorted_affixes(item)):
+        affixes = sorted_affixes(item)
+        for index, affix in enumerate(affixes):
             locked = item.enchanted is not None and affix.stat_id != item.enchanted
             self.buttons.append(
                 self.make_button(
@@ -117,6 +119,21 @@ class RerollMenu(ButtonMenu):
                         else f"реролл -{count} {material.short_name}"
                     ),
                     disabled=locked,
+                )
+            )
+        # Легендарное свойство рероллом не меняется - показываем запертым
+        if item.legendary_power:
+            power = LEGENDARY_POWERS[item.legendary_power]
+            self.buttons.append(
+                self.make_button(
+                    SCREEN_WIDTH // 2 - ROW_WIDTH // 2,
+                    AFFIX_FIRST_Y + NAME_HEIGHT + len(affixes) * AFFIX_STEP,
+                    ROW_WIDTH,
+                    AFFIX_HEIGHT,
+                    f"★ {power.name}",
+                    lambda: None,
+                    hint="легендарное свойство - запечатано навсегда",
+                    disabled=True,
                 )
             )
 
@@ -172,6 +189,15 @@ class RerollMenu(ButtonMenu):
                 surface,
                 (SCREEN_WIDTH // 2 - surface.get_width() // 2, y + 4),
             )
+            if item.legendary_power:
+                power = LEGENDARY_POWERS[item.legendary_power]
+                line = self.tiny_font.render(
+                    f"★ {power.name}", True, rarity.color
+                )
+                screen.blit(
+                    line,
+                    (SCREEN_WIDTH // 2 - line.get_width() // 2, y + 18),
+                )
 
     def draw(self, screen):
         self._draw_background(screen)

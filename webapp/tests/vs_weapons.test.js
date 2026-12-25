@@ -20,7 +20,7 @@ function freshPlayer() {
     hp: 90, maxHp: 100, baseDamage: 2.5, critChance: 0, critDamage: 1.5, magnet: 50,
     hpRegen: 0, expBoost: 1, coinChance: 0.15, speed: 2, level: 1,
     sizeMult: 1, cooldownMult: 1, bonusProjectiles: 0, damageMultiplier: 1,
-    weapons: {}, passives: {}, owned: ['magic_bullet', 'aura', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam'],
+    weapons: {}, passives: {}, owned: ['magic_bullet', 'ring_of_fire', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam', 'spike_ring', 'frost_aura', 'railgun'],
   }
 }
 
@@ -51,7 +51,7 @@ function bareRun(...args) {
 
 describe('Таблица оружия §14.1', () => {
   it('статы 1-го уровня и максимумы', () => {
-    expect(WEAPONS.aura).toMatchObject({ maxLevel: 5, level1: { damage: 2, cooldown: 800, radius: 50 } })
+    expect(WEAPONS.ring_of_fire).toMatchObject({ maxLevel: 5, level1: { damage: 2, cooldown: 800, radius: 50 } })
     expect(WEAPONS.laser_beam).toMatchObject({
       maxLevel: 10, level1: { damage: 3, cooldown: 2200, count: 1, length: 75, width: 6, sweepMs: 3000, gateMs: 500 },
     })
@@ -59,10 +59,19 @@ describe('Таблица оружия §14.1', () => {
       maxLevel: 5, level1: { damage: 2, cooldown: 800, count: 1, maxCount: 1, speed: 3, radius: 10, pulseMs: 500, pulseRadius: 60 },
     })
     expect(WEAPONS.scythe).toMatchObject({ maxLevel: 6, level1: { damage: 6, cooldown: 1200, range: 80, angle: 60, swingMs: 300 } })
+    expect(WEAPONS.spike_ring).toMatchObject({
+      maxLevel: 5, level1: { damage: 4, cooldown: 800, count: 2, orbit: 60, spikeRadius: 7, rotationMs: 2500, hitInterval: 800 },
+    })
+    expect(WEAPONS.frost_aura).toMatchObject({
+      maxLevel: 5, level1: { damage: 3, cooldown: 800, slowRadius: 90, slowFactor: 0.6, slowMs: 1000, zoneRadius: 24, zoneLifetimeMs: 2000, spawnMs: 1200, maxZones: 2 },
+    })
+    expect(WEAPONS.railgun).toMatchObject({
+      maxLevel: 5, level1: { damage: 12, cooldown: 2500, count: 1, length: 600, width: 6, beamMs: 200 },
+    })
   })
 
   it('уравнение урона §4 действует и на новое оружие', () => {
-    expect(weaponDamage(WEAPONS.aura.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(3)
+    expect(weaponDamage(WEAPONS.ring_of_fire.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(3)
     expect(weaponDamage(WEAPONS.scythe.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(7)
   })
 })
@@ -70,8 +79,8 @@ describe('Таблица оружия §14.1', () => {
 describe('Прокачка §14.2', () => {
   it('аура: +2 урона, +8 радиуса, откат не растёт', () => {
     const p = freshPlayer()
-    for (let i = 0; i < 5; i++) applyUpgrade(p, 'aura')
-    expect(p.weapons.aura).toMatchObject({ level: 5, damage: 10, radius: 82, cooldown: 800 })
+    for (let i = 0; i < 5; i++) applyUpgrade(p, 'ring_of_fire')
+    expect(p.weapons.ring_of_fire).toMatchObject({ level: 5, damage: 10, radius: 82, cooldown: 800 })
   })
 
   it('лазер: +1 урона, −30 мс (пол 1800), +1 длины; каждый 3-й +1 ширины, луч всегда один', () => {
@@ -103,40 +112,67 @@ describe('Прокачка §14.2', () => {
     WEAPONS.scythe.levelUp(w)
     expect(w.angle).toBe(360)
   })
+
+  it('шипы: +2 урона, +1 шип; чётный уровень — +5 орбиты', () => {
+    const p = freshPlayer()
+    for (let i = 0; i < 5; i++) applyUpgrade(p, 'spike_ring')
+    expect(p.weapons.spike_ring).toMatchObject({ level: 5, damage: 12, count: 6, orbit: 70 })
+  })
+
+  it('позёмка: +1 урона зоны, +10 радиуса поля; чётный — +1 зона', () => {
+    const p = freshPlayer()
+    for (let i = 0; i < 5; i++) applyUpgrade(p, 'frost_aura')
+    expect(p.weapons.frost_aura).toMatchObject({ level: 5, damage: 7, slowRadius: 130, maxZones: 4 })
+  })
+
+  it('рельсотрон: +4 урона; каждый 3-й — +1 ширины', () => {
+    const p = freshPlayer()
+    for (let i = 0; i < 5; i++) applyUpgrade(p, 'railgun')
+    expect(p.weapons.railgun).toMatchObject({ level: 5, damage: 28, width: 7 })
+  })
 })
 
 describe('Подписи карт §14.3', () => {
   it('новые оружия в пуле с именами', () => {
-    for (const key of ['aura', 'laser_beam', 'lightning_ball', 'scythe']) {
+    for (const key of ['ring_of_fire', 'laser_beam', 'lightning_ball', 'scythe', 'spike_ring', 'frost_aura', 'railgun']) {
       expect(UPGRADE_BY_KEY[key]).toMatchObject({ kind: 'weapon' })
       expect(WEAPONS[key].name.length).toBeGreaterThan(0)
     }
-    expect(UPGRADES.filter((u) => u.kind === 'weapon')).toHaveLength(7)
+    expect(UPGRADES.filter((u) => u.kind === 'weapon')).toHaveLength(10)
   })
 
   it('дельты по уровням', () => {
-    expect(weaponDelta('aura', 0)).toBe('урон 2 · откат 800 мс')
-    expect(weaponDelta('aura', 1)).toBe('+2 урона · +8 радиуса')
+    expect(weaponDelta('ring_of_fire', 0)).toBe('урон 2 · откат 800 мс')
+    expect(weaponDelta('ring_of_fire', 1)).toBe('+2 урона · +8 радиуса')
     expect(weaponDelta('laser_beam', 1)).toBe('+1 урона · +1 длины · −30 мс')
     expect(weaponDelta('laser_beam', 2)).toBe('+1 урона · +1 длины · +1 ширины · −30 мс')
     expect(weaponDelta('laser_beam', 4)).toBe('+1 урона · +1 длины · −30 мс')
     expect(weaponDelta('lightning_ball', 0)).toBe('урон 2 · откат 800 мс')
     expect(weaponDelta('lightning_ball', 1)).toBe('+1 урона · +10 радиуса · −50 мс')
     expect(weaponDelta('scythe', 1)).toBe('+1 урона · +10 пкс · +20° · −30 мс')
+    expect(weaponDelta('spike_ring', 0)).toBe('урон 4 · откат 800 мс')
+    expect(weaponDelta('spike_ring', 1)).toBe('+2 урона · +1 шип · +5 орбиты')
+    expect(weaponDelta('spike_ring', 2)).toBe('+2 урона · +1 шип')
+    expect(weaponDelta('frost_aura', 0)).toBe('урон 3 · откат 800 мс')
+    expect(weaponDelta('frost_aura', 1)).toBe('+1 урона · +10 радиуса · +1 зоны')
+    expect(weaponDelta('frost_aura', 2)).toBe('+1 урона · +10 радиуса')
+    expect(weaponDelta('railgun', 0)).toBe('урон 12 · откат 2500 мс')
+    expect(weaponDelta('railgun', 1)).toBe('+4 урона')
+    expect(weaponDelta('railgun', 2)).toBe('+4 урона · +1 ширины')
   })
 
-  it('свежему игроку доступны 7 оружий и все пассивки', () => {
+  it('свежему игроку доступны 10 оружий и все пассивки', () => {
     const avail = availableUpgrades(freshPlayer())
-    expect(avail).toHaveLength(7 + UPGRADES.filter((u) => u.kind === 'passive').length)
-    for (const key of ['aura', 'laser_beam', 'lightning_ball', 'scythe']) expect(avail).toContain(key)
+    expect(avail).toHaveLength(10 + UPGRADES.filter((u) => u.kind === 'passive').length)
+    for (const key of ['ring_of_fire', 'laser_beam', 'lightning_ball', 'scythe', 'spike_ring', 'frost_aura', 'railgun']) expect(avail).toContain(key)
   })
 
   it('слоты: незанятое оружие предлагается, пока слотов меньше 6', () => {
     const p = freshPlayer()
-    for (const key of ['knives', 'magic_bullet', 'axe', 'aura', 'laser_beam', 'lightning_ball']) applyUpgrade(p, key)
+    for (const key of ['knives', 'magic_bullet', 'axe', 'ring_of_fire', 'laser_beam', 'lightning_ball']) applyUpgrade(p, key)
     expect(availableUpgrades(p)).not.toContain('scythe')
     const q = freshPlayer()
-    for (const key of ['knives', 'magic_bullet', 'axe', 'aura', 'laser_beam']) applyUpgrade(q, key)
+    for (const key of ['knives', 'magic_bullet', 'axe', 'ring_of_fire', 'laser_beam']) applyUpgrade(q, key)
     expect(availableUpgrades(q)).toContain('scythe')
   })
 
@@ -145,7 +181,7 @@ describe('Подписи карт §14.3', () => {
     p.owned = ['magic_bullet']
     const avail = availableUpgrades(p)
     expect(avail).toContain('magic_bullet')
-    for (const key of ['aura', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam']) {
+    for (const key of ['ring_of_fire', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam', 'spike_ring', 'frost_aura', 'railgun']) {
       expect(avail).not.toContain(key)
     }
   })
@@ -167,10 +203,10 @@ describe('Геометрия (чистые функции)', () => {
   })
 })
 
-describe('Аура в забеге', () => {
+describe('Кольцо пламени в забеге', () => {
   it('урон партией раз в 800 мс, только в радиусе', () => {
     const run = bareRun(seqRand([]))
-    const w = give(run, 'aura')
+    const w = give(run, 'ring_of_fire')
     const p = run.player
     const near = enemyAt(run, p.x + 40, p.y)
     const far = enemyAt(run, p.x + 60, p.y)
@@ -185,7 +221,7 @@ describe('Аура в забеге', () => {
 
   it('аура игнорирует боезапас и радиус растёт от прокачки', () => {
     const run = bareRun(seqRand([]))
-    const w = give(run, 'aura')
+    const w = give(run, 'ring_of_fire')
     run.player.bonusProjectiles = 3
     run.player.sizeMult = 1.15
     const near = enemyAt(run, run.player.x + Math.trunc(50 * 1.15) - 1, run.player.y)
@@ -295,6 +331,111 @@ describe('Коса в забеге', () => {
     expect(other.hp).toBe(9999)                 // конус влево, правый не задет
     expect(9999 - run.enemies[0].hp).toBe(7)
     expect(ENEMY_HALF_SIZE_MARGIN).toBe(24)
+  })
+})
+
+describe('Шипастое кольцо в забеге', () => {
+  it('контактный урон шипом: два прохода за оборот при 2 шипах', () => {
+    const run = bareRun(seqRand([]))
+    const w = give(run, 'spike_ring')
+    const p = run.player
+    const e = enemyAt(run, p.x + 60, p.y)   // орбита 60 — восточная точка
+    stepRun(run, 1)
+    const dmg = weaponDamage(w, p)
+    expect(9999 - e.hp).toBe(dmg)           // восточный шип в первом кадре
+    stepRun(run, 71)    // t ≈ 1200 — второй шип (западный) проходит восток
+    expect(9999 - e.hp).toBe(2 * dmg)
+    stepRun(run, 130)   // t ≈ 2500 — восточный шип на новом обороте
+    expect(9999 - e.hp).toBe(3 * dmg)
+  })
+
+  it('боезапас добавляет шипы', () => {
+    const run = bareRun(seqRand([]))
+    const w = give(run, 'spike_ring')
+    run.player.bonusProjectiles = 2
+    // шипов 4: в первых кадрах — восточный и южный
+    const east = enemyAt(run, run.player.x + 60, run.player.y)
+    const south = enemyAt(run, run.player.x, run.player.y + 60)
+    stepRun(run, 1)
+    expect(9999 - east.hp).toBe(weaponDamage(w, run.player))
+    expect(9999 - south.hp).toBe(weaponDamage(w, run.player))
+  })
+})
+
+describe('Позёмка в забеге', () => {
+  it('враг в поле получает статус SLOW', () => {
+    const run = bareRun(seqRand([]))
+    give(run, 'frost_aura')
+    const p = run.player
+    const e = enemyAt(run, p.x + 50, p.y)
+    stepRun(run, 1)
+    expect(e.effects.SLOW).toBeTruthy()
+    expect(e.effects.SLOW.damagePerTick).toBe(0)
+  })
+
+  it('микро-зона бьёт тиком всех врагов в зоне', () => {
+    const run = bareRun(seqRand([]))
+    const w = give(run, 'frost_aura')
+    const p = run.player
+    const e = enemyAt(run, p.x + 30, p.y)
+    const far = enemyAt(run, p.x + 200, p.y)
+    w.zones = [{ x: p.x + 30, y: p.y, at: run.t, lastTick: -Infinity }]
+    stepRun(run, 1)
+    const dmg = weaponDamage(w, p)
+    expect(9999 - e.hp).toBe(dmg)
+    expect(far.hp).toBe(9999)
+  })
+
+  it('зона спавнится на враге в поле и бьёт сразу при спавне', () => {
+    const run = bareRun(seqRand([0, 0]))
+    const w = give(run, 'frost_aura')
+    const p = run.player
+    const e = enemyAt(run, p.x + 30, p.y)
+    const far = enemyAt(run, p.x + 200, p.y)
+    stepRun(run, 1)
+    const dmg = weaponDamage(w, p)
+    expect(9999 - e.hp).toBe(dmg)
+    expect(far.hp).toBe(9999)
+  })
+
+  it('зона умирает по zoneLifetimeMs', () => {
+    const run = bareRun(seqRand([]))
+    const w = give(run, 'frost_aura')
+    w.spawnMs = Infinity   // отключаем спавн новых зон
+    w.zones = [{ x: run.player.x + 30, y: run.player.y, at: run.t, lastTick: run.t }]
+    stepRun(run, 121)   // 2000 мс жизни зоны позади
+    expect(w.zones).toHaveLength(0)
+  })
+})
+
+describe('Рельсотрон в забеге', () => {
+  it('луч бьёт всех на линии, мимо линии не попадает', () => {
+    const run = bareRun(seqRand([]))
+    const w = give(run, 'railgun')
+    const p = run.player
+    const onLine = enemyAt(run, p.x + 100, p.y)
+    const behind = enemyAt(run, p.x + 250, p.y)
+    const offLine = enemyAt(run, p.x + 160, p.y - 80)
+    stepRun(run, 1)
+    const dmg = weaponDamage(w, p)
+    expect(9999 - onLine.hp).toBe(dmg)
+    expect(9999 - behind.hp).toBe(dmg)   // пробивает всех на линии
+    expect(offLine.hp).toBe(9999)
+    expect(run.beams).toHaveLength(1)
+    expect(run.beams[0]).toMatchObject({ length: 600 })
+  })
+
+  it('второй луч на последнем уровне — во второго ближайшего', () => {
+    const run = bareRun(seqRand([]))
+    const w = give(run, 'railgun', 5)
+    const p = run.player
+    const a = enemyAt(run, p.x + 100, p.y)
+    const b = enemyAt(run, p.x, p.y - 100)
+    stepRun(run, 1)
+    const dmg = weaponDamage(w, p)
+    expect(9999 - a.hp).toBe(dmg)
+    expect(9999 - b.hp).toBe(dmg)
+    expect(run.beams).toHaveLength(2)
   })
 })
 

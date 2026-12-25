@@ -2,13 +2,16 @@ from dataclasses import dataclass
 from typing import Type
 
 from weapons import (
-    AuraWeapon,
     AxeWeapon,
+    FrostAuraWeapon,
     KnifeWeapon,
     LaserBeamWeapon,
     LightningBallWeapon,
     MagicBulletWeapon,
+    RailgunWeapon,
+    RingOfFireWeapon,
     ScytheWeapon,
+    SpikeRingWeapon,
 )
 
 
@@ -35,10 +38,10 @@ STARTER_WEAPONS = [
         cost=0,
     ),
     StarterWeapon(
-        id="aura",
-        name="Аура",
-        short_name="Аура",
-        weapon_class=AuraWeapon,
+        id="ring_of_fire",
+        name="Кольцо пламени",
+        short_name="Кольцо",
+        weapon_class=RingOfFireWeapon,
         cost=150,
     ),
     StarterWeapon(
@@ -76,9 +79,35 @@ STARTER_WEAPONS = [
         weapon_class=LaserBeamWeapon,
         cost=400,
     ),
+    StarterWeapon(
+        id="spike_ring",
+        name="Шипастое кольцо",
+        short_name="Шипы",
+        weapon_class=SpikeRingWeapon,
+        cost=250,
+    ),
+    StarterWeapon(
+        id="frost_aura",
+        name="Морозная позёмка",
+        short_name="Позёмка",
+        weapon_class=FrostAuraWeapon,
+        cost=300,
+    ),
+    StarterWeapon(
+        id="railgun",
+        name="Рельсотрон",
+        short_name="Рельса",
+        weapon_class=RailgunWeapon,
+        cost=400,
+    ),
 ]
 
 DEFAULT_WEAPON_ID = "magic_bullet"
+
+# Переименования ид оружий: старые сейвы читаются под новым именем
+WEAPON_ID_MIGRATIONS = {
+    "aura": "ring_of_fire",  # переименовано в «Кольцо пламени»
+}
 
 
 def get_starter_weapon(weapon_id: str) -> StarterWeapon:

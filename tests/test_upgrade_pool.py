@@ -1,8 +1,6 @@
 from elements import BloodElement
 from entities.player import Player
-from systems.evolution_manager import WeaponEvolutionManager
 from upgrades import (
-    AuraUpgrade,
     CooldownUpgrade,
     CriticalChanceUpgrade,
     CriticalDamageUpgrade,
@@ -14,6 +12,7 @@ from upgrades import (
     LightningBallUpgrade,
     MagnetRadiusUpgrade,
     ProjectileUpgrade,
+    RingOfFireUpgrade,
     ScytheUpgrade,
     SizeUpgrade,
     SpeedUpgrade,
@@ -22,15 +21,22 @@ from upgrades import (
 from upgrades.passives import CoinUpgrade
 import upgrades.upgrade_manager as upgrade_manager_module
 from upgrades.upgrade_manager import UpgradeManager
-from weapons import LaserBeamWeapon, LightningBallWeapon
-from weapons.aura_weapon import AuraWeapon
-from weapons.axe_weapon import AxeWeapon
-from weapons.magic_bullet_weapon import MagicBulletWeapon
-from weapons.scythe import ScytheWeapon
+from weapons import (
+    AxeWeapon,
+    FrostAuraWeapon,
+    KnifeWeapon,
+    LaserBeamWeapon,
+    LightningBallWeapon,
+    MagicBulletWeapon,
+    RailgunWeapon,
+    RingOfFireWeapon,
+    ScytheWeapon,
+    SpikeRingWeapon,
+)
 
 
 def fresh_player():
-    return Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    return Player(x=100, y=100)
 
 
 def names(upgrades):
@@ -42,7 +48,7 @@ def test_full_pool_for_fresh_player():
     player = fresh_player()
 
     pool = manager.available_upgrades(player)
-    assert len(pool) == 19, names(pool)
+    assert len(pool) == 22, names(pool)
     assert all(not isinstance(u, CoinUpgrade) for u in pool)
     assert len(manager.get_random_upgrades(count=3, player=player)) == 3
 
@@ -69,16 +75,20 @@ def test_all_weapons_owned_pool_contains_everything(monkeypatch):
     for weapon_class in (
         ScytheWeapon,
         MagicBulletWeapon,
-        AuraWeapon,
+        RingOfFireWeapon,
         LaserBeamWeapon,
         LightningBallWeapon,
         AxeWeapon,
+        KnifeWeapon,
+        SpikeRingWeapon,
+        FrostAuraWeapon,
+        RailgunWeapon,
     ):
         player.add_weapon(weapon_class())
-    monkeypatch.setattr(upgrade_manager_module, "MAX_WEAPONS", 6)
+    monkeypatch.setattr(upgrade_manager_module, "MAX_WEAPONS", 10)
 
     pool = manager.available_upgrades(player)
-    assert len(pool) == 18, names(pool)
+    assert len(pool) == 22, names(pool)
 
 
 def test_everything_maxed_gives_coin_upgrade(monkeypatch):
@@ -87,15 +97,19 @@ def test_everything_maxed_gives_coin_upgrade(monkeypatch):
     for weapon_class in (
         ScytheWeapon,
         MagicBulletWeapon,
-        AuraWeapon,
+        RingOfFireWeapon,
         LaserBeamWeapon,
         LightningBallWeapon,
         AxeWeapon,
+        KnifeWeapon,
+        SpikeRingWeapon,
+        FrostAuraWeapon,
+        RailgunWeapon,
     ):
         weapon = weapon_class()
         weapon.level = weapon.max_level
         player.add_weapon(weapon)
-    monkeypatch.setattr(upgrade_manager_module, "MAX_WEAPONS", 6)
+    monkeypatch.setattr(upgrade_manager_module, "MAX_WEAPONS", 10)
     for _ in range(5):
         player.add_upgrade(DamageUpgrade())
         player.add_upgrade(HealthUpgrade())
@@ -136,18 +150,6 @@ def test_vampire_and_crits_are_passives():
     assert player.critical_damage == 1.5
     player.add_upgrade(CriticalDamageUpgrade())
     assert abs(player.critical_damage - 1.6) < 1e-9
-
-
-def test_scythe_evolution_via_blood_element():
-    player = fresh_player()
-    scythe = ScytheWeapon()
-    player.add_weapon(scythe)
-    player.add_element(BloodElement())
-
-    assert "blood_scythe" in player.weapons
-    assert "scythe" not in player.weapons
-    assert player.weapons["blood_scythe"].level == scythe.level
-    assert not player.evolution_manager.check_evolutions(player)
 
 
 def test_cooldown_passive_reduces_weapon_cooldowns():

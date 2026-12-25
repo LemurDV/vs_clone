@@ -19,13 +19,16 @@ from upgrades.passives import (
 )
 from upgrades.passives.coin_upgrade import CoinUpgrade
 from upgrades.weapons import (
-    AuraUpgrade,
     AxeUpgrade,
+    FrostAuraUpgrade,
     KnifeUpgrade,
     LaserBeamUpgrade,
     LightningBallUpgrade,
     MagicBulletUpgrade,
+    RailgunUpgrade,
+    RingOfFireUpgrade,
     ScytheUpgrade,
+    SpikeRingUpgrade,
 )
 
 
@@ -38,12 +41,15 @@ class UpgradeManager:
         self.all_upgrades.extend(
             [
                 MagicBulletUpgrade(),
-                AuraUpgrade(),
+                RingOfFireUpgrade(),
                 LightningBallUpgrade(),
                 LaserBeamUpgrade(),
                 ScytheUpgrade(),
                 AxeUpgrade(),
                 KnifeUpgrade(),
+                SpikeRingUpgrade(),
+                FrostAuraUpgrade(),
+                RailgunUpgrade(),
                 DamageUpgrade(),
                 HealthUpgrade(),
                 MagnetRadiusUpgrade(),

@@ -3,6 +3,7 @@ from typing import Type
 
 from assets.cache import get_image
 from settings import PASSIVE_MAX_LEVEL
+from weapons.weapon import WeaponTypes
 
 
 class Upgrade(ABC):
@@ -23,6 +24,10 @@ class Upgrade(ABC):
         # Для апгрейдов оружия: имя оружия, к которому относится апгрейд
         self.weapon_name = weapon_name
         self.weapon_class = weapon_class
+        # Категория оружия для микро-иконки в меню прокачки
+        self.weapon_type = (
+            weapon_class.WEAPON_TYPE if weapon_class else None
+        )
         # Максимум уровней пассивки (у оружия свой max_level)
         self.max_level = max_level
         self.image = None

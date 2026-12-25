@@ -106,6 +106,7 @@ def test_roundtrip_to_dict_and_back():
         "slot_id": "gloves",
         "rarity": "purple",
         "enchanted": None,
+        "legendary_power": None,
         "affixes": [
             {"stat_id": affix.stat_id, "value": affix.value}
             for affix in item.affixes

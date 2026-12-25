@@ -11,6 +11,8 @@ from settings import (
     GEM_SPRITES,
     GEM_UI_NAMES,
     ITEM_RARITIES,
+    LEGENDARY_POWERS,
+    MAX_LEGENDARY_POWERS,
     SCREEN_WIDTH,
     STAT_ORDER,
     gem_upgrade_cost,
@@ -84,6 +86,8 @@ class InventoryMenu(ButtonMenu):
         self.app_running = True
         # Выбор типа камня для пустого сокета (несколько типов камней)
         self.choosing_gem = False
+        # Подсказка отказа надевания (лимит легендарок)
+        self.hint: str | None = None
         # Шрифты кубиков: имя покрупнее, служебные строки мелкие
         self.slot_font = pygame.font.Font(None, 22)
         self.tiny_font = pygame.font.Font(None, 14)
@@ -96,11 +100,13 @@ class InventoryMenu(ButtonMenu):
         self.buttons = []
         self._slot_buttons = {}
         self._pool_buttons = {}
+        self.hint = None
 
-        # Ряд выбора героя: 4 узких ячейки, чтобы герои влезли в экран
-        hero_cell_width, hero_cell_gap = 170, 25
+        # Ряд выбора героя: 6 узких ячеек, чтобы герои влезли в экран
+        hero_cell_width, hero_cell_gap = 115, 8
         grid_x = SCREEN_WIDTH // 2 - (
-            4 * hero_cell_width + 3 * hero_cell_gap
+            len(CHARACTERS) * hero_cell_width
+            + (len(CHARACTERS) - 1) * hero_cell_gap
         ) // 2
         for index, character in enumerate(CHARACTERS):
             self.buttons.append(
@@ -317,10 +323,26 @@ class InventoryMenu(ButtonMenu):
         """Клик по предмету пула: надеть его в свой слот на героя.
 
         Предмет не подходит (занят в другом месте и т.п.) - без действий.
+        Третья легендарка на героя не надевается - показываем подсказку.
         """
-        if self.meta_save.equip_item(self.selected_character.id, uid):
+        equipped = self.meta_save.equip_item(self.selected_character.id, uid)
+        if equipped:
             self.meta_save.save()
         self._build_buttons()
+        if not equipped:
+            item = next(
+                (
+                    item
+                    for item in self.meta_save.inventory
+                    if item.uid == uid
+                ),
+                None,
+            )
+            if item is not None and item.legendary_power:
+                self.hint = (
+                    f"Максимум {MAX_LEGENDARY_POWERS} "
+                    "легендарных свойства"
+                )
 
     def _affix_line(self, affix) -> str:
         """Строка аффикса: короткое имя стата, затем значение"""
@@ -331,6 +353,12 @@ class InventoryMenu(ButtonMenu):
             # Откат применяется отрицательно - показываем снижение
             return f"{short} -{affix.value * 100:g}%"
         return f"{short} +{affix.value * 100:g}%"
+
+    def _legendary_line(self, item) -> str | None:
+        """Строка легендарного эффекта предмета (None - не легендарка)"""
+        if not item.legendary_power:
+            return None
+        return f"★ {LEGENDARY_POWERS[item.legendary_power].name}"
 
     def _slot_content(self, slot_id: str) -> tuple[list[str], object | None]:
         """Строки кубика слота и редкость надетого предмета (None - пусто)"""
@@ -343,6 +371,9 @@ class InventoryMenu(ButtonMenu):
         rarity = RARITY_BY_ID[item.rarity]
         lines = [slot.short_name, item_display_name(item)]
         lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
+        legendary_line = self._legendary_line(item)
+        if legendary_line:
+            lines.append(legendary_line)
         return lines, rarity
 
     def _item_lines(self, item) -> tuple[list[str], object]:
@@ -350,6 +381,9 @@ class InventoryMenu(ButtonMenu):
         rarity = RARITY_BY_ID[item.rarity]
         lines = [f"{item_display_name(item)} [{rarity.name}]"]
         lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
+        legendary_line = self._legendary_line(item)
+        if legendary_line:
+            lines.append(legendary_line)
         return lines, rarity
 
     def _bonus_totals(self) -> dict[str, float]:
@@ -392,6 +426,14 @@ class InventoryMenu(ButtonMenu):
         self._draw_pool(screen)
         self._draw_socket_content(screen)
         self._draw_bonus_panel(screen)
+        self._draw_hint(screen)
+
+    def _draw_hint(self, screen):
+        """Подсказка отказа (лимит легендарок) над пулом инвентаря"""
+        if not self.hint:
+            return
+        surface = self.tiny_font.render(self.hint, True, (255, 120, 120))
+        screen.blit(surface, (POOL_X, POOL_FIRST_Y - 18))
 
     def _draw_bonus_panel(self, screen):
         """Суммарные бонусы экипировки слева от манекена"""

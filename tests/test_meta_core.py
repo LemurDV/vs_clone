@@ -5,7 +5,6 @@ from meta.characters import CHARACTERS, CHARACTERS_LEGACY
 from meta.save import MetaSave
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
 from settings import LEVEL_UP_HEAL_PERCENT
-from systems.evolution_manager import WeaponEvolutionManager
 
 
 def test_clean_save_has_zeroes(tmp_path):
@@ -26,12 +25,12 @@ def test_bank_gold_persists(tmp_path):
 
 
 def test_player_has_no_default_regeneration():
-    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    player = Player(x=100, y=100)
     assert player.hp_regen == 0
 
 
 def test_level_up_keeps_max_health_and_heals_part():
-    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    player = Player(x=100, y=100)
     max_health = player.max_health
 
     player.health = 40
@@ -42,7 +41,7 @@ def test_level_up_keeps_max_health_and_heals_part():
 
 
 def test_level_up_does_not_overheal():
-    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    player = Player(x=100, y=100)
     player.health = player.max_health
     player.level_up()
 
@@ -50,8 +49,8 @@ def test_level_up_does_not_overheal():
 
 
 def test_characters_and_legacy_are_separate():
-    assert len(CHARACTERS) == 4
-    assert len({c.id for c in CHARACTERS}) == 4
+    assert len(CHARACTERS) == 6
+    assert len({c.id for c in CHARACTERS}) == 6
     active_ids = {c.id for c in CHARACTERS}
     assert not {c.id for c in CHARACTERS_LEGACY} & active_ids
 
@@ -74,19 +73,19 @@ def test_buy_weapon_deducts_gold_and_persists(tmp_path):
     meta = MetaSave(path)
     meta.bank_gold(200)
 
-    assert meta.buy_weapon("aura")
+    assert meta.buy_weapon("ring_of_fire")
     assert meta.gold == 50
-    assert meta.is_weapon_owned("aura")
+    assert meta.is_weapon_owned("ring_of_fire")
     meta.save()
-    assert MetaSave(path).is_weapon_owned("aura")
+    assert MetaSave(path).is_weapon_owned("ring_of_fire")
 
 
 def test_buy_weapon_needs_gold(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     meta.bank_gold(10)
 
-    assert not meta.buy_weapon("aura")
-    assert not meta.is_weapon_owned("aura")
+    assert not meta.buy_weapon("ring_of_fire")
+    assert not meta.is_weapon_owned("ring_of_fire")
 
 
 def test_cannot_buy_default_weapon(tmp_path):

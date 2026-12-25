@@ -19,7 +19,7 @@ from settings import (
     water_splash_chance,
 )
 from systems.effect_manager import EffectType
-from weapons import AxeWeapon, DemonicScytheWeapon
+from weapons import AxeWeapon, ScytheWeapon
 
 
 def make_game_with_element(element):
@@ -170,7 +170,8 @@ def test_blood_does_not_restack_bleeding_enemy():
 def test_blood_does_not_restack_weapon_bleed():
     game = make_game_with_element(BloodElement(level=5))
     enemy = make_living_enemy()
-    scythe = DemonicScytheWeapon()  # кровотечение 100% от самого оружия
+    # кровотечение 100% от самого оружия
+    scythe = ScytheWeapon(causes_bleeding_chance=1.0)
     game.player.add_weapon(scythe)
 
     with patch("random.random", return_value=0.0):

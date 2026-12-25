@@ -311,6 +311,12 @@
       "tickInterval": 500,
       "duration": 8000,
       "maxStacks": 4
+    },
+    "slow": {
+      "tickInterval": 1000,
+      "duration": 1000,
+      "maxStacks": 1,
+      "slowFactor": 0.6
     }
   },
   "elements": {
@@ -387,7 +393,7 @@
         "inner": 35
       }
     },
-    "aura": {
+    "ring_of_fire": {
       "maxLevel": 5,
       "upgradable": true,
       "level1": {
@@ -433,30 +439,46 @@
         "swingMs": 300
       }
     },
-    "blood_scythe": {
-      "maxLevel": 1,
-      "upgradable": false,
+    "spike_ring": {
+      "maxLevel": 5,
+      "upgradable": true,
       "level1": {
-        "damage": 15,
-        "cooldown": 1500,
-        "range": 150,
-        "angle": 379,
-        "swingMs": 600
-      },
-      "bleedChance": 1.0
-    },
-    "demonic_scythe": {
-      "maxLevel": 1,
-      "upgradable": false,
-      "level1": {
-        "damage": 15,
+        "damage": 4,
         "cooldown": 800,
-        "range": 150,
-        "angle": 190,
-        "swingMs": 900
-      },
-      "bleedChance": 1.0,
-      "burnChance": 1.0
+        "count": 2,
+        "orbit": 60,
+        "spikeRadius": 7,
+        "rotationMs": 2500,
+        "hitInterval": 800
+      }
+    },
+    "frost_aura": {
+      "maxLevel": 5,
+      "upgradable": true,
+      "level1": {
+        "damage": 3,
+        "cooldown": 800,
+        "slowRadius": 90,
+        "slowFactor": 0.6,
+        "slowMs": 1000,
+        "zoneRadius": 24,
+        "zoneLifetimeMs": 2000,
+        "spawnMs": 1200,
+        "maxZones": 2,
+        "enemyTargetChance": 0.5
+      }
+    },
+    "railgun": {
+      "maxLevel": 5,
+      "upgradable": true,
+      "level1": {
+        "damage": 12,
+        "cooldown": 2500,
+        "count": 1,
+        "length": 600,
+        "width": 6,
+        "beamMs": 200
+      }
     }
   },
   "itemRarities": {
@@ -498,8 +520,18 @@
     }
   },
   "affixPools": {
-    "weapon": [
-      "base_damage",
+    "body": [
+      "max_health",
+      "hp_regen",
+      "exp_gain"
+    ],
+    "boots": [
+      "max_health",
+      "speed",
+      "magnet",
+      "coin_luck"
+    ],
+    "bracers": [
       "crit_chance",
       "crit_damage",
       "attack_size",
@@ -510,25 +542,10 @@
       "crit_chance",
       "crit_damage"
     ],
-    "bracers": [
-      "crit_chance",
-      "crit_damage",
-      "attack_size"
-    ],
     "helmet": [
       "cooldown",
       "max_health",
       "crit_chance",
-      "hp_regen",
-      "exp_gain"
-    ],
-    "shoulders": [
-      "attack_size",
-      "max_health",
-      "cooldown"
-    ],
-    "body": [
-      "max_health",
       "hp_regen"
     ],
     "legs": [
@@ -536,11 +553,16 @@
       "speed",
       "hp_regen"
     ],
-    "boots": [
+    "shoulders": [
+      "attack_size",
       "max_health",
-      "speed",
-      "magnet",
-      "coin_luck"
+      "cooldown"
+    ],
+    "weapon": [
+      "base_damage",
+      "crit_chance",
+      "crit_damage",
+      "attack_size"
     ]
   },
   "affixStatNames": {

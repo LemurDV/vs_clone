@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class Character:
-    """Играбельный персонаж: стартовое оружие выбирается отдельно.
+    """Играбельный персонаж: у каждого своё стартовое оружие.
 
     Врождённые особенности героя (innate_bonuses) применяются в начале
     забега (game.apply_character_bonuses) и действуют весь забег:
@@ -15,12 +15,14 @@ class Character:
     name: str
     description: str
     sprite_path: str = "assets/characters/wizard.jpg"  # фолбэк-спрайт
+    starter_weapon_id: str = "magic_bullet"  # оружие старта забега
     innate_bonuses: dict[str, float] = field(default_factory=dict)
 
 
 CHARACTERS = [
     Character(
         id="barbarian",
+        starter_weapon_id="axe",
         name="Варвар",
         description="Бьёт сильнее и живуч, но неповоротлив",
         sprite_path="assets/characters/barbarian.png",
@@ -35,6 +37,7 @@ CHARACTERS = [
     ),
     Character(
         id="wizard",
+        starter_weapon_id="magic_bullet",
         name="Волшебник",
         description="Быстрые откаты, быстрый рост, крупнее заклинания",
         sprite_path="assets/characters/wizard.png",
@@ -47,6 +50,7 @@ CHARACTERS = [
     ),
     Character(
         id="rogue",
+        starter_weapon_id="knives",
         name="Разбойник",
         description="Критует чаще и лечится критами",
         sprite_path="assets/characters/rogue.png",
@@ -60,6 +64,7 @@ CHARACTERS = [
     ),
     Character(
         id="necromancer",
+        starter_weapon_id="scythe",
         name="Некромант",
         description="Живёт за счёт убитых, но хрупок",
         sprite_path="assets/characters/reaper.png",
@@ -68,6 +73,36 @@ CHARACTERS = [
             "max_health": -10,  # 100 -> 90
             "health": -10,  # входит в забег с 90 HP
             "magnet_radius": 15,  # 50 -> 65: души тянутся к хозяину
+        },
+    ),
+    Character(
+        id="cryomancer",
+        starter_weapon_id="frost_aura",
+        name="Криомант",
+        description="Держит толпу во льду: крупная позёмка, живуч, но неповоротлив",
+        sprite_path="assets/characters/wizard.png",  # TODO: заменить на свою артку
+        innate_bonuses={
+            "size_multiplier": 0.25,  # 1 -> 1.25: крупнее позёмка и зоны
+            "max_health": 20,  # 100 -> 120
+            "health": 20,  # входит в забег полным
+            "hp_regen": 1,  # регенерация, которой по умолчанию нет
+            "speed": -0.3,  # 2 -> 1.7: лёд тяжёлый
+            "magnet_radius": 10,  # 50 -> 60
+        },
+    ),
+    Character(
+        id="artificer",
+        starter_weapon_id="railgun",
+        name="Артифекс",
+        description="Стакает лучи и жмёт откаты, но хрупок",
+        sprite_path="assets/characters/wizard.png",  # TODO: заменить на свою артку
+        innate_bonuses={
+            "cooldown_multiplier": -0.15,  # 1.0 -> 0.85
+            "bonus_projectiles": 1,  # +1 луч в залпе
+            "speed": 0.2,  # 2 -> 2.2
+            "max_health": -10,  # 100 -> 90
+            "health": -10,  # входит в забег с 90 HP
+            "critical_chance": 0.05,  # точная наводка
         },
     ),
 ]
@@ -100,3 +135,4 @@ CHARACTERS_LEGACY = [
         description="Архивный персонаж",
     ),
 ]
+

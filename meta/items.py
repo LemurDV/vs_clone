@@ -10,6 +10,12 @@ from settings.items import (
     ITEM_RARITY_IDS,
     STAT_ORDER,
 )
+from settings.legendary_powers import (
+    LEGENDARY_POWER_CHANCE,
+    LEGENDARY_POWER_IDS,
+    LEGENDARY_POWER_POOLS,
+    LEGENDARY_POWERS,
+)
 
 
 # Глобальный счётчик uid предметов (уникальны в рамках сессии и сейва)
@@ -40,6 +46,8 @@ class Item:
 
     enchanted - стат зачарованного аффикса (D3-реролл): после первого
     реролла меняется только он, прочие аффиксы заперты навсегда.
+    legendary_power - легендарный эффект (только оранжевые, без ролла
+    значения, привязан к слоту предмета).
     """
 
     uid: int
@@ -47,6 +55,7 @@ class Item:
     rarity: str
     affixes: tuple[ItemAffix, ...]
     enchanted: str | None = None
+    legendary_power: str | None = None
 
 
 def _roll_value(stat_id: str, rarity: str) -> float:
@@ -62,11 +71,28 @@ def _roll_value(stat_id: str, rarity: str) -> float:
     return round(value, 3)
 
 
+def _roll_legendary_power(slot_id: str, rarity: str) -> str | None:
+    """Ролл легендарного эффекта для предмета.
+
+    Только у оранжевых и с шансом LEGENDARY_POWER_CHANCE; эффект
+    выбирается из пула слота (LEGENDARY_POWER_POOLS).
+    """
+    if rarity != "orange":
+        return None
+    if random.random() >= LEGENDARY_POWER_CHANCE:
+        return None
+    pool = LEGENDARY_POWER_POOLS.get(slot_id)
+    if not pool:
+        return None
+    return random.choice(pool)
+
+
 def roll_item(slot_id: str, rarity: str, uid: int | None = None) -> Item:
     """Создать предмет: уникальные статы из пула слота, значения по редкости.
 
     Дубликатов статов нет: если в пуле слота статов меньше, чем аффиксов
     у редкости, у предмета будет меньше аффиксов (пулы расширятся позже).
+    Оранжевый предмет может качнуть легендарный эффект своего слота.
     """
     pool = AFFIX_POOLS.get(slot_id)
     if pool is None:
@@ -83,7 +109,13 @@ def roll_item(slot_id: str, rarity: str, uid: int | None = None) -> Item:
         ItemAffix(stat_id=stat_id, value=_roll_value(stat_id, rarity))
         for stat_id in stat_ids
     )
-    return Item(uid=uid, slot_id=slot_id, rarity=rarity, affixes=affixes)
+    return Item(
+        uid=uid,
+        slot_id=slot_id,
+        rarity=rarity,
+        affixes=affixes,
+        legendary_power=_roll_legendary_power(slot_id, rarity),
+    )
 
 
 def roll_single_affix(
@@ -119,6 +151,7 @@ def item_to_dict(item: Item) -> dict:
         "slot_id": item.slot_id,
         "rarity": item.rarity,
         "enchanted": item.enchanted,
+        "legendary_power": item.legendary_power,
         "affixes": [
             {"stat_id": affix.stat_id, "value": affix.value}
             for affix in item.affixes
@@ -148,12 +181,24 @@ def item_from_dict(data: dict) -> Item:
         affix.stat_id for affix in affixes
     ):
         raise KeyError(f"Зачарованный стат {enchanted} не у предмета")
+    # legendary_power опционален: старые сейвы без легендарок грузятся
+    legendary_power = data.get("legendary_power")
+    if legendary_power is not None:
+        if legendary_power not in LEGENDARY_POWER_IDS:
+            raise KeyError(
+                f"Неизвестный легендарный эффект: {legendary_power}"
+            )
+        if LEGENDARY_POWERS[legendary_power].slot_id != slot_id:
+            raise KeyError(
+                f"Легендарка {legendary_power} не качается на слоте {slot_id}"
+            )
     return Item(
         uid=data["uid"],
         slot_id=slot_id,
         rarity=rarity,
         affixes=tuple(affixes),
         enchanted=enchanted,
+        legendary_power=legendary_power,
     )
 
 
@@ -163,6 +208,22 @@ def item_display_name(item: Item) -> str:
         if slot.id == item.slot_id:
             return slot.name
     return item.slot_id
+
+
+def apply_legendary_powers(meta_save, game):
+    """Применить легендарные свойства надетых предметов героя к забегу.
+
+    Собирает id легендарок в player.legendary_powers - условные
+    эффекты читают этот сет в хуках Player. Статические модификаторы
+    (Стеклянная пушка и др.) применяются здесь же при старте рана.
+    """
+    character_id = game.character.id
+    powers = {
+        item.legendary_power
+        for item in meta_save.item_equipped.get(character_id, {}).values()
+        if item.legendary_power
+    }
+    game.player.legendary_powers = powers
 
 
 def apply_item_affixes(meta_save, game):

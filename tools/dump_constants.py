@@ -107,6 +107,7 @@ from settings.player import (
     PLAYER_HEALTH,
     PLAYER_SPEED,
 )
+from settings.weapons import FROST_SLOW_DURATION, FROST_SLOW_FACTOR
 from systems.effect_manager import EffectManager
 from systems.loot_system import LootSystem
 
@@ -115,7 +116,7 @@ def player_base():
     """База игрока и ступени левелапа (entities/player.py)"""
     from entities.player import Player
 
-    player = Player(0, 0, None)
+    player = Player(0, 0)
     return {
         "maxHp": PLAYER_HEALTH,
         "speed": PLAYER_SPEED,
@@ -242,12 +243,16 @@ def status_spec():
         "bleed": EffectManager.create_bleed_effect(None, damage_per_tick=1),
         "poison": EffectManager.create_poison_effect(None, damage_per_tick=1),
         "burn": EffectManager.create_burn_effect(None, base_damage=1),
+        "slow": EffectManager.create_slow_effect(
+            FROST_SLOW_FACTOR, FROST_SLOW_DURATION
+        ),
     }
     return {
         key: {
             "tickInterval": effect.tick_interval,
             "duration": effect.duration,
             "maxStacks": effect.max_stack_count,
+            **({"slowFactor": effect.speed_factor} if key == "slow" else {}),
         }
         for key, effect in specs.items()
     }
@@ -273,27 +278,29 @@ def gems():
 
 
 def weapons():
-    from weapons.aura_weapon import AuraWeapon
     from weapons.axe_weapon import AxeWeapon
-    from weapons.blood_scythe_weapon import BloodScytheWeapon
-    from weapons.demonic_scythe import DemonicScytheWeapon
+    from weapons.frost_aura_weapon import FrostAuraWeapon
     from weapons.knife_weapon import KnifeWeapon
     from weapons.laser_beam_weapon import LaserBeamWeapon
     from weapons.lightning_ball_weapon import LightningBallWeapon
     from weapons.magic_bullet_weapon import MagicBulletWeapon
+    from weapons.railgun_weapon import RailgunWeapon
+    from weapons.ring_of_fire_weapon import RingOfFireWeapon
     from weapons.scythe import ScytheWeapon
+    from weapons.spike_ring_weapon import SpikeRingWeapon
     from weapons.types.lightning_ball_projectile import LightningBallProjectile
     from weapons.types.projectile import Projectile
 
     knife = KnifeWeapon()
     bullet = MagicBulletWeapon()
     axe = AxeWeapon()
-    aura = AuraWeapon()
+    ring = RingOfFireWeapon()
     laser = LaserBeamWeapon()
     ball = LightningBallWeapon()
     scythe = ScytheWeapon()
-    blood = BloodScytheWeapon()
-    demonic = DemonicScytheWeapon()
+    spikes = SpikeRingWeapon()
+    frost = FrostAuraWeapon()
+    railgun = RailgunWeapon()
     projectile = Projectile(0, 0, None, 1)
     ball_projectile = LightningBallProjectile(0, 0, 0, 1, 1, 300)
 
@@ -306,9 +313,9 @@ def weapons():
         return out
 
     def upgradable(weapon):
-        # Эволюции косы переопределяют level_up с возвратом False: в пуле
-        # прокачки не участвуют. Проба - на отдельном инстансе, чтобы
-        # не прокачать оружие, у которого снимаем статы
+        # Оружие не качается (level_up возвращает False) - в пуле прокачки
+        # не участвует. Проба - на отдельном инстансе, чтобы не прокачать
+        # оружие, у которого снимаем статы
         return type(weapon)().level_up() is not False
 
     def ranged_spec(weapon, radius):
@@ -337,19 +344,16 @@ def weapons():
         if inner:
             level1["inner"] = weapon.attack_min_range
         spec = {"maxLevel": weapon.max_level, "upgradable": upgradable(weapon), "level1": level1, **chances(weapon)}
-        # Эволюции не качаются: в порте это maxLevel 1 (наследованная 6 не играет)
-        if not spec["upgradable"]:
-            spec["maxLevel"] = 1
         return spec
 
     return {
         "knives": ranged_spec(knife, None),
         "magic_bullet": ranged_spec(bullet, projectile.radius),
         "axe": melee_spec(axe, inner=True),
-        "aura": {
-            "maxLevel": aura.max_level,
-            "upgradable": upgradable(aura),
-            "level1": {"damage": aura.damage, "cooldown": aura.cooldown, "radius": aura.radius},
+        "ring_of_fire": {
+            "maxLevel": ring.max_level,
+            "upgradable": upgradable(ring),
+            "level1": {"damage": ring.damage, "cooldown": ring.cooldown, "radius": ring.radius},
         },
         "laser_beam": {
             "maxLevel": laser.max_level,
@@ -378,8 +382,47 @@ def weapons():
             },
         },
         "scythe": melee_spec(scythe),
-        "blood_scythe": melee_spec(blood),
-        "demonic_scythe": melee_spec(demonic),
+        "spike_ring": {
+            "maxLevel": spikes.max_level,
+            "upgradable": upgradable(spikes),
+            "level1": {
+                "damage": spikes.damage,
+                "cooldown": spikes.hit_interval,
+                "count": spikes.spike_count,
+                "orbit": spikes.orbit_radius,
+                "spikeRadius": spikes.spike_radius,
+                "rotationMs": spikes.rotation_period,
+                "hitInterval": spikes.hit_interval,
+            },
+        },
+        "frost_aura": {
+            "maxLevel": frost.max_level,
+            "upgradable": upgradable(frost),
+            "level1": {
+                "damage": frost.damage,
+                "cooldown": frost.zone_tick,
+                "slowRadius": frost.slow_radius,
+                "slowFactor": frost.slow_factor,
+                "slowMs": frost.slow_duration,
+                "zoneRadius": frost.zone_radius,
+                "zoneLifetimeMs": frost.zone_lifetime,
+                "spawnMs": frost.zone_spawn_interval,
+                "maxZones": frost.max_zones,
+                "enemyTargetChance": frost.enemy_target_chance,
+            },
+        },
+        "railgun": {
+            "maxLevel": railgun.max_level,
+            "upgradable": upgradable(railgun),
+            "level1": {
+                "damage": railgun.damage,
+                "cooldown": railgun.cooldown,
+                "count": railgun.beam_count(),
+                "length": railgun.beam_length,
+                "width": railgun.beam_width,
+                "beamMs": railgun.beam_duration,
+            },
+        },
     }
 
 
@@ -455,7 +498,9 @@ def build_snapshot():
         "gems": gems(),
         "weapons": weapons(),
         "itemRarities": item_rarities(),
-        "affixPools": AFFIX_POOLS,
+        "affixPools": {
+            slot: list(pools) for slot, pools in sorted(AFFIX_POOLS.items())
+        },
         "affixStatNames": affix_stat_names(),
         "statOrder": list(STAT_ORDER),
         "affixRanges": affix_ranges(),

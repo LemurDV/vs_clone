@@ -9,24 +9,36 @@ import {
 // ── Персонажи (§15.4, meta/characters.py) — все четыре свои ────────────────
 export const CHARACTERS = [
   {
-    id: 'barbarian', name: 'Варвар', sprite: 'barbarian.png',
+    id: 'barbarian', name: 'Варвар', sprite: 'barbarian.png', starterWeapon: 'axe',
     delta: '+урон · +крит. урон · +HP · +реген · −скорость',
     bonuses: { baseDamage: 1, critDamage: 0.3, maxHp: 15, hp: 15, hpRegen: 1, speed: -0.2 },
   },
   {
-    id: 'wizard', name: 'Волшебник', sprite: 'wizard.png',
+    id: 'wizard', name: 'Волшебник', sprite: 'wizard.png', starterWeapon: 'magic_bullet',
     delta: '−откат · +опыт · +размер',
     bonuses: { cooldownMult: -0.1, expBoost: 0.2, sizeMult: 0.1 },
   },
   {
-    id: 'rogue', name: 'Разбойник', sprite: 'rogue.png',
+    id: 'rogue', name: 'Разбойник', sprite: 'rogue.png', starterWeapon: 'knives',
     delta: '+крит · лечение критом · +скорость · +магнит · +монеты',
     bonuses: { critChance: 0.1, critVampire: 1, speed: 0.4, magnet: 25, coinMult: 0.1 },
   },
   {
-    id: 'necromancer', name: 'Некромант', sprite: 'necromancer.png',
+    id: 'necromancer', name: 'Некромант', sprite: 'necromancer.png', starterWeapon: 'scythe',
     delta: '+вампиризм · −HP · +магнит',
     bonuses: { vampire: 1, maxHp: -10, hp: -10, magnet: 15 },
+  },
+  {
+    // TODO: заменить спрайт-плейсхолдер на свою артку
+    id: 'cryomancer', name: 'Криомант', sprite: 'wizard.png', starterWeapon: 'frost_aura',
+    delta: '+размер · +HP · +реген · −скорость · +магнит',
+    bonuses: { sizeMult: 0.25, maxHp: 20, hp: 20, hpRegen: 1, speed: -0.3, magnet: 10 },
+  },
+  {
+    // TODO: заменить спрайт-плейсхолдер на свою артку
+    id: 'artificer', name: 'Артифекс', sprite: 'wizard.png', starterWeapon: 'laser_beam',
+    delta: '−откат · +1 луч · +скорость · −HP · +крит',
+    bonuses: { cooldownMult: -0.15, bonusProjectiles: 1, speed: 0.2, maxHp: -10, hp: -10, critChance: 0.05 },
   },
 ]
 export const CHARACTER_IDS = CHARACTERS.map((c) => c.id)
@@ -45,12 +57,15 @@ export function applyCharacterBonuses(player, characterId) {
 // ── Стартовое оружие (§15.5, meta/weapons.py) ──────────────────────────────
 export const STARTER_WEAPONS = [
   { id: 'magic_bullet', name: 'Магические пульки', short_name: 'Пульки', cost: 0 },
-  { id: 'aura', name: 'Аура', short_name: 'Аура', cost: 150 },
+  { id: 'ring_of_fire', name: 'Кольцо пламени', short_name: 'Кольцо', cost: 150 },
   { id: 'axe', name: 'Топор', short_name: 'Топор', cost: 200 },
   { id: 'scythe', name: 'Смертельная коса', short_name: 'Коса', cost: 250 },
   { id: 'knives', name: 'Метательные ножи', short_name: 'Ножи', cost: 150 },
   { id: 'lightning_ball', name: 'Шар молний', short_name: 'Молнии', cost: 300 },
   { id: 'laser_beam', name: 'Лазерный луч', short_name: 'Лазер', cost: 400 },
+  { id: 'spike_ring', name: 'Шипастое кольцо', short_name: 'Шипы', cost: 250 },
+  { id: 'frost_aura', name: 'Морозная позёмка', short_name: 'Позёмка', cost: 300 },
+  { id: 'railgun', name: 'Рельсотрон', short_name: 'Рельса', cost: 400 },
 ]
 export const WEAPON_IDS = STARTER_WEAPONS.map((w) => w.id)
 
@@ -293,8 +308,12 @@ function levelMap(raw, rowIds, colIds, min, max) {
 }
 
 // owned_weapons: только известные ид; magic_bullet добавляется на загрузке (save.py:61-63)
+const WEAPON_ID_MIGRATIONS = { aura: 'ring_of_fire' }
+
 function ownedFrom(raw) {
-  const known = (Array.isArray(raw) ? raw : []).filter((id) => WEAPON_IDS.includes(id))
+  const known = (Array.isArray(raw) ? raw : [])
+    .map((id) => WEAPON_ID_MIGRATIONS[id] ?? id)
+    .filter((id) => WEAPON_IDS.includes(id))
   return [...new Set([...known, 'magic_bullet'])].sort()
 }
 

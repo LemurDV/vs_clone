@@ -7,14 +7,14 @@ import {
   TIERS, RANGED, MAGNET_SPEED, COIN_CHANCE, POTION, WEAPONS, ENEMY_HALF_SIZE_MARGIN,
   multipliersAt, spawnStats, randInt, pickRarity, potionDrop, weaponDamage, xpLevelUp,
   rollChoices, applyUpgrade, pointSegmentDist, angleDiffDeg,
-  STATUS_COLORS, createStatus, applyStatus, ELEMENTS, rollScraps, rollGemDrop, checkEvolutions,
+  STATUS_COLORS, createStatus, applyStatus, STATUS_SPEC, ELEMENTS, rollScraps, rollGemDrop,
   CRIT_COLOR, CRIT_SPREAD, DAMAGE_SPREAD, DAMAGE_COLOR, GEM_COLORS, GEM_NIGHTMARE_TIER,
   ITEM_RARITIES, ITEM_SLOT_IDS, itemRollFor, rollItem, weightedRarity,
   KNIFE_ANGLES, AFFIX, AFFIX_COLOR, pickAffixes, SALVAGE_REWARDS,
 } from './logic.js?v=9'
 import {
   applyCharacterBonuses, applyItemAffixes, itemDisplayName,
-  GEM_NAMES, MATERIALS,
+  GEM_NAMES, MATERIALS, CHARACTER_BY_ID,
 } from './meta.js?v=6'
 
 const OVERLAP_PLAYER_ORB = { x: (PLAYER_BASE.spriteW + 20) / 2, y: (PLAYER_BASE.spriteH + 20) / 2 }
@@ -36,12 +36,12 @@ const BALL_MAX_DIST = 300
 // tier — сложность, characterId — герой, equippedItems —
 // надетые предметы героя ({слот: предмет}), gem — сокет-самоцвет героя,
 // owned — купленное стартовое оружие (§15.4–15.7, §15.9).
-// startWeapon — выбор стартового оружия в стартовом меню (start_menu.py:186-205);
-// некупленное там не выбрать, по умолчанию magic_bullet (weapons.py:62).
+// startWeapon — стартовое оружие героя (meta/characters.py starter_weapon_id):
+// у каждого своё, по умолчанию берётся у героя (weapons.py:62).
 // autoSalvage — редкости предметов, подбираемых сразу в тряпки (§15.9,
 // loot/equipment_drop.py:31-47). Порядок старта: персонаж → оружие → предметы →
 // самоцвет.
-export function createRun(rand, { tier = 1, characterId = null, equippedItems = null, gem = null, owned = ['magic_bullet'], startWeapon = 'magic_bullet', autoSalvage = [] } = {}) {
+export function createRun(rand, { tier = 1, characterId = null, equippedItems = null, gem = null, owned = ['magic_bullet'], startWeapon = null, autoSalvage = [] } = {}) {
   const state = {
     rand,
     tier,
@@ -78,6 +78,7 @@ export function createRun(rand, { tier = 1, characterId = null, equippedItems = 
     pops: [],
     swings: [],
     arcs: [],
+    beams: [],
     autoSalvage: new Set(autoSalvage.filter((r) => ITEM_RARITIES[r])),
     spawnAt: TIERS[tier].spawnMs,
 
@@ -91,16 +92,17 @@ export function createRun(rand, { tier = 1, characterId = null, equippedItems = 
   applyCharacterBonuses(state.player, characterId)
   applyItemAffixes(state.player, equippedItems)
   // Стартовое оружие выдаётся сразу, как в Python (game.py:128 init_game);
-  // выбранное в стартовом меню, некупленное там не выбрать (weapon_menu.py);
-  // неизвестный ключ — дефолт magic_bullet (weapons.py:62)
-  const startKey = WEAPONS[startWeapon] ? startWeapon : 'magic_bullet'
+  // у каждого героя своё (meta/characters.py starter_weapon_id);
+  // неизвестный ключ — стартовое оружие героя, иначе magic_bullet
+  const startKey = WEAPONS[startWeapon] ? startWeapon
+    : (CHARACTER_BY_ID[characterId]?.starterWeapon ?? 'magic_bullet')
   state.player.weapons[startKey] = { key: startKey, level: 1, ...WEAPONS[startKey].level1 }
   state.player.hp = state.player.maxHp
   if (gem) addElement(state, gem.gemId ?? gem.id, gem.level ?? 1)
   return state
 }
 
-// Самоцвет активен на весь забег и запускает проверку эволюций (§14.4, §15.3);
+// Самоцвет активен на весь забег (§15.3);
 // ветер — пассивный стат: +3% к шансу и урону крита за уровень (wind_element.py)
 export function addElement(state, gemId, level = 1) {
   if (!ELEMENTS[gemId]) return null
@@ -110,7 +112,7 @@ export function addElement(state, gemId, level = 1) {
     state.player.critChance += el.critStep * level
     state.player.critDamage += el.critStep * level
   }
-  return checkEvolutions(state.player)
+  return null
 }
 
 export function setMoveDir(state, dx, dy) {
@@ -474,7 +476,7 @@ function spawnProjectile(state, key, w, target, volleyIndex = 0) {
 
 // Оружие без снарядов (§14): аура тикает, лазер крутит залп,
 // семейство косы и топор машут конусом/кольцевым сектором
-const AREA_WEAPONS = new Set(['axe', 'aura', 'laser_beam', 'scythe', 'blood_scythe', 'demonic_scythe'])
+const AREA_WEAPONS = new Set(['axe', 'ring_of_fire', 'laser_beam', 'scythe', 'spike_ring', 'frost_aura', 'railgun'])
 
 // Волна урона: крит за удар, вампиризм после партии (collision_system.py:16-86)
 function applyBatches(state, hits) {
@@ -493,7 +495,7 @@ function applyBatches(state, hits) {
   }
 }
 
-// Оружейные статусы эволюций косы (§14): кровотечение = bleed_damage×2,
+// Оружейные статусы с шансом 1.0 (§14): кровотечение = bleed_damage×2,
 // горение = base_damage 1; шанс 1.0 — кубик всё равно бросается
 function applyWeaponStatus(state, weapon, enemy) {
   const spec = WEAPONS[weapon]
@@ -560,13 +562,13 @@ function updateStatusTicks(state) {
 function updateAreaWeapons(state) {
   const p = state.player
   const hits = new Map()   // weapon key → [{ enemy, damage }]
-  const aura = p.weapons.aura
-  if (aura && state.t - (aura.lastAt ?? -Infinity) > aura.cooldown * p.cooldownMult) {
-    aura.lastAt = state.t
-    const r = aura.radius * p.sizeMult
+  const ring = p.weapons.ring_of_fire
+  if (ring && state.t - (ring.lastAt ?? -Infinity) > ring.cooldown * p.cooldownMult) {
+    ring.lastAt = state.t
+    const r = ring.radius * p.sizeMult
     for (const e of state.enemies) {
       if (e.hp <= 0 || dist(e, p) > r) continue
-      pushHit(hits, 'aura', e, weaponDamage(aura, p))
+      pushHit(hits, 'ring_of_fire', e, weaponDamage(ring, p))
     }
   }
   const laser = p.weapons.laser_beam
@@ -598,7 +600,93 @@ function updateAreaWeapons(state) {
       }
     }
   }
-  for (const key of ['axe', 'scythe', 'blood_scythe', 'demonic_scythe']) {
+  // Шипастое кольцо: шипы по орбите, контактный урон с воротами
+  // на каждого врага (spike_ring_weapon.py)
+  const spikes = p.weapons.spike_ring
+  if (spikes) {
+    spikes.gates ??= new Map()
+    for (const [id, at] of spikes.gates) {
+      if (state.t - at > spikes.hitInterval) spikes.gates.delete(id)
+    }
+    const count = spikes.count + p.bonusProjectiles
+    const baseAngle = (state.t % spikes.rotationMs) / spikes.rotationMs * Math.PI * 2
+    const orbit = spikes.orbit * p.sizeMult
+    const reach = spikes.spikeRadius * p.sizeMult + ENEMY_RADIUS
+    for (let i = 0; i < count; i++) {
+      const angle = baseAngle + (i / count) * Math.PI * 2
+      const spike = { x: p.x + Math.cos(angle) * orbit, y: p.y + Math.sin(angle) * orbit }
+      for (const e of state.enemies) {
+        if (e.hp <= 0) continue
+        if (dist(e, spike) > reach) continue
+        if (state.t - (spikes.gates.get(e.id) ?? -Infinity) < spikes.hitInterval) continue
+        spikes.gates.set(e.id, state.t)
+        pushHit(hits, 'spike_ring', e, weaponDamage(spikes, p))
+      }
+    }
+  }
+  // Позёмка: поле замедления (статус SLOW, refresh пока внутри) и
+  // микро-зоны урона со случайным спавном (frost_aura_weapon.py)
+  const frost = p.weapons.frost_aura
+  if (frost) {
+    const fieldR = frost.slowRadius * p.sizeMult
+    for (const e of state.enemies) {
+      if (e.hp <= 0 || dist(e, p) > fieldR) continue
+      applyStatus(e, createStatus('SLOW', 0), state.t)
+    }
+    frost.zones ??= []
+    if (frost.zones.length < frost.maxZones && state.t - (frost.lastSpawn ?? -Infinity) > frost.spawnMs) {
+      frost.lastSpawn = state.t
+      // С шансом enemyTargetChance зона встаёт на случайного врага в поле,
+      // иначе - в случайную точку поля
+      let zx, zy
+      if (state.rand() < frost.enemyTargetChance) {
+        const inField = state.enemies.filter((e) => e.hp > 0 && dist(e, p) <= fieldR)
+        if (inField.length) {
+          const target = inField[Math.floor(state.rand() * inField.length)]
+          zx = target.x
+          zy = target.y
+        }
+      }
+      if (zx === undefined) {
+        const angle = state.rand() * Math.PI * 2
+        const d = fieldR * Math.sqrt(state.rand())
+        zx = p.x + Math.cos(angle) * d
+        zy = p.y + Math.sin(angle) * d
+      }
+      // lastTick: -Infinity - зона бьёт сразу при спавне
+      frost.zones.push({ x: zx, y: zy, at: state.t, lastTick: -Infinity })
+    }
+    frost.zones = frost.zones.filter((z) => state.t - z.at <= frost.zoneLifetimeMs)
+    for (const z of frost.zones) {
+      if (state.t - z.lastTick <= frost.cooldown) continue
+      z.lastTick = state.t
+      const zoneR = frost.zoneRadius * p.sizeMult
+      for (const e of state.enemies) {
+        if (e.hp <= 0 || dist(e, z) > zoneR) continue
+        pushHit(hits, 'frost_aura', e, weaponDamage(frost, p))
+      }
+    }
+  }
+  // Рельсотрон: мгновенные лучи в ближайших врагов, урон всем на линии
+  const railgun = p.weapons.railgun
+  if (railgun && state.t - (railgun.lastAt ?? -Infinity) > railgun.cooldown * p.cooldownMult) {
+    railgun.lastAt = state.t
+    const beams = railgun.level >= WEAPONS.railgun.maxLevel ? 2 : 1
+    const targets = state.enemies.filter((e) => e.hp > 0)
+      .map((e) => [dist(e, p), e])
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, beams)
+    for (const [, target] of targets) {
+      const angle = Math.atan2(target.y - p.y, target.x - p.x)
+      state.beams.push({ id: state.nextId++, x: p.x, y: p.y, angle, until: state.t + railgun.beamMs, length: railgun.length, width: railgun.width * p.sizeMult })
+      for (const e of state.enemies) {
+        if (e.hp <= 0) continue
+        if (pointSegmentDist(p.x, p.y, angle, railgun.length, e.x, e.y) > railgun.width * p.sizeMult + ENEMY_RADIUS) continue
+        pushHit(hits, 'railgun', e, weaponDamage(railgun, p))
+      }
+    }
+  }
+  for (const key of ['axe', 'scythe']) {
     const melee = p.weapons[key]
     if (!melee || state.t - (melee.lastAt ?? -Infinity) <= melee.cooldown * p.cooldownMult) continue
     const reach = melee.range * p.sizeMult
@@ -714,7 +802,8 @@ function updateEnemies(state) {
       }
     }
     if (d > (e.elite ? SPAWN.eliteDespawnDist : SPAWN.despawnDist)) { despawn.push(e); continue }
-    moveToward(e, p.x, p.y, e.speed)
+    const slowFactor = e.effects?.SLOW ? STATUS_SPEC.SLOW.slowFactor : 1
+    moveToward(e, p.x, p.y, e.speed * slowFactor)
     // Контактная атака: пер-враговый откат 1000 мс
     if (d <= ENEMY_RADIUS + p.radius && state.t - e.atkAt > 1000) {
       e.atkAt = state.t
@@ -881,6 +970,7 @@ export function stepRun(state, frames = 1) {
     state.swings = state.swings.filter((s) => s.until > state.t)
     state.pops = state.pops.filter((f) => f.until > state.t)
     state.arcs = state.arcs.filter((a) => a.until > state.t)
+    state.beams = state.beams.filter((b) => b.until > state.t)
 
     for (const pr of state.eProjectiles) {
       pr.x += pr.vx

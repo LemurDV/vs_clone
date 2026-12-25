@@ -13,7 +13,7 @@ from settings import (
     MINION_SIZE_RATIO,
     RED,
 )
-from systems.effect_manager import StatusEffect
+from systems.effect_manager import EffectType, StatusEffect
 
 
 class Enemy(Entity):
@@ -157,14 +157,22 @@ class Enemy(Entity):
 
         # Нормализация направления
         distance = max(0.1, (dx**2 + dy**2) ** 0.5)
-        dx = (dx / distance) * self.speed
-        dy = (dy / distance) * self.speed
+        step = self.speed * self.speed_factor()
+        dx = (dx / distance) * step
+        dy = (dy / distance) * step
 
         self.move(dx, dy)
 
         # Проверка атаки
         if self.check_collision(player):
             self.attack(player)
+
+    def speed_factor(self) -> float:
+        """Множитель скорости от статусов (SLOW от позёмки)"""
+        effect = self.active_effects.get(EffectType.SLOW)
+        if effect:
+            return effect.speed_factor
+        return 1.0
 
     def apply_effect(self, effect: StatusEffect) -> None:
         effect.start_time = pygame.time.get_ticks()
@@ -181,8 +189,9 @@ class Enemy(Entity):
                 pass
             else:
                 existing_effect.current_stack_count += 1
+                # Стак N = база урона тика x N, не выше капа эффекта
                 existing_effect.damage_per_tick = min(
-                    existing_effect.damage_per_tick
+                    existing_effect.base_damage_per_tick
                     * existing_effect.current_stack_count,
                     effect.max_damage_per_tick,
                 )
@@ -205,8 +214,13 @@ class Enemy(Entity):
 
             if current_time - effect.last_tick_time > effect.tick_interval:
                 effect.last_tick_time = current_time
+                # Легендарные свойства меняют урон тика (Двойной тик)
+                tick_damage = int(
+                    effect.damage_per_tick
+                    * game.player.legendary_dot_multiplier()
+                )
                 self.take_damage(
-                    amount=effect.damage_per_tick,
+                    amount=tick_damage,
                     game=game,
                     color=effect.color,
                 )

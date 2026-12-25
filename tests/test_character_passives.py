@@ -86,6 +86,30 @@ def test_necromancer_lives_off_kills_but_is_frail():
     assert player.magnet_radius == 65  # 50 + 15: души тянутся к хозяину
 
 
+def test_cryomancer_is_tanky_with_bigger_aura():
+    game = Game(character=character_by_id("cryomancer"))
+    player = game.player
+
+    assert player.size_multiplier == pytest.approx(1.25)  # 1 + 0.25
+    assert player.max_health == 120  # 100 + 20
+    assert player.health == 120  # входит в забег полным
+    assert player.hp_regen == 1
+    assert player.speed == pytest.approx(1.7)  # 2 - 0.3
+    assert player.magnet_radius == 60  # 50 + 10
+
+
+def test_artificer_stacks_beams_and_casts_faster():
+    game = Game(character=character_by_id("artificer"))
+    player = game.player
+
+    assert player.cooldown_multiplier == pytest.approx(0.85)  # -15% откатов
+    assert player.bonus_projectiles == 1  # +1 луч в залпе
+    assert player.speed == pytest.approx(2.2)  # 2 + 0.2
+    assert player.max_health == 90  # 100 - 10
+    assert player.health == 90  # входит в забег с уменьшенным запасом
+    assert player.critical_chance == pytest.approx(0.05)
+
+
 def test_legacy_characters_have_no_bonuses():
     for character in CHARACTERS_LEGACY:
         game = Game(character=character)
@@ -101,7 +125,9 @@ def test_legacy_characters_have_no_bonuses():
 
 
 def test_player_sprite_comes_from_character():
-    for character_id in ("barbarian", "rogue", "wizard", "necromancer"):
+    for character_id in (
+        "barbarian", "rogue", "wizard", "necromancer", "cryomancer", "artificer",
+    ):
         game = Game(character=character_by_id(character_id))
         # Спрайт героя загрузился в игровой размер
         assert game.player.sprite.get_size() == (40, 50)
@@ -116,7 +142,7 @@ def test_start_menu_shows_portraits_and_description(tmp_path):
     character_buttons = menu.buttons[: len(CHARACTERS)]
     for button, character in zip(character_buttons, CHARACTERS):
         assert button.icon is not None
-        assert button.icon.get_size() == (30, 38)
+        assert button.icon.get_size() == (24, 30)
 
     # Описание выбранного героя рисуется под рядом портретов
     menu.draw(pygame.display.get_surface())
