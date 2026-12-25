@@ -256,10 +256,10 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
       const g = S.fx
       g.clear()
       const p = S.run.player
-      const aura = p.weapons.aura
-      if (aura) {
+      const ring = p.weapons.ring_of_fire
+      if (ring) {
         g.fillStyle(0x800080, 100 / 255)
-        g.fillCircle(p.x, p.y, aura.radius * p.sizeMult)
+        g.fillCircle(p.x, p.y, ring.radius * p.sizeMult)
       }
       const laser = p.weapons.laser_beam
       if (laser?.volley) {

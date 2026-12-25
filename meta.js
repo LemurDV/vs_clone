@@ -45,7 +45,7 @@ export function applyCharacterBonuses(player, characterId) {
 // ── Стартовое оружие (§15.5, meta/weapons.py) ──────────────────────────────
 export const STARTER_WEAPONS = [
   { id: 'magic_bullet', name: 'Магические пульки', short_name: 'Пульки', cost: 0 },
-  { id: 'aura', name: 'Аура', short_name: 'Аура', cost: 150 },
+  { id: 'ring_of_fire', name: 'Кольцо пламени', short_name: 'Кольцо', cost: 150 },
   { id: 'axe', name: 'Топор', short_name: 'Топор', cost: 200 },
   { id: 'scythe', name: 'Смертельная коса', short_name: 'Коса', cost: 250 },
   { id: 'knives', name: 'Метательные ножи', short_name: 'Ножи', cost: 150 },
@@ -293,8 +293,12 @@ function levelMap(raw, rowIds, colIds, min, max) {
 }
 
 // owned_weapons: только известные ид; magic_bullet добавляется на загрузке (save.py:61-63)
+const WEAPON_ID_MIGRATIONS = { aura: 'ring_of_fire' }
+
 function ownedFrom(raw) {
-  const known = (Array.isArray(raw) ? raw : []).filter((id) => WEAPON_IDS.includes(id))
+  const known = (Array.isArray(raw) ? raw : [])
+    .map((id) => WEAPON_ID_MIGRATIONS[id] ?? id)
+    .filter((id) => WEAPON_IDS.includes(id))
   return [...new Set([...known, 'magic_bullet'])].sort()
 }
 

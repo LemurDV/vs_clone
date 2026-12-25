@@ -147,9 +147,9 @@ export const WEAPONS = {
       w.cooldown = Math.max(1200, w.cooldown - 100)
     },
   },
-  // §14.1: аура тикает партией урона, радиус — единственная геометрия
-  aura: {
-    name: 'Аура', unit: 'аура', maxLevel: 5,
+  // §14.1: кольцо пламени тикает партией урона, радиус — единственная геометрия
+  ring_of_fire: {
+    name: 'Кольцо пламени', unit: 'кольцо', maxLevel: 5,
     level1: { damage: 2, cooldown: 800, radius: 50 },
     levelUp(w) {
       w.damage += 2
@@ -265,7 +265,7 @@ export const UPGRADES = [
   { key: 'knives', kind: 'weapon' },
   { key: 'magic_bullet', kind: 'weapon' },
   { key: 'axe', kind: 'weapon' },
-  { key: 'aura', kind: 'weapon' },
+  { key: 'ring_of_fire', kind: 'weapon' },
   { key: 'laser_beam', kind: 'weapon' },
   { key: 'lightning_ball', kind: 'weapon' },
   { key: 'scythe', kind: 'weapon' },

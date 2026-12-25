@@ -20,7 +20,7 @@ function freshPlayer() {
     hp: 90, maxHp: 100, baseDamage: 2.5, critChance: 0, critDamage: 1.5, magnet: 50,
     hpRegen: 0, expBoost: 1, coinChance: 0.15, speed: 2, level: 1,
     sizeMult: 1, cooldownMult: 1, bonusProjectiles: 0, damageMultiplier: 1,
-    weapons: {}, passives: {}, owned: ['magic_bullet', 'aura', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam'],
+    weapons: {}, passives: {}, owned: ['magic_bullet', 'ring_of_fire', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam'],
   }
 }
 
@@ -51,7 +51,7 @@ function bareRun(...args) {
 
 describe('Таблица оружия §14.1', () => {
   it('статы 1-го уровня и максимумы', () => {
-    expect(WEAPONS.aura).toMatchObject({ maxLevel: 5, level1: { damage: 2, cooldown: 800, radius: 50 } })
+    expect(WEAPONS.ring_of_fire).toMatchObject({ maxLevel: 5, level1: { damage: 2, cooldown: 800, radius: 50 } })
     expect(WEAPONS.laser_beam).toMatchObject({
       maxLevel: 10, level1: { damage: 3, cooldown: 2200, count: 1, length: 75, width: 6, sweepMs: 3000, gateMs: 500 },
     })
@@ -62,7 +62,7 @@ describe('Таблица оружия §14.1', () => {
   })
 
   it('уравнение урона §4 действует и на новое оружие', () => {
-    expect(weaponDamage(WEAPONS.aura.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(3)
+    expect(weaponDamage(WEAPONS.ring_of_fire.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(3)
     expect(weaponDamage(WEAPONS.scythe.level1, { baseDamage: 2.5, damageMultiplier: 1 })).toBe(7)
   })
 })
@@ -70,8 +70,8 @@ describe('Таблица оружия §14.1', () => {
 describe('Прокачка §14.2', () => {
   it('аура: +2 урона, +8 радиуса, откат не растёт', () => {
     const p = freshPlayer()
-    for (let i = 0; i < 5; i++) applyUpgrade(p, 'aura')
-    expect(p.weapons.aura).toMatchObject({ level: 5, damage: 10, radius: 82, cooldown: 800 })
+    for (let i = 0; i < 5; i++) applyUpgrade(p, 'ring_of_fire')
+    expect(p.weapons.ring_of_fire).toMatchObject({ level: 5, damage: 10, radius: 82, cooldown: 800 })
   })
 
   it('лазер: +1 урона, −30 мс (пол 1800), +1 длины; каждый 3-й +1 ширины, луч всегда один', () => {
@@ -107,7 +107,7 @@ describe('Прокачка §14.2', () => {
 
 describe('Подписи карт §14.3', () => {
   it('новые оружия в пуле с именами', () => {
-    for (const key of ['aura', 'laser_beam', 'lightning_ball', 'scythe']) {
+    for (const key of ['ring_of_fire', 'laser_beam', 'lightning_ball', 'scythe']) {
       expect(UPGRADE_BY_KEY[key]).toMatchObject({ kind: 'weapon' })
       expect(WEAPONS[key].name.length).toBeGreaterThan(0)
     }
@@ -115,8 +115,8 @@ describe('Подписи карт §14.3', () => {
   })
 
   it('дельты по уровням', () => {
-    expect(weaponDelta('aura', 0)).toBe('урон 2 · откат 800 мс')
-    expect(weaponDelta('aura', 1)).toBe('+2 урона · +8 радиуса')
+    expect(weaponDelta('ring_of_fire', 0)).toBe('урон 2 · откат 800 мс')
+    expect(weaponDelta('ring_of_fire', 1)).toBe('+2 урона · +8 радиуса')
     expect(weaponDelta('laser_beam', 1)).toBe('+1 урона · +1 длины · −30 мс')
     expect(weaponDelta('laser_beam', 2)).toBe('+1 урона · +1 длины · +1 ширины · −30 мс')
     expect(weaponDelta('laser_beam', 4)).toBe('+1 урона · +1 длины · −30 мс')
@@ -128,15 +128,15 @@ describe('Подписи карт §14.3', () => {
   it('свежему игроку доступны 7 оружий и все пассивки', () => {
     const avail = availableUpgrades(freshPlayer())
     expect(avail).toHaveLength(7 + UPGRADES.filter((u) => u.kind === 'passive').length)
-    for (const key of ['aura', 'laser_beam', 'lightning_ball', 'scythe']) expect(avail).toContain(key)
+    for (const key of ['ring_of_fire', 'laser_beam', 'lightning_ball', 'scythe']) expect(avail).toContain(key)
   })
 
   it('слоты: незанятое оружие предлагается, пока слотов меньше 6', () => {
     const p = freshPlayer()
-    for (const key of ['knives', 'magic_bullet', 'axe', 'aura', 'laser_beam', 'lightning_ball']) applyUpgrade(p, key)
+    for (const key of ['knives', 'magic_bullet', 'axe', 'ring_of_fire', 'laser_beam', 'lightning_ball']) applyUpgrade(p, key)
     expect(availableUpgrades(p)).not.toContain('scythe')
     const q = freshPlayer()
-    for (const key of ['knives', 'magic_bullet', 'axe', 'aura', 'laser_beam']) applyUpgrade(q, key)
+    for (const key of ['knives', 'magic_bullet', 'axe', 'ring_of_fire', 'laser_beam']) applyUpgrade(q, key)
     expect(availableUpgrades(q)).toContain('scythe')
   })
 
@@ -145,7 +145,7 @@ describe('Подписи карт §14.3', () => {
     p.owned = ['magic_bullet']
     const avail = availableUpgrades(p)
     expect(avail).toContain('magic_bullet')
-    for (const key of ['aura', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam']) {
+    for (const key of ['ring_of_fire', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam']) {
       expect(avail).not.toContain(key)
     }
   })
@@ -167,10 +167,10 @@ describe('Геометрия (чистые функции)', () => {
   })
 })
 
-describe('Аура в забеге', () => {
+describe('Кольцо пламени в забеге', () => {
   it('урон партией раз в 800 мс, только в радиусе', () => {
     const run = bareRun(seqRand([]))
-    const w = give(run, 'aura')
+    const w = give(run, 'ring_of_fire')
     const p = run.player
     const near = enemyAt(run, p.x + 40, p.y)
     const far = enemyAt(run, p.x + 60, p.y)
@@ -185,7 +185,7 @@ describe('Аура в забеге', () => {
 
   it('аура игнорирует боезапас и радиус растёт от прокачки', () => {
     const run = bareRun(seqRand([]))
-    const w = give(run, 'aura')
+    const w = give(run, 'ring_of_fire')
     run.player.bonusProjectiles = 3
     run.player.sizeMult = 1.15
     const near = enemyAt(run, run.player.x + Math.trunc(50 * 1.15) - 1, run.player.y)
