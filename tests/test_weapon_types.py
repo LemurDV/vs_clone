@@ -1,33 +1,36 @@
 from ui.weapon_type_icons import TYPE_COLORS, draw_weapon_type_icon
 from weapons import (
     AxeWeapon,
+    FrostAuraWeapon,
     KnifeWeapon,
     LaserBeamWeapon,
     LightningBallWeapon,
     MagicBulletWeapon,
+    RailgunWeapon,
     RingOfFireWeapon,
     ScytheWeapon,
+    SpikeRingWeapon,
 )
 from weapons.weapon import WeaponTypes
 
 
 def test_weapon_categories():
-    """Категории оружий: снаряды, ауры (непрерывные эффекты), ближний бой"""
+    """Категории оружий: снаряды, ауры (непрерывные эффекты), лучи,
+    ближний бой"""
     assert MagicBulletWeapon.WEAPON_TYPE is WeaponTypes.PROJECTILE
     assert KnifeWeapon.WEAPON_TYPE is WeaponTypes.PROJECTILE
     assert LightningBallWeapon.WEAPON_TYPE is WeaponTypes.PROJECTILE
 
     assert RingOfFireWeapon.WEAPON_TYPE is WeaponTypes.AURA
-    assert LaserBeamWeapon.WEAPON_TYPE is WeaponTypes.AURA
+    assert SpikeRingWeapon.WEAPON_TYPE is WeaponTypes.AURA
+    assert FrostAuraWeapon.WEAPON_TYPE is WeaponTypes.AURA
+
+    assert LaserBeamWeapon.WEAPON_TYPE is WeaponTypes.BEAM
+    assert RailgunWeapon.WEAPON_TYPE is WeaponTypes.BEAM
 
     assert AxeWeapon.WEAPON_TYPE is WeaponTypes.MELEE
     assert ScytheWeapon.WEAPON_TYPE is WeaponTypes.MELEE
 
-    # Эволюции наследуют категорию косы
-    from weapons import BloodScytheWeapon, DemonicScytheWeapon
-
-    assert BloodScytheWeapon.WEAPON_TYPE is WeaponTypes.MELEE
-    assert DemonicScytheWeapon.WEAPON_TYPE is WeaponTypes.MELEE
 
 
 def test_weapon_type_read_from_class_attribute():

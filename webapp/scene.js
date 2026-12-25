@@ -261,6 +261,31 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         g.fillStyle(0x800080, 100 / 255)
         g.fillCircle(p.x, p.y, ring.radius * p.sizeMult)
       }
+      // Шипастое кольцо: оранжевые шипы по орбите (spike_ring_weapon.py)
+      const spikes = p.weapons.spike_ring
+      if (spikes) {
+        const count = spikes.count + p.bonusProjectiles
+        const baseAngle = (S.run.t % spikes.rotationMs) / spikes.rotationMs * Math.PI * 2
+        for (let i = 0; i < count; i++) {
+          const angle = baseAngle + (i / count) * Math.PI * 2
+          g.fillStyle(0xffa500, 0.9)
+          g.fillCircle(
+            p.x + Math.cos(angle) * spikes.orbit * p.sizeMult,
+            p.y + Math.sin(angle) * spikes.orbit * p.sizeMult,
+            spikes.spikeRadius * p.sizeMult,
+          )
+        }
+      }
+      // Позёмка: поле замедления и микро-зоны урона (frost_aura_weapon.py)
+      const frost = p.weapons.frost_aura
+      if (frost) {
+        g.fillStyle(0x64c8ff, 60 / 255)
+        g.fillCircle(p.x, p.y, frost.slowRadius * p.sizeMult)
+        for (const zone of frost.zones ?? []) {
+          g.fillStyle(0x64c8ff, 120 / 255)
+          g.fillCircle(zone.x, zone.y, frost.zoneRadius * p.sizeMult)
+        }
+      }
       const laser = p.weapons.laser_beam
       if (laser?.volley) {
         const elapsed = S.run.t - laser.volley.at
@@ -303,6 +328,15 @@ export function createVs(parent, { onHud, onPending, onOver, onStick, dpr = Math
         g.beginPath(); g.moveTo(arc.x1, arc.y1); g.lineTo(arc.x2, arc.y2); g.strokePath()
         g.lineStyle(1, 0xffffff, 0.9)
         g.beginPath(); g.moveTo(arc.x1, arc.y1); g.lineTo(arc.x2, arc.y2); g.strokePath()
+      }
+      // Лучи рельсотрона: вспышка с угасанием (railgun_weapon.py)
+      for (const beam of S.run.beams) {
+        const fade = Math.max(0, (beam.until - S.run.t) / 200)
+        g.lineStyle(Math.max(1, beam.width * fade), 0xff3232, 0.9 * fade)
+        g.beginPath()
+        g.moveTo(beam.x, beam.y)
+        g.lineTo(beam.x + Math.cos(beam.angle) * beam.length, beam.y + Math.sin(beam.angle) * beam.length)
+        g.strokePath()
       }
       // Тряпки: светящийся ромб цвета материала (material_drop.py:51-64)
       for (const mat of S.run.materialsArr) {

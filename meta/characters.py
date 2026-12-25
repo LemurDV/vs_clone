@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class Character:
-    """Играбельный персонаж: стартовое оружие выбирается отдельно.
+    """Играбельный персонаж: у каждого своё стартовое оружие.
 
     Врождённые особенности героя (innate_bonuses) применяются в начале
     забега (game.apply_character_bonuses) и действуют весь забег:
@@ -15,12 +15,14 @@ class Character:
     name: str
     description: str
     sprite_path: str = "assets/characters/wizard.jpg"  # фолбэк-спрайт
+    starter_weapon_id: str = "magic_bullet"  # оружие старта забега
     innate_bonuses: dict[str, float] = field(default_factory=dict)
 
 
 CHARACTERS = [
     Character(
         id="barbarian",
+        starter_weapon_id="axe",
         name="Варвар",
         description="Бьёт сильнее и живуч, но неповоротлив",
         sprite_path="assets/characters/barbarian.png",
@@ -35,6 +37,7 @@ CHARACTERS = [
     ),
     Character(
         id="wizard",
+        starter_weapon_id="magic_bullet",
         name="Волшебник",
         description="Быстрые откаты, быстрый рост, крупнее заклинания",
         sprite_path="assets/characters/wizard.png",
@@ -47,6 +50,7 @@ CHARACTERS = [
     ),
     Character(
         id="rogue",
+        starter_weapon_id="knives",
         name="Разбойник",
         description="Критует чаще и лечится критами",
         sprite_path="assets/characters/rogue.png",
@@ -60,6 +64,7 @@ CHARACTERS = [
     ),
     Character(
         id="necromancer",
+        starter_weapon_id="scythe",
         name="Некромант",
         description="Живёт за счёт убитых, но хрупок",
         sprite_path="assets/characters/reaper.png",
@@ -100,3 +105,4 @@ CHARACTERS_LEGACY = [
         description="Архивный персонаж",
     ),
 ]
+

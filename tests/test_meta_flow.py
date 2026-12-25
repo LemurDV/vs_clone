@@ -8,34 +8,17 @@ from meta.save import MetaSave
 from meta.weapons import get_starter_weapon
 from ui.character_menu import CharacterMenu
 from ui.start_menu import StartMenu
-from ui.weapon_menu import WeaponMenu
-from weapons import AxeWeapon, MagicBulletWeapon, ScytheWeapon
+from weapons import AxeWeapon, KnifeWeapon, MagicBulletWeapon, ScytheWeapon
 
 
 def test_start_menu_builds_and_draws(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     menu = StartMenu(meta)
 
-    # 4 персонажа + 7 оружий пула + карусель сложности (3 кнопки)
-    # + старт + 3 мелких действия (инвентарь, магазин, разбор)
-    assert len(menu.buttons) == 18
+    # 4 персонажа + карусель сложности (3 кнопки)
+    # + старт + 2 мелких действия (инвентарь, разбор)
+    assert len(menu.buttons) == 10
     menu.draw(pygame.display.get_surface())
-
-
-def test_start_menu_locks_unowned_weapons(tmp_path):
-    meta = MetaSave(str(tmp_path / "meta_save.json"))
-    menu = StartMenu(meta)
-
-    # Ряд оружий: индексы 4..10, куплен только дефолт (пульки)
-    weapon_buttons = menu.buttons[4:11]
-    assert not weapon_buttons[0].disabled  # пульки куплены
-    assert all(button.disabled for button in weapon_buttons[1:])
-
-    # После покупки оружие разблокируется
-    meta.bank_gold(1000)
-    meta.buy_weapon("ring_of_fire")
-    menu._build_buttons()
-    assert not menu.buttons[5].disabled  # аура
 
 
 def test_character_selection(tmp_path):
@@ -51,21 +34,34 @@ def test_start_menu_selection_flow(tmp_path):
     menu = StartMenu(meta)
     menu.draw(pygame.display.get_surface())
 
-    # Дефолтный выбор: первый герой, магические пульки, лёгкая сложность
+    # Дефолтный выбор: первый герой, лёгкая сложность
     assert menu.selected_character is CHARACTERS[0]
-    assert menu.selected_weapon.id == "magic_bullet"
     assert menu.selected_difficulty == 1
 
-    menu._select_character(CHARACTERS[2])
-    menu._select_weapon(get_starter_weapon("scythe"))
+    menu._select_character(CHARACTERS[3])
     menu._step_difficulty(1)
     menu._step_difficulty(1)
     menu._start_run()
 
     character, weapon_class, tier = menu.result
-    assert character is CHARACTERS[2]
+    assert character is CHARACTERS[3]
     assert weapon_class is ScytheWeapon
     assert tier == 3
+
+
+def test_every_character_starts_with_own_weapon(tmp_path):
+    expected = (
+        ("barbarian", AxeWeapon),
+        ("wizard", MagicBulletWeapon),
+        ("rogue", KnifeWeapon),
+        ("necromancer", ScytheWeapon),
+    )
+    for character in CHARACTERS:
+        for character_id, weapon_class in expected:
+            if character.id == character_id:
+                game = Game(character=character)
+                weapon_names = list(game.player.weapons)
+                assert weapon_names == [weapon_class().name], character.id
 
 
 def test_start_menu_has_four_difficulties(tmp_path):
@@ -151,43 +147,7 @@ def test_every_character_can_take_any_owned_weapon(tmp_path):
         assert weapon_names == [AxeWeapon().name], character.id
 
 
-def test_run_defaults_to_magic_bullet(tmp_path):
-    game = Game()
+def test_run_defaults_to_character_weapon(tmp_path):
+    # Без явного оружия забег стартует с оружием героя
+    game = Game(character=CHARACTERS[1])  # волшебник -> пульки
     assert list(game.player.weapons) == [MagicBulletWeapon().name]
-
-
-def test_weapon_menu_buy_and_select(tmp_path):
-    meta = MetaSave(str(tmp_path / "meta_save.json"))
-    meta.bank_gold(1000)
-    menu = WeaponMenu(meta)
-    menu.draw(pygame.display.get_surface())
-
-    # Дефолтное оружие уже куплено и можно выбрать
-    assert not menu.buttons[0].disabled
-    menu._select(get_starter_weapon("magic_bullet"))
-    assert menu.result is MagicBulletWeapon
-
-
-def test_weapon_menu_buy_disabled_without_gold(tmp_path):
-    meta = MetaSave(str(tmp_path / "meta_save.json"))
-    menu = WeaponMenu(meta)
-    menu.draw(pygame.display.get_surface())
-
-    # кольцо не куплено и золота не хватает
-    assert not meta.is_weapon_owned("ring_of_fire")
-    assert menu.buttons[1].disabled
-    menu._buy(get_starter_weapon("ring_of_fire"))
-    assert not meta.is_weapon_owned("ring_of_fire")
-
-
-def test_weapon_menu_buys_weapon(tmp_path):
-    meta = MetaSave(str(tmp_path / "meta_save.json"))
-    meta.bank_gold(1000)
-    menu = WeaponMenu(meta)
-    menu.draw(pygame.display.get_surface())
-
-    menu._buy(get_starter_weapon("ring_of_fire"))
-    assert meta.is_weapon_owned("ring_of_fire")
-    assert meta.gold == 850
-    # После покупки кнопка стала кнопкой выбора
-    assert not menu.buttons[1].disabled

@@ -14,7 +14,6 @@ from settings import (
     PLAYER_SPEED,
     RED,
 )
-from systems.evolution_manager import WeaponEvolutionManager
 
 
 class Player(Entity):
@@ -22,7 +21,6 @@ class Player(Entity):
         self,
         x: int,
         y: int,
-        evolution_manager: WeaponEvolutionManager,
         sprite_path: str = "assets/characters/wizard.jpg",
     ):
         self.radius = 19
@@ -69,7 +67,6 @@ class Player(Entity):
         self.elements = []
         self.sprite = get_image(sprite_path, (40, 50))
 
-        self.evolution_manager = evolution_manager
         # Флаги повышения уровня: ждём выбор улучшения / есть необработанный левелап
         self.waiting_for_upgrade = False
         self.pending_level_up = False
@@ -167,17 +164,6 @@ class Player(Entity):
     def add_element(self, element):
         self.elements.append(element)
         element.apply(self)
-        self.check_weapon_evolutions()
-
-    def check_weapon_evolutions(self):
-        """Проверка и применение эволюций оружия"""
-        if not self.evolution_manager:
-            return
-
-        evolutions = self.evolution_manager.check_evolutions(self)
-
-        for weapon, recipe in evolutions:
-            self.evolution_manager.apply_evolution(self, weapon, recipe)
 
     def take_damage(self, amount):
         """Получение урона"""

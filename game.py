@@ -10,7 +10,7 @@ from entities.loot_notification import LootNotification
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
 from meta.items import apply_item_affixes
-from meta.weapons import DEFAULT_WEAPON_ID, get_starter_weapon
+from meta.weapons import get_starter_weapon
 from settings import (
     FPS,
     GEM_BLOOD,
@@ -24,7 +24,6 @@ from settings import (
 from systems.camera import Camera
 from systems.collision_system import CollisionSystem
 from systems.enemy_manager import EnemyManager
-from systems.evolution_manager import WeaponEvolutionManager
 from systems.loot_system import LootSystem
 from systems.particle_system import ParticleSystem
 from ui.base_hud import BaseHud
@@ -67,7 +66,7 @@ class Game:
         self.weapon_class = (
             weapon_class
             if weapon_class
-            else get_starter_weapon(DEFAULT_WEAPON_ID).weapon_class
+            else get_starter_weapon(self.character.starter_weapon_id).weapon_class
         )
         self.meta_save = meta_save
 
@@ -75,7 +74,6 @@ class Game:
         self.player = Player(
             x=SCREEN_WIDTH // 2,
             y=SCREEN_HEIGHT // 2,
-            evolution_manager=WeaponEvolutionManager(),
             sprite_path=self.character.sprite_path,
         )
         self.experience_orbs = []
@@ -149,7 +147,6 @@ class Game:
         gem_id, level = socketed
         element_class = GEM_ELEMENTS.get(gem_id)
         if element_class:
-            # add_element запускает и проверку эволюций
             self.player.add_element(element_class(level=level))
 
     def request_upgrade_menu(self):

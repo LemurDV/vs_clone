@@ -3,12 +3,15 @@ from typing import Type
 
 from weapons import (
     AxeWeapon,
+    FrostAuraWeapon,
     KnifeWeapon,
     LaserBeamWeapon,
     LightningBallWeapon,
     MagicBulletWeapon,
+    RailgunWeapon,
     RingOfFireWeapon,
     ScytheWeapon,
+    SpikeRingWeapon,
 )
 
 
@@ -74,6 +77,27 @@ STARTER_WEAPONS = [
         name="Лазерный луч",
         short_name="Лазер",
         weapon_class=LaserBeamWeapon,
+        cost=400,
+    ),
+    StarterWeapon(
+        id="spike_ring",
+        name="Шипастое кольцо",
+        short_name="Шипы",
+        weapon_class=SpikeRingWeapon,
+        cost=250,
+    ),
+    StarterWeapon(
+        id="frost_aura",
+        name="Морозная позёмка",
+        short_name="Позёмка",
+        weapon_class=FrostAuraWeapon,
+        cost=300,
+    ),
+    StarterWeapon(
+        id="railgun",
+        name="Рельсотрон",
+        short_name="Рельса",
+        weapon_class=RailgunWeapon,
         cost=400,
     ),
 ]

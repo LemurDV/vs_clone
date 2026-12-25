@@ -12,7 +12,7 @@ from weapons.weapon import Weapon, WeaponTypes
 
 
 class LaserBeamWeapon(Weapon):
-    WEAPON_TYPE = WeaponTypes.AURA
+    WEAPON_TYPE = WeaponTypes.BEAM
 
     def __init__(
         self,

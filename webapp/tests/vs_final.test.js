@@ -1,13 +1,13 @@
 /**
  * Итерация 5 «Выживача» (docs/design/vs_core_spec.md §15): статусы (стакки,
- * тики, DoT-убийства), элементы на попаданиях, эволюция косы, персонажи,
+ * тики, DoT-убийства), элементы на попаданиях, персонажи,
  * самоцветы/тряпки, гем-сокеты, предметы с аффиксами и блоб сейва v4.
  */
 import { describe, it, expect } from 'vitest'
 import {
   STATUS_SPEC, STATUS_COLORS, createStatus, applyStatus,
   ELEMENTS, GEM_IDS, GEM_DROP_CHANCES, CRIT_COLOR, DAMAGE_COLOR,
-  WEAPONS, EVOLUTIONS, checkEvolutions, weaponDamage, ELITE, ENEMY_TYPES,
+  WEAPONS, weaponDamage, ELITE, ENEMY_TYPES,
   availableUpgrades, rollScraps, rollGemDrop,
   ITEM_RARITIES, AFFIX_POOLS, AFFIX_RANGES, AFFIX_STAT_NAMES,
   EQUIPMENT_DROP_CHANCE_BY_TIER, NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER, ELITE_ITEM_DROPS_BY_TIER,
@@ -293,59 +293,8 @@ describe('Элементы: шансы и эффекты', () => {
   })
 })
 
-// ── Оружейные статусы и эволюция (§14) ─────────────────────────────────────
-describe('Косы-эволюции (§14.4)', () => {
-  it('статы кровавой и демонической косы', () => {
-    expect(WEAPONS.blood_scythe).toMatchObject({ level1: { damage: 15, cooldown: 1500, range: 150, angle: 379, swingMs: 600 } })
-    expect(WEAPONS.demonic_scythe).toMatchObject({ level1: { damage: 15, cooldown: 800, range: 150, angle: 190, swingMs: 900 } })
-  })
-
-  it('рецепты: коса+кровь → кровавая; огонь+кровь всё равно кровавая (первый рецепт)', () => {
-    expect(EVOLUTIONS).toEqual([
-      { base: 'scythe', result: 'blood_scythe', elements: ['blood'], level: 1 },
-      { base: 'scythe', result: 'demonic_scythe', elements: ['fire', 'blood'], level: 1 },
-    ])
-    const p = { weapons: { scythe: { key: 'scythe', level: 3, ...WEAPONS.scythe.level1 } }, elements: { fire: 1, blood: 2 } }
-    checkEvolutions(p)
-    expect(p.weapons.scythe).toMatchObject({ key: 'blood_scythe', level: 3, damage: 15 })
-    expect(p.weapons.blood_scythe).toBeUndefined()
-  })
-
-  it('без крови коса не эволюционирует', () => {
-    const p = { weapons: { scythe: { key: 'scythe', level: 1, ...WEAPONS.scythe.level1 } }, elements: { water: 1 } }
-    checkEvolutions(p)
-    expect(p.weapons.scythe.key).toBe('scythe')
-  })
-
-  it('в забеге: сокет-самоцвет на старте заменяет косу в том же слоте', () => {
-    const run = createRun(seqRand([]), { owned: ['scythe'], gem: { id: 'blood', level: 2 } })
-    run.player.weapons.scythe = { key: 'scythe', level: 3, ...WEAPONS.scythe.level1, lastAt: -Infinity }
-    addElement(run, 'blood', 2)
-    expect(run.player.weapons.scythe).toMatchObject({ key: 'blood_scythe', level: 3 })
-    expect(run.player.elements.blood).toBe(2)
-  })
-
-  it('кровавая коса в бою: конус бьёт всё в 150 пкс и вешает кровотечение', () => {
-    const run = createRun(seqRand([]))
-    const w = give(run, 'blood_scythe')
-    const p = run.player
-    const e = enemyAt(run, p.x + 120, p.y)
-    stepRun(run, 1)
-    expect(9999 - e.hp).toBe(15 + Math.floor(Math.trunc(p.baseDamage * p.damageMultiplier) / 2))
-    expect(e.effects.BLEED).toMatchObject({ damagePerTick: 2 })   // bleed_damage(1) × 2
-    expect(run.swings).toHaveLength(1)
-    expect(w.swingMs).toBe(600)
-  })
-
-  it('демоническая коса вешает и горение, и кровотечение', () => {
-    const run = createRun(seqRand([]))
-    give(run, 'demonic_scythe')
-    const e = enemyAt(run, run.player.x + 120, run.player.y)
-    stepRun(run, 1)
-    expect(e.effects.BLEED).toBeTruthy()
-    expect(e.effects.BURN).toMatchObject({ damagePerTick: 1 })
-  })
-
+// ── Ближний бой (§14.1) ────────────────────────────────────────────────────
+describe('Топор', () => {
   it('топор в бою: сектор бьёт за мёртвой зоной, вплотную и сзади не бьёт', () => {
     const run = bareRun(seqRand([]))
     give(run, 'axe')
@@ -577,11 +526,11 @@ describe('Предметы: редкости, пулы, ролл', () => {
     ])
   })
 
-  it('оранж ограничен пулом: оружие — 4 аффикса из 5, тело — 2 из 2', () => {
+  it('оранж ограничен пулом: оружие — 4 аффикса из 4, тело — 3 из 3', () => {
     const item = rollItem(seqRand([]), 'weapon', 'orange', 1)
     expect(item.affixes).toHaveLength(4)
     const item2 = rollItem(seqRand([]), 'body', 'orange', 1)
-    expect(item2.affixes).toHaveLength(2)   // пул тела всего 2 стата
+    expect(item2.affixes).toHaveLength(3)   // пул тела всего 3 стата
   })
 
   it('разбор сейв-записи: валидные данные проходят, битые бросают', () => {
@@ -884,6 +833,7 @@ describe('Стартовое оружие', () => {
   it('семь позиций с ценами, пуля по умолчанию своя', () => {
     expect(STARTER_WEAPONS.map((w) => w.id)).toEqual([
       'magic_bullet', 'ring_of_fire', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam',
+      'spike_ring', 'frost_aura', 'railgun',
     ])
     expect(STARTER_WEAPONS.find((w) => w.id === 'magic_bullet').cost).toBe(0)
     expect(STARTER_WEAPONS.find((w) => w.id === 'laser_beam').cost).toBe(400)
@@ -909,7 +859,6 @@ describe('Стартовое оружие', () => {
     expect(avail).toContain('scythe')
     expect(avail).not.toContain('ring_of_fire')
     expect(avail).toContain('magic_bullet')
-    expect(avail).not.toContain('blood_scythe')   // эволюции картами не выдаются
   })
 
   it('элита в забеге роняет самоцвет на Кошмаре (интеграция)', () => {

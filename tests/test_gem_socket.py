@@ -135,18 +135,17 @@ def test_run_without_socket_has_no_elements(tmp_path):
     assert game.player.elements == []
 
 
-def test_socketed_fire_enables_evolution(tmp_path):
+def test_socketed_fire_applies_to_run(tmp_path):
     meta = make_meta(tmp_path)
     meta.socket_gem("barbarian", GEM_FIRE)
     game = Game(character=BARBARIAN, meta_save=meta)
-    game.player.add_weapon(ScytheWeapon())
 
-    # Сокетный огонь учитывается эволюциями: огонь один - коса не эволюирует
-    assert "scythe" in game.player.weapons
-
-    game.player.add_element(BloodElement())
-    assert "blood_scythe" in game.player.weapons
-    assert "scythe" not in game.player.weapons
+    # Сокетный самоцвет даёт элемент забегу с самого старта
+    fires = [
+        e for e in game.player.elements if isinstance(e, FireElement)
+    ]
+    assert len(fires) == 1
+    assert fires[0].level == 1
 
 
 def test_socketed_toxic_applies_to_run(tmp_path):

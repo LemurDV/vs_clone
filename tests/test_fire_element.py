@@ -9,7 +9,7 @@ from settings import (
     fire_burn_damage_ratio,
 )
 from systems.effect_manager import EffectType
-from weapons import AxeWeapon, DemonicScytheWeapon
+from weapons import AxeWeapon, LightningBallWeapon
 
 
 def make_game_with_fire(level: int = 1):
@@ -119,11 +119,11 @@ def test_fire_does_not_restack_burning_enemy():
 def test_weapon_own_burn_chance_keeps_default_base_damage():
     game = Game()  # без элемента огня
     enemy = make_living_enemy()
-    scythe = DemonicScytheWeapon()
-    game.player.add_weapon(scythe)
+    ball = LightningBallWeapon(causes_burn_chance=1.0)
+    game.player.add_weapon(ball)
 
     with patch("random.random", return_value=0.0):
-        hit_enemy(game, enemy, scythe)
+        hit_enemy(game, enemy, ball)
 
     effect = enemy.active_effects[EffectType.BURN]
     assert effect.damage_per_tick == 1  # прежнее поведение оружия

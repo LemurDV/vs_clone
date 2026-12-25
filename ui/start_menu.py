@@ -1,10 +1,9 @@
 from assets.cache import get_image
 from meta.characters import CHARACTERS
-from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS
+from meta.weapons import get_starter_weapon
 from settings import ITEM_RARITIES, SCREEN_WIDTH
 from ui.button_menu import ButtonMenu
 from ui.inventory_menu import InventoryMenu
-from ui.weapon_menu import WeaponMenu
 
 
 # Варианты сложности: стартовый тир врагов в забеге
@@ -27,16 +26,8 @@ CHARACTERS_X = SCREEN_WIDTH // 2 - (
 ) // 2
 CHARACTER_GRID_Y = 150
 
-WEAPON_CELL_WIDTH = 96
-WEAPON_CELL_GAP = 6
-WEAPONS_X = SCREEN_WIDTH // 2 - (
-    len(STARTER_WEAPONS) * WEAPON_CELL_WIDTH
-    + (len(STARTER_WEAPONS) - 1) * WEAPON_CELL_GAP
-) // 2
-WEAPONS_Y = 232
-
 # Карусель сложности: [<] название [>]
-DIFFICULTY_Y = 314
+DIFFICULTY_Y = 236
 ARROW_WIDTH = 44
 DIFFICULTY_LABEL_WIDTH = 220
 DIFFICULTY_GAP = 10
@@ -45,17 +36,17 @@ DIFFICULTY_X = SCREEN_WIDTH // 2 - (
 ) // 2
 
 # Большая кнопка старта забега
-START_Y = 388
+START_Y = 310
 START_WIDTH = 260
 START_HEIGHT = 52
 
-# Нижний ряд мелких действий: инвентарь, магазин, настройка разбора
-SMALL_Y = 468
+# Нижний ряд мелких действий: инвентарь, настройка разбора
+SMALL_Y = 392
 SMALL_WIDTH = 170
 SMALL_HEIGHT = 30
 SMALL_GAP = 14
 SMALL_X = SCREEN_WIDTH // 2 - (
-    3 * SMALL_WIDTH + 2 * SMALL_GAP
+    2 * SMALL_WIDTH + SMALL_GAP
 ) // 2
 
 AUTO_SALVAGE_LABELS = {
@@ -106,7 +97,7 @@ class AutoSalvageMenu(ButtonMenu):
 
 
 class StartMenu(ButtonMenu):
-    """Начало игры: персонаж, стартовое оружие, сложность - и в бой"""
+    """Начало игры: персонаж (со своим стартовым оружием), сложность - и в бой"""
 
     def __init__(self, meta_save):
         super().__init__("VAMPIRE SURVIVORS CLONE")
@@ -116,17 +107,8 @@ class StartMenu(ButtonMenu):
         self.app_running = True
         self.gold_label = f"Золото: {meta_save.gold}"
         self.selected_character = CHARACTERS[0]
-        self.selected_weapon = self._find_owned_weapon(DEFAULT_WEAPON_ID)
         self.selected_difficulty = 1
         self._build_buttons()
-
-    def _find_owned_weapon(self, weapon_id):
-        for weapon in STARTER_WEAPONS:
-            if weapon.id == weapon_id and self.meta_save.is_weapon_owned(
-                weapon.id
-            ):
-                return weapon
-        return STARTER_WEAPONS[0]
 
     def _build_buttons(self):
         self.gold_label = f"Золото: {self.meta_save.gold}"
@@ -144,22 +126,6 @@ class StartMenu(ButtonMenu):
                     lambda selected=character: self._select_character(selected),
                     selected=self.selected_character is character,
                     icon=get_image(character.sprite_path, (30, 38)),
-                )
-            )
-
-        # Оружия пула; некупленные серые и заблокированы
-        for index, weapon in enumerate(STARTER_WEAPONS):
-            owned = self.meta_save.is_weapon_owned(weapon.id)
-            self.buttons.append(
-                self.make_button(
-                    WEAPONS_X + index * (WEAPON_CELL_WIDTH + WEAPON_CELL_GAP),
-                    WEAPONS_Y,
-                    WEAPON_CELL_WIDTH,
-                    CELL_HEIGHT,
-                    weapon.short_name,
-                    lambda selected=weapon: self._select_weapon(selected),
-                    disabled=not owned,
-                    selected=self.selected_weapon is weapon,
                 )
             )
 
@@ -211,7 +177,6 @@ class StartMenu(ButtonMenu):
         # Нижний ряд мелких действий
         actions = [
             ("Инвентарь", self._open_inventory),
-            ("Магазин оружий", self._open_weapon_shop),
             ("Разбор", self._open_auto_salvage),
         ]
         for index, (label, on_click) in enumerate(actions):
@@ -243,14 +208,12 @@ class StartMenu(ButtonMenu):
         self.selected_character = character
         self._build_buttons()
 
-    def _select_weapon(self, weapon):
-        self.selected_weapon = weapon
-        self._build_buttons()
-
     def _start_run(self):
         self.result = (
             self.selected_character,
-            self.selected_weapon.weapon_class,
+            get_starter_weapon(
+                self.selected_character.starter_weapon_id
+            ).weapon_class,
             self.selected_difficulty,
         )
         self.active = False
@@ -261,16 +224,6 @@ class StartMenu(ButtonMenu):
             self.app_running = False
             self.active = False
             return
-        self._build_buttons()
-
-    def _open_weapon_shop(self):
-        if not WeaponMenu(self.meta_save).run():
-            self.app_running = False
-            self.active = False
-            return
-        self.selected_weapon = self._find_owned_weapon(
-            self.selected_weapon.id
-        )
         self._build_buttons()
 
     def _open_auto_salvage(self):

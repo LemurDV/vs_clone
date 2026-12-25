@@ -1,13 +1,14 @@
 from dataclasses import dataclass
 from enum import Enum
 
-from settings import BLEED, BURN, POISON
+from settings import BLEED, BURN, LIGHT_BLUE, POISON
 
 
 class EffectType(Enum):
     BLEED = "bleed"
     POISON = "poison"
     BURN = "burn"
+    SLOW = "slow"
 
 
 @dataclass
@@ -23,6 +24,8 @@ class StatusEffect:
     last_tick_time: int = 0
     start_time: int = 0
     active: bool = True
+    # Множитель скорости передвижения (SLOW: 0.6 - враг ползёт)
+    speed_factor: float = 1.0
 
 
 class EffectManager:
@@ -74,4 +77,22 @@ class EffectManager:
             tick_interval=500,
             duration=8_000,
             color=BURN,
+        )
+
+    @staticmethod
+    def create_slow_effect(speed_factor: float, duration: int):
+        """Замедление: урона не наносит, гасит скорость передвижения.
+
+        Не стакается (max_stack_count = 1): попадание в зону
+        замедления обновляет только длительность.
+        """
+        return StatusEffect(
+            effect_type=EffectType.SLOW,
+            damage_per_tick=0,
+            max_damage_per_tick=0,
+            max_stack_count=1,
+            tick_interval=duration,
+            duration=duration,
+            color=LIGHT_BLUE,
+            speed_factor=speed_factor,
         )

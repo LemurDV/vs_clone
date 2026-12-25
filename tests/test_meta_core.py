@@ -5,7 +5,6 @@ from meta.characters import CHARACTERS, CHARACTERS_LEGACY
 from meta.save import MetaSave
 from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
 from settings import LEVEL_UP_HEAL_PERCENT
-from systems.evolution_manager import WeaponEvolutionManager
 
 
 def test_clean_save_has_zeroes(tmp_path):
@@ -26,12 +25,12 @@ def test_bank_gold_persists(tmp_path):
 
 
 def test_player_has_no_default_regeneration():
-    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    player = Player(x=100, y=100)
     assert player.hp_regen == 0
 
 
 def test_level_up_keeps_max_health_and_heals_part():
-    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    player = Player(x=100, y=100)
     max_health = player.max_health
 
     player.health = 40
@@ -42,7 +41,7 @@ def test_level_up_keeps_max_health_and_heals_part():
 
 
 def test_level_up_does_not_overheal():
-    player = Player(x=100, y=100, evolution_manager=WeaponEvolutionManager())
+    player = Player(x=100, y=100)
     player.health = player.max_health
     player.level_up()
 
