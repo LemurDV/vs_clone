@@ -24,12 +24,12 @@ ITEM_RARITY_IDS = {rarity.id for rarity in ITEM_RARITIES}
 # Пулы статов для аффиксов по слотам: атака - в оружейных слотах,
 # живучесть/мобильность - в броневых
 AFFIX_POOLS = {
-    "weapon": ["base_damage", "crit_chance", "crit_damage", "attack_size", "vampire"],
+    "weapon": ["base_damage", "crit_chance", "crit_damage", "attack_size"],
     "gloves": ["base_damage", "crit_chance", "crit_damage"],
-    "bracers": ["crit_chance", "crit_damage", "attack_size"],
-    "helmet": ["cooldown", "max_health", "crit_chance", "hp_regen", "exp_gain"],
+    "bracers": ["crit_chance", "crit_damage", "attack_size", "vampire"],
+    "helmet": ["cooldown", "max_health", "crit_chance", "hp_regen"],
     "shoulders": ["attack_size", "max_health", "cooldown"],
-    "body": ["max_health", "hp_regen"],
+    "body": ["max_health", "hp_regen", "exp_gain"],
     "legs": ["max_health", "speed", "hp_regen"],
     "boots": ["max_health", "speed", "magnet", "coin_luck"],
 }
