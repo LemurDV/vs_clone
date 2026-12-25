@@ -189,18 +189,36 @@ export const WEAPONS = {
       w.cooldown = Math.max(700, w.cooldown - 30)
     },
   },
-  // §14.4: эволюции косы — в пуле карт не участвуют, уровень не растёт
-  blood_scythe: {
-    name: 'Кровавая коса', unit: 'коса', maxLevel: 1,
-    level1: { damage: 15, cooldown: 1500, range: 150, angle: 379, swingMs: 600 },
-    bleedChance: 1,
-    levelUp() {},
+  // §14.1: шипы крутятся по орбите вокруг игрока, контактный урон
+  // с пер-враговыми воротами hitInterval; боезапас добавляет шипы
+  spike_ring: {
+    name: 'Шипы', unit: 'шип', maxLevel: 5,
+    level1: { damage: 4, cooldown: 800, count: 2, orbit: 60, spikeRadius: 7, rotationMs: 2500, hitInterval: 800 },
+    levelUp(w) {
+      w.damage += 2
+      w.count += 1
+      if (w.level % 2 === 0) w.orbit += 5
+    },
   },
-  demonic_scythe: {
-    name: 'Демоническая коса', unit: 'коса', maxLevel: 1,
-    level1: { damage: 15, cooldown: 800, range: 150, angle: 190, swingMs: 900 },
-    bleedChance: 1, burnChance: 1,
-    levelUp() {},
+  // §14.1: поле замедления вокруг игрока, внутри — микро-зоны урона
+  frost_aura: {
+    name: 'Позёмка', unit: 'зона', maxLevel: 5,
+    level1: { damage: 3, cooldown: 800, slowRadius: 90, slowFactor: 0.6, slowMs: 1000, zoneRadius: 24, zoneLifetimeMs: 2000, spawnMs: 1200, maxZones: 2 },
+    levelUp(w) {
+      w.damage += 1
+      w.slowRadius += 10
+      if (w.level % 2 === 0) w.maxZones += 1
+    },
+  },
+  // §14.2: мгновенный пробивающий луч в ближайшего врага, урон всем
+  // на линии; второй луч — на последнем уровне
+  railgun: {
+    name: 'Рельсотрон', unit: 'луч', maxLevel: 5,
+    level1: { damage: 12, cooldown: 2500, count: 1, length: 600, width: 6, beamMs: 200 },
+    levelUp(w) {
+      w.damage += 4
+      if (w.level % 3 === 0) w.width += 1
+    },
   },
 }
 
@@ -214,6 +232,9 @@ const DELTA_PARTS = [
   ['count', (d, spec) => `+${d} ${spec.unit}`],
   ['maxDist', (d) => `+${d} пкс`],
   ['radius', (d) => `+${d} радиуса`],
+  ['slowRadius', (d) => `+${d} радиуса`],
+  ['orbit', (d) => `+${d} орбиты`],
+  ['maxZones', (d) => `+${d} зоны`],
   ['length', (d) => `+${d} длины`],
   ['width', (d) => `+${d} ширины`],
   ['range', (d) => `+${d} пкс`],
@@ -269,6 +290,9 @@ export const UPGRADES = [
   { key: 'laser_beam', kind: 'weapon' },
   { key: 'lightning_ball', kind: 'weapon' },
   { key: 'scythe', kind: 'weapon' },
+  { key: 'spike_ring', kind: 'weapon' },
+  { key: 'frost_aura', kind: 'weapon' },
+  { key: 'railgun', kind: 'weapon' },
   { key: 'damage', kind: 'passive', name: 'Урон', max: 5, delta: '+1 урона', apply: (p) => { p.baseDamage += 1 } },
   { key: 'health', kind: 'passive', name: 'Здоровье', max: 5, delta: '+20 HP', apply: (p) => { p.maxHp += 20; p.hp = p.maxHp } },
   { key: 'magnet', kind: 'passive', name: 'Магнит', max: 5, delta: '+50 радиуса', apply: (p) => { p.magnet += 50 } },
@@ -290,9 +314,12 @@ export const STATUS_SPEC = {
   BLEED: { tickInterval: 2000, duration: 14000, maxStacks: 3 },
   POISON: { tickInterval: 1000, duration: 10000, maxStacks: 5 },
   BURN: { tickInterval: 500, duration: 8000, maxStacks: 4 },
+  // замедление: урона нет, гасит скорость передвижения (effect_manager.py)
+  SLOW: { tickInterval: 1000, duration: 1000, maxStacks: 1, slowFactor: 0.6 },
 }
 export const STATUS_COLORS = {
   BLEED: [140, 20, 30], POISON: [180, 255, 0], BURN: [255, 120, 0],
+  SLOW: [100, 200, 255],
 }
 
 export function createStatus(type, damagePerTick, now = 0) {
@@ -400,12 +427,12 @@ export const ITEM_RARITIES = {
 // Диапазоны в основном пересекающиеся: удачливый белый ≈ неудачливый синий
 // Пулы: атака - в оружейных слотах, живучесть/мобильность - в броневых
 export const AFFIX_POOLS = {
-  weapon: ['base_damage', 'crit_chance', 'crit_damage', 'attack_size', 'vampire'],
+  weapon: ['base_damage', 'crit_chance', 'crit_damage', 'attack_size'],
   gloves: ['base_damage', 'crit_chance', 'crit_damage'],
-  bracers: ['crit_chance', 'crit_damage', 'attack_size'],
-  helmet: ['cooldown', 'max_health', 'crit_chance', 'hp_regen', 'exp_gain'],
+  bracers: ['crit_chance', 'crit_damage', 'attack_size', 'vampire'],
+  helmet: ['cooldown', 'max_health', 'crit_chance', 'hp_regen'],
   shoulders: ['attack_size', 'max_health', 'cooldown'],
-  body: ['max_health', 'hp_regen'],
+  body: ['max_health', 'hp_regen', 'exp_gain'],
   legs: ['max_health', 'speed', 'hp_regen'],
   boots: ['max_health', 'speed', 'magnet', 'coin_luck'],
 }
@@ -608,26 +635,6 @@ export function weightedRarity(rand, weights) {
     if (roll < 0) return key
   }
   return keys[keys.length - 1]
-}
-
-// ── Эволюции (§14.4, evolution_manager.py) ─────────────────────────────────
-// Порядок как в исходнике: первый подходящий рецепт побеждает; demonic
-// существует в коде источника, но недостижим (blood всегда раньше).
-export const EVOLUTIONS = [
-  { base: 'scythe', result: 'blood_scythe', elements: ['blood'], level: 1 },
-  { base: 'scythe', result: 'demonic_scythe', elements: ['fire', 'blood'], level: 1 },
-]
-
-export function checkEvolutions(player) {
-  for (const rec of EVOLUTIONS) {
-    const w = player.weapons[rec.base]
-    if (!w || w.level < rec.level) continue
-    if (!rec.elements.every((el) => player.elements[el] !== undefined)) continue
-    // свежий результат со своими статами, от базы остаётся только уровень
-    player.weapons[rec.base] = { key: rec.result, level: w.level, ...WEAPONS[rec.result].level1 }
-    return rec.result
-  }
-  return null
 }
 
 export function randInt(rand, a, b) {

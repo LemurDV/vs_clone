@@ -1,10 +1,10 @@
 /**
- * Опции забега из стартового меню (start_menu.py, weapon_menu.py):
- * выбор стартового оружия и авторазбор редкостей при подборе (§15.5, §15.9).
+ * Опции забега из стартового меню (start_menu.py):
+ * стартовое оружие героя и авторазбор редкостей при подборе (§15.5, §15.9).
  */
 import { describe, it, expect } from 'vitest'
 import { SALVAGE_REWARDS, ITEM_RARITIES, WEAPONS } from '../logic.js'
-import { migrateBlob, STARTER_WEAPONS, MATERIALS } from '../meta.js'
+import { migrateBlob, CHARACTERS, MATERIALS } from '../meta.js'
 import { createRun, stepRun, killEnemy } from '../run.js'
 
 function seqRand(values) {
@@ -12,29 +12,36 @@ function seqRand(values) {
   return () => (queue.length ? queue.shift() : 0.99)
 }
 
-describe('Стартовое оружие (weapon_menu.py, start_menu.py:186-205)', () => {
-  it('выбранное купленное оружие выдаётся вместо дефолта', () => {
-    const run = createRun(seqRand([]), { owned: ['magic_bullet', 'axe'], startWeapon: 'axe' })
+describe('Стартовое оружие героя (meta/characters.py starter_weapon_id)', () => {
+  it('у каждого героя своё стартовое оружие', () => {
+    expect(Object.fromEntries(CHARACTERS.map((c) => [c.id, c.starterWeapon]))).toEqual({
+      barbarian: 'axe',
+      wizard: 'magic_bullet',
+      rogue: 'knives',
+      necromancer: 'scythe',
+    })
+  })
+
+  it('герой стартует со своим оружием', () => {
+    const run = createRun(seqRand([]), { characterId: 'barbarian' })
     expect(run.player.weapons.axe).toMatchObject({ key: 'axe', level: 1, ...WEAPONS.axe.level1 })
     expect(run.player.weapons.magic_bullet).toBeUndefined()
   })
 
-  it('неизвестный ключ — дефолт magic_bullet (weapons.py:62)', () => {
-    const run = createRun(seqRand([]), { startWeapon: 'sword_of_doom' })
+  it('явное startWeapon сильнее оружия героя', () => {
+    const run = createRun(seqRand([]), { characterId: 'barbarian', startWeapon: 'magic_bullet' })
     expect(run.player.weapons.magic_bullet).toBeTruthy()
+    expect(run.player.weapons.axe).toBeUndefined()
   })
 
-  it('без опции — дефолт magic_bullet', () => {
+  it('неизвестный ключ — стартовое оружие героя', () => {
+    const run = createRun(seqRand([]), { characterId: 'rogue', startWeapon: 'sword_of_doom' })
+    expect(run.player.weapons.knives).toBeTruthy()
+  })
+
+  it('без опции и героя — дефолт magic_bullet', () => {
     const run = createRun(seqRand([]))
     expect(run.player.weapons.magic_bullet).toBeTruthy()
-  })
-
-  it('STARTER_WEAPONS — короткие имена как в meta/weapons.py', () => {
-    const shorts = Object.fromEntries(STARTER_WEAPONS.map((w) => [w.id, w.short_name]))
-    expect(shorts).toEqual({
-      magic_bullet: 'Пульки', ring_of_fire: 'Кольцо', axe: 'Топор', scythe: 'Коса',
-      knives: 'Ножи', lightning_ball: 'Молнии', laser_beam: 'Лазер',
-    })
   })
 })
 

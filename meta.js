@@ -9,22 +9,22 @@ import {
 // ── Персонажи (§15.4, meta/characters.py) — все четыре свои ────────────────
 export const CHARACTERS = [
   {
-    id: 'barbarian', name: 'Варвар', sprite: 'barbarian.png',
+    id: 'barbarian', name: 'Варвар', sprite: 'barbarian.png', starterWeapon: 'axe',
     delta: '+урон · +крит. урон · +HP · +реген · −скорость',
     bonuses: { baseDamage: 1, critDamage: 0.3, maxHp: 15, hp: 15, hpRegen: 1, speed: -0.2 },
   },
   {
-    id: 'wizard', name: 'Волшебник', sprite: 'wizard.png',
+    id: 'wizard', name: 'Волшебник', sprite: 'wizard.png', starterWeapon: 'magic_bullet',
     delta: '−откат · +опыт · +размер',
     bonuses: { cooldownMult: -0.1, expBoost: 0.2, sizeMult: 0.1 },
   },
   {
-    id: 'rogue', name: 'Разбойник', sprite: 'rogue.png',
+    id: 'rogue', name: 'Разбойник', sprite: 'rogue.png', starterWeapon: 'knives',
     delta: '+крит · лечение критом · +скорость · +магнит · +монеты',
     bonuses: { critChance: 0.1, critVampire: 1, speed: 0.4, magnet: 25, coinMult: 0.1 },
   },
   {
-    id: 'necromancer', name: 'Некромант', sprite: 'necromancer.png',
+    id: 'necromancer', name: 'Некромант', sprite: 'necromancer.png', starterWeapon: 'scythe',
     delta: '+вампиризм · −HP · +магнит',
     bonuses: { vampire: 1, maxHp: -10, hp: -10, magnet: 15 },
   },
@@ -51,6 +51,9 @@ export const STARTER_WEAPONS = [
   { id: 'knives', name: 'Метательные ножи', short_name: 'Ножи', cost: 150 },
   { id: 'lightning_ball', name: 'Шар молний', short_name: 'Молнии', cost: 300 },
   { id: 'laser_beam', name: 'Лазерный луч', short_name: 'Лазер', cost: 400 },
+  { id: 'spike_ring', name: 'Шипастое кольцо', short_name: 'Шипы', cost: 250 },
+  { id: 'frost_aura', name: 'Морозная позёмка', short_name: 'Позёмка', cost: 300 },
+  { id: 'railgun', name: 'Рельсотрон', short_name: 'Рельса', cost: 400 },
 ]
 export const WEAPON_IDS = STARTER_WEAPONS.map((w) => w.id)
 
