@@ -1,10 +1,11 @@
 import pygame
+from unittest.mock import patch
 
 from entities.enemies import BatEnemy
 from game import Game
 from settings import FROST_SLOW_FACTOR
 from systems.effect_manager import EffectType
-from weapons.frost_aura_weapon import FrostAuraWeapon
+from weapons.frost_aura_weapon import FrostAuraWeapon, FrostZone
 from weapons.railgun_weapon import RailgunWeapon
 from weapons.spike_ring_weapon import SpikeRingWeapon
 
@@ -115,20 +116,28 @@ def test_slow_expires_after_leaving_field():
     assert enemy.speed_factor() == 1.0
 
 
-def test_frost_zone_spawns_and_ticks_damage():
+def test_frost_zone_first_tick_immediate():
+    now = pygame.time.get_ticks()
+    zone = FrostZone(x=0, y=0, now=now)
+    assert zone.can_damage(now)
+
+
+def test_frost_zone_spawns_on_enemy_and_ticks_same_frame():
     game = Game()
     frost = make_frost_arena(game)
     player = game.player
+    enemy = add_enemy(game, player.rect.centerx + 50, player.rect.centery)
     frost.last_spawn_time = -10_000
 
-    frost.update(game)
+    with patch("weapons.frost_aura_weapon.random") as mock_random:
+        mock_random.random.return_value = 0.0  # шанс таргетинга выпал
+        mock_random.choice.return_value = enemy
+        frost.update(game)
+
     assert frost.zones, "зона не заспавнилась"
-
     zone = frost.zones[0]
-    zone.last_damage_time = -10_000  # тик урона сразу
-    enemy = add_enemy(game, int(zone.x), int(zone.y))
-
-    frost.update(game)
+    assert (zone.x, zone.y) == (enemy.rect.centerx, enemy.rect.centery)
+    # Зона бьёт в том же кадре, где заспавнилась
     assert enemy in frost.hit_enemies
 
 

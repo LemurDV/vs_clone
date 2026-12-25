@@ -386,6 +386,18 @@ describe('Позёмка в забеге', () => {
     expect(far.hp).toBe(9999)
   })
 
+  it('зона спавнится на враге в поле и бьёт сразу при спавне', () => {
+    const run = bareRun(seqRand([0, 0]))
+    const w = give(run, 'frost_aura')
+    const p = run.player
+    const e = enemyAt(run, p.x + 30, p.y)
+    const far = enemyAt(run, p.x + 200, p.y)
+    stepRun(run, 1)
+    const dmg = weaponDamage(w, p)
+    expect(9999 - e.hp).toBe(dmg)
+    expect(far.hp).toBe(9999)
+  })
+
   it('зона умирает по zoneLifetimeMs', () => {
     const run = bareRun(seqRand([]))
     const w = give(run, 'frost_aura')

@@ -464,7 +464,8 @@
         "zoneRadius": 24,
         "zoneLifetimeMs": 2000,
         "spawnMs": 1200,
-        "maxZones": 2
+        "maxZones": 2,
+        "enemyTargetChance": 0.5
       }
     },
     "railgun": {

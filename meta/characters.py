@@ -92,7 +92,7 @@ CHARACTERS = [
     ),
     Character(
         id="artificer",
-        starter_weapon_id="laser_beam",
+        starter_weapon_id="railgun",
         name="Артифекс",
         description="Стакает лучи и жмёт откаты, но хрупок",
         sprite_path="assets/characters/wizard.png",  # TODO: заменить на свою артку

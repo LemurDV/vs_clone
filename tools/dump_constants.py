@@ -408,6 +408,7 @@ def weapons():
                 "zoneLifetimeMs": frost.zone_lifetime,
                 "spawnMs": frost.zone_spawn_interval,
                 "maxZones": frost.max_zones,
+                "enemyTargetChance": frost.enemy_target_chance,
             },
         },
         "railgun": {

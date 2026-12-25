@@ -636,9 +636,25 @@ function updateAreaWeapons(state) {
     frost.zones ??= []
     if (frost.zones.length < frost.maxZones && state.t - (frost.lastSpawn ?? -Infinity) > frost.spawnMs) {
       frost.lastSpawn = state.t
-      const angle = state.rand() * Math.PI * 2
-      const d = fieldR * Math.sqrt(state.rand())
-      frost.zones.push({ x: p.x + Math.cos(angle) * d, y: p.y + Math.sin(angle) * d, at: state.t, lastTick: state.t })
+      // С шансом enemyTargetChance зона встаёт на случайного врага в поле,
+      // иначе - в случайную точку поля
+      let zx, zy
+      if (state.rand() < frost.enemyTargetChance) {
+        const inField = state.enemies.filter((e) => e.hp > 0 && dist(e, p) <= fieldR)
+        if (inField.length) {
+          const target = inField[Math.floor(state.rand() * inField.length)]
+          zx = target.x
+          zy = target.y
+        }
+      }
+      if (zx === undefined) {
+        const angle = state.rand() * Math.PI * 2
+        const d = fieldR * Math.sqrt(state.rand())
+        zx = p.x + Math.cos(angle) * d
+        zy = p.y + Math.sin(angle) * d
+      }
+      // lastTick: -Infinity - зона бьёт сразу при спавне
+      frost.zones.push({ x: zx, y: zy, at: state.t, lastTick: -Infinity })
     }
     frost.zones = frost.zones.filter((z) => state.t - z.at <= frost.zoneLifetimeMs)
     for (const z of frost.zones) {

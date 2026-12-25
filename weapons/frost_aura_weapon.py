@@ -13,6 +13,7 @@ from settings import (
     FROST_SLOW_FACTOR,
     FROST_SLOW_RADIUS,
     FROST_ZONE_DAMAGE,
+    FROST_ZONE_ENEMY_TARGET_CHANCE,
     FROST_ZONE_LIFETIME,
     FROST_ZONE_RADIUS,
     FROST_ZONE_SPAWN_INTERVAL,
@@ -31,7 +32,8 @@ class FrostZone:
         self.x = x
         self.y = y
         self.born_time = now
-        self.last_damage_time = now
+        # Зона бьёт сразу при спавне: первый тик урона в том же кадре
+        self.last_damage_time = now - FROST_ZONE_TICK - 1
 
     def expired(self, now: int) -> bool:
         return now - self.born_time > FROST_ZONE_LIFETIME
@@ -75,6 +77,7 @@ class FrostAuraWeapon(Weapon):
         self.zone_spawn_interval = FROST_ZONE_SPAWN_INTERVAL
         self.max_zones = FROST_MAX_ZONES
         self.zone_tick = FROST_ZONE_TICK
+        self.enemy_target_chance = FROST_ZONE_ENEMY_TARGET_CHANCE
         self.zones: list[FrostZone] = []
         self.last_spawn_time = 0
         self.effect_manager = EffectManager()
@@ -90,7 +93,7 @@ class FrostAuraWeapon(Weapon):
         now = pygame.time.get_ticks()
 
         self._apply_slow(game, player)
-        self._spawn_zones(now, player)
+        self._spawn_zones(game, now, player)
         self._damage_zones(game, now)
 
     def _apply_slow(self, game, player):
@@ -113,22 +116,45 @@ class FrostAuraWeapon(Weapon):
                 )
             )
 
-    def _spawn_zones(self, now, player):
-        """Периодический спавн зоны в случайной точке поля"""
+    def _spawn_zones(self, game, now, player):
+        """Периодический спавн зоны: с шансом на случайном враге в поле,
+        иначе в случайной точке поля"""
         if len(self.zones) >= self.max_zone_count():
             return
         if now - self.last_spawn_time <= self.zone_spawn_interval:
             return
         self.last_spawn_time = now
+        x, y = self._pick_zone_position(game, player)
+        self.zones.append(FrostZone(x=x, y=y, now=now))
+
+    def _pick_zone_position(self, game, player):
+        """Позиция новой зоны: приоритет - случайный враг в поле"""
+        if random.random() < self.enemy_target_chance:
+            enemies = self._enemies_in_field(game, player)
+            if enemies:
+                enemy = random.choice(enemies)
+                return enemy.rect.centerx, enemy.rect.centery
         angle = random.random() * 2 * math.pi
         radius = self.slow_radius * math.sqrt(random.random())
-        self.zones.append(
-            FrostZone(
-                x=player.rect.centerx + math.cos(angle) * radius,
-                y=player.rect.centery + math.sin(angle) * radius,
-                now=now,
-            )
+        return (
+            player.rect.centerx + math.cos(angle) * radius,
+            player.rect.centery + math.sin(angle) * radius,
         )
+
+    def _enemies_in_field(self, game, player):
+        """Живые враги внутри поля замедления (grid даёт кандидатов)"""
+        reach = self.slow_radius + ENEMY_HALF_SIZE_MARGIN
+        grid = game.enemy_manager.spatial_grid
+        return [
+            enemy
+            for enemy in grid.query(
+                player.rect.centerx, player.rect.centery, reach
+            )
+            if enemy.active
+            and (enemy.rect.centerx - player.rect.centerx) ** 2
+            + (enemy.rect.centery - player.rect.centery) ** 2
+            <= self.slow_radius**2
+        ]
 
     def _damage_zones(self, game, now):
         """Тик урона зон: враги в зоне идут в hit_enemies"""
