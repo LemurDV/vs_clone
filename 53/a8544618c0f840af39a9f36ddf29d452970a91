@@ -1,0 +1,63 @@
+meta/characters.py
+  s_615a53919bd814::t_ae8d309b225d58 6,18,25,40,53,67,108
+settings/__init__.py
+  s_e91e29c0ac0d35::t_51b97ae50f5b80 149-160,178-185,192-199,201,207,210
+tests/test_elements.py
+  s_e91e29c0ac0d35::t_79c9b38b7756ac 22,173-174
+tests/test_fire_element.py
+  s_e91e29c0ac0d35::t_602ac67dd78aef 12,122-123,126
+tests/test_gem_socket.py
+  s_e91e29c0ac0d35::t_dab68d175cf5fa 138,143-148
+tests/test_item_stats.py
+  s_e91e29c0ac0d35::t_1181b992d910ab 28,36,45,53,61,69,78,94,102,110,118,126,141,144,158,166,172
+tests/test_meta_core.py
+  s_e91e29c0ac0d35::t_18fd73f674b1ca 28,33,44
+tools/dump_constants.py
+  s_e91e29c0ac0d35::t_2a84ff212fb4aa 110,119,246-248,255,282,287,290,301-303,316-318,385-424,500-502
+weapons/__init__.py
+  s_e91e29c0ac0d35::t_fb0c181d28a8c7 2,7,10,16,21-23
+webapp/logic.js
+  s_6f644bda1d3e47::t_9803f5c59c7f46 192-211,213-221,235-237,293-295,317-318,322,430,432-433,435
+webapp/meta.js
+  s_6f644bda1d3e47::t_11e6e06e716819 12,17,22,27,54-56
+webapp/parity.json
+  s_e91e29c0ac0d35::t_e5785a93b23775 314-319,442-444,446-457,459,461-480,522-533,555-556,558-564
+webapp/run.js
+  s_6f644bda1d3e47::t_f37028522adb1d 10,17,39-40,44,81,95-98,105,115,479,498,603-673,789-790,957
+webapp/scene.js
+  s_6f644bda1d3e47::t_a9c0e40e1cc803 264-288,332-340
+webapp/tests/vs_parity.test.js
+  s_e91e29c0ac0d35::t_595c14cb5f93b9 27,160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "53a8544618c0f840af39a9f36ddf29d452970a91",
+  "prompts": {},
+  "sessions": {
+    "s_615a53919bd814": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d539a9ed3ffegJM7jUbCd930fY",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_6f644bda1d3e47": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d778ea628ffepn1nUnCRlyPbnT",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    },
+    "s_e91e29c0ac0d35": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d541a13ddffeuk9mI1L7wj1UsY",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
