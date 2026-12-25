@@ -1,0 +1,19 @@
+tests/test_meta_flow.py
+  s_53cad5e56ea2f5::t_9081790d78d978 19-21,61-62,75-77,80-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0fa102f7f0016e7dff060eeb705173aec96bc4da",
+  "prompts": {},
+  "sessions": {
+    "s_53cad5e56ea2f5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d54974b21ffepP0bIoqCvp73j8",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
