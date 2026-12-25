@@ -20,12 +20,12 @@ from dps_harness import (
 )
 import pytest
 
-from weapons.aura_weapon import AuraWeapon
 from weapons.axe_weapon import AxeWeapon
 from weapons.knife_weapon import KnifeWeapon
 from weapons.laser_beam_weapon import LaserBeamWeapon
 from weapons.lightning_ball_weapon import LightningBallWeapon
 from weapons.magic_bullet_weapon import MagicBulletWeapon
+from weapons.ring_of_fire_weapon import RingOfFireWeapon
 from weapons.scythe import ScytheWeapon
 
 
@@ -33,7 +33,7 @@ SECONDS = 10
 
 WEAPONS = [
     ("magic_bullet", MagicBulletWeapon),
-    ("aura", AuraWeapon),
+    ("ring_of_fire", RingOfFireWeapon),
     ("scythe", ScytheWeapon),
     ("axe", AxeWeapon),
     ("knives", KnifeWeapon),
@@ -67,7 +67,7 @@ def theoretical_dps(weapon, scenario: str) -> float:
     """
     damage = weapon.damage + player_damage_bonus()
     per_second = damage * 1000 / weapon.cooldown
-    if weapon.name == "aura":
+    if weapon.name == "ring_of_fire":
         return per_second * len(SCENARIOS[scenario])
     if weapon.name == "magic_bullet":
         bullets = min(weapon.max_projectiles, len(SCENARIOS[scenario]))
@@ -180,18 +180,19 @@ def test_focus_invariant_bullet_leads(dps_arena):
 
 
 def test_swarm_invariant_aura_leads(dps_arena):
-    """Толпа (уровень 1): аура бьёт все 12 целей каждый тик - максимум
-    площади. Порядок melee (коса/топор) сознательно не фиксируется -
-    он балансируется руками, полосы от теории это уже покрывают"""
+    """Толпа (уровень 1): кольцо пламени бьёт все 12 целей каждый тик -
+    максимум площади. Порядок melee (коса/топор) сознательно не
+    фиксируется - он балансируется руками, полосы от теории это уже
+    покрывают"""
     swarm = {
         name: dps_arena(weapon_class(), swarm_dummies(), SECONDS)
         for name, weapon_class in WEAPONS
     }
     for name, result in swarm.items():
-        if name != "aura":
-            assert swarm["aura"]["dps"] > result["dps"], (
+        if name != "ring_of_fire":
+            assert swarm["ring_of_fire"]["dps"] > result["dps"], (
                 name,
-                swarm["aura"]["dps"],
+                swarm["ring_of_fire"]["dps"],
                 result["dps"],
             )
 
@@ -205,7 +206,7 @@ def test_bullet_does_not_scale_with_crowd(dps_arena):
 
 def test_dps_is_deterministic(dps_arena):
     """Тот же seed - тот же замер: база для сравнения ребалансов"""
-    first = dps_arena(AuraWeapon(), FOCUS_POSITIONS, SECONDS)
-    second = dps_arena(AuraWeapon(), FOCUS_POSITIONS, SECONDS)
+    first = dps_arena(RingOfFireWeapon(), FOCUS_POSITIONS, SECONDS)
+    second = dps_arena(RingOfFireWeapon(), FOCUS_POSITIONS, SECONDS)
     assert first["dps"] == second["dps"]
     assert first["hits"] == second["hits"]

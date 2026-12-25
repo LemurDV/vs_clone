@@ -74,19 +74,19 @@ def test_buy_weapon_deducts_gold_and_persists(tmp_path):
     meta = MetaSave(path)
     meta.bank_gold(200)
 
-    assert meta.buy_weapon("aura")
+    assert meta.buy_weapon("ring_of_fire")
     assert meta.gold == 50
-    assert meta.is_weapon_owned("aura")
+    assert meta.is_weapon_owned("ring_of_fire")
     meta.save()
-    assert MetaSave(path).is_weapon_owned("aura")
+    assert MetaSave(path).is_weapon_owned("ring_of_fire")
 
 
 def test_buy_weapon_needs_gold(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     meta.bank_gold(10)
 
-    assert not meta.buy_weapon("aura")
-    assert not meta.is_weapon_owned("aura")
+    assert not meta.buy_weapon("ring_of_fire")
+    assert not meta.is_weapon_owned("ring_of_fire")
 
 
 def test_cannot_buy_default_weapon(tmp_path):

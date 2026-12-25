@@ -19,13 +19,14 @@ class AxeWeapon(Weapon):
     """Топор: замах широким кольцевым сектором в сторону ближайшего врага.
     Вблизи владельца урона нет - там рукоятка (мёртвая зона)"""
 
+    WEAPON_TYPE = WeaponTypes.MELEE
+
     def __init__(
         self,
         name: str = WEAPON_AXE,
         name_ui: str = "Топор",
         damage: int = 5,
         cooldown: int = 1800,
-        weapon_type=WeaponTypes.MELEE,
         causes_bleeding_chance: float = 0.0,
         causes_burn_chance: float = 0.0,
         causes_poison_chance: float = 0.0,
@@ -36,7 +37,6 @@ class AxeWeapon(Weapon):
             name_ui=name_ui,
             damage=damage,
             cooldown=cooldown,
-            weapon_type=weapon_type,
             causes_bleeding_chance=causes_bleeding_chance,
             causes_burn_chance=causes_burn_chance,
             causes_poison_chance=causes_poison_chance,

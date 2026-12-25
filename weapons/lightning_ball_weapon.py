@@ -21,13 +21,14 @@ class LightningBallWeapon(Weapon):
     """Шары молний летят по прямой в случайном направлении, не гаснут
     об врагов; каждый шар периодически бьёт всех врагов рядом (пульс)"""
 
+    WEAPON_TYPE = WeaponTypes.PROJECTILE
+
     def __init__(
         self,
         name=WEAPON_LIGHTNING_BALL,
         name_ui="Шар молний",
         damage=2,
         cooldown=800,
-        weapon_type=WeaponTypes.PROJECTILE,
         causes_bleeding_chance: float = 0.0,
         causes_burn_chance: float = 0.0,
         causes_poison_chance: float = 0.0,
@@ -37,7 +38,6 @@ class LightningBallWeapon(Weapon):
             name_ui=name_ui,
             damage=damage,
             cooldown=cooldown,
-            weapon_type=weapon_type,
             causes_bleeding_chance=causes_bleeding_chance,
             causes_burn_chance=causes_burn_chance,
             causes_poison_chance=causes_poison_chance,

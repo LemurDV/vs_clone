@@ -32,7 +32,7 @@ describe('Стартовое оружие (weapon_menu.py, start_menu.py:186-205
   it('STARTER_WEAPONS — короткие имена как в meta/weapons.py', () => {
     const shorts = Object.fromEntries(STARTER_WEAPONS.map((w) => [w.id, w.short_name]))
     expect(shorts).toEqual({
-      magic_bullet: 'Пульки', aura: 'Аура', axe: 'Топор', scythe: 'Коса',
+      magic_bullet: 'Пульки', ring_of_fire: 'Кольцо', axe: 'Топор', scythe: 'Коса',
       knives: 'Ножи', lightning_ball: 'Молнии', laser_beam: 'Лазер',
     })
   })

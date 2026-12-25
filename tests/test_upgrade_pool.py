@@ -2,7 +2,6 @@ from elements import BloodElement
 from entities.player import Player
 from systems.evolution_manager import WeaponEvolutionManager
 from upgrades import (
-    AuraUpgrade,
     CooldownUpgrade,
     CriticalChanceUpgrade,
     CriticalDamageUpgrade,
@@ -14,6 +13,7 @@ from upgrades import (
     LightningBallUpgrade,
     MagnetRadiusUpgrade,
     ProjectileUpgrade,
+    RingOfFireUpgrade,
     ScytheUpgrade,
     SizeUpgrade,
     SpeedUpgrade,
@@ -23,9 +23,9 @@ from upgrades.passives import CoinUpgrade
 import upgrades.upgrade_manager as upgrade_manager_module
 from upgrades.upgrade_manager import UpgradeManager
 from weapons import LaserBeamWeapon, LightningBallWeapon
-from weapons.aura_weapon import AuraWeapon
 from weapons.axe_weapon import AxeWeapon
 from weapons.magic_bullet_weapon import MagicBulletWeapon
+from weapons.ring_of_fire_weapon import RingOfFireWeapon
 from weapons.scythe import ScytheWeapon
 
 
@@ -69,7 +69,7 @@ def test_all_weapons_owned_pool_contains_everything(monkeypatch):
     for weapon_class in (
         ScytheWeapon,
         MagicBulletWeapon,
-        AuraWeapon,
+        RingOfFireWeapon,
         LaserBeamWeapon,
         LightningBallWeapon,
         AxeWeapon,
@@ -87,7 +87,7 @@ def test_everything_maxed_gives_coin_upgrade(monkeypatch):
     for weapon_class in (
         ScytheWeapon,
         MagicBulletWeapon,
-        AuraWeapon,
+        RingOfFireWeapon,
         LaserBeamWeapon,
         LightningBallWeapon,
         AxeWeapon,

@@ -2,15 +2,15 @@ import pygame
 
 from game import Game
 from upgrades import (
-    AuraUpgrade,
     DamageUpgrade,
     LaserBeamUpgrade,
     LightningBallUpgrade,
     MagicBulletUpgrade,
+    RingOfFireUpgrade,
     ScytheUpgrade,
 )
 from upgrades.weapons import AxeUpgrade
-from weapons.aura_weapon import AuraWeapon
+from weapons.ring_of_fire_weapon import RingOfFireWeapon
 from weapons.scythe import ScytheWeapon
 
 
@@ -19,7 +19,7 @@ def test_base_descriptions_for_new_weapons():
     game.player.weapons.clear()
 
     for upgrade, expected in [
-        (AuraUpgrade(), "по площади"),
+        (RingOfFireUpgrade(), "по площади"),
         (ScytheUpgrade(), "по площади"),
         (MagicBulletUpgrade(), "пули"),
         (LightningBallUpgrade(), "радиус пульса"),
@@ -36,9 +36,9 @@ def test_base_descriptions_for_new_weapons():
 def test_level_up_descriptions_show_next_values():
     game = Game()
 
-    aura = AuraWeapon()
+    aura = RingOfFireWeapon()
     game.player.add_weapon(aura)
-    description = AuraUpgrade().get_description_for(game.player)
+    description = RingOfFireUpgrade().get_description_for(game.player)
     assert f"Урон {aura.damage + 2}" in description
     assert f"радиус {aura.radius + 8}" in description
 

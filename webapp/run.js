@@ -474,7 +474,7 @@ function spawnProjectile(state, key, w, target, volleyIndex = 0) {
 
 // Оружие без снарядов (§14): аура тикает, лазер крутит залп,
 // семейство косы и топор машут конусом/кольцевым сектором
-const AREA_WEAPONS = new Set(['axe', 'aura', 'laser_beam', 'scythe', 'blood_scythe', 'demonic_scythe'])
+const AREA_WEAPONS = new Set(['axe', 'ring_of_fire', 'laser_beam', 'scythe', 'blood_scythe', 'demonic_scythe'])
 
 // Волна урона: крит за удар, вампиризм после партии (collision_system.py:16-86)
 function applyBatches(state, hits) {
@@ -560,13 +560,13 @@ function updateStatusTicks(state) {
 function updateAreaWeapons(state) {
   const p = state.player
   const hits = new Map()   // weapon key → [{ enemy, damage }]
-  const aura = p.weapons.aura
-  if (aura && state.t - (aura.lastAt ?? -Infinity) > aura.cooldown * p.cooldownMult) {
-    aura.lastAt = state.t
-    const r = aura.radius * p.sizeMult
+  const ring = p.weapons.ring_of_fire
+  if (ring && state.t - (ring.lastAt ?? -Infinity) > ring.cooldown * p.cooldownMult) {
+    ring.lastAt = state.t
+    const r = ring.radius * p.sizeMult
     for (const e of state.enemies) {
       if (e.hp <= 0 || dist(e, p) > r) continue
-      pushHit(hits, 'aura', e, weaponDamage(aura, p))
+      pushHit(hits, 'ring_of_fire', e, weaponDamage(ring, p))
     }
   }
   const laser = p.weapons.laser_beam

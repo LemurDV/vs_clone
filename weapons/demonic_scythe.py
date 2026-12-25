@@ -1,6 +1,5 @@
 from settings import WEAPON_DEMONIC_SCYTHE
 from weapons.scythe import ScytheWeapon
-from weapons.weapon import WeaponTypes
 
 
 class DemonicScytheWeapon(ScytheWeapon):
@@ -10,14 +9,12 @@ class DemonicScytheWeapon(ScytheWeapon):
         name_ui: str = "Демоническая коса",
         damage: int = 15,
         cooldown: int = 800,
-        weapon_type=WeaponTypes.MELEE,
     ):
         super().__init__(
             name=name,
             name_ui=name_ui,
             damage=damage,
             cooldown=cooldown,
-            weapon_type=weapon_type,
             causes_burn_chance=1.0,
             causes_bleeding_chance=1.0,
         )

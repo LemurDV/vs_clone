@@ -3,13 +3,13 @@ import pygame
 from entities.enemies import BatEnemy
 from game import Game
 from upgrades import VampireUpgrade
-from weapons.aura_weapon import AuraWeapon
+from weapons.ring_of_fire_weapon import RingOfFireWeapon
 
 
-def make_game_with_aura_and_enemies(count=200):
+def make_game_with_ring_and_enemies(count=200):
     game = Game()
     game.player.weapons.clear()
-    game.player.add_weapon(AuraWeapon())
+    game.player.add_weapon(RingOfFireWeapon())
     # Пассивка - чтобы табличка HUD рисовалась с секцией пассивок
     game.player.add_upgrade(VampireUpgrade())
 
@@ -24,7 +24,7 @@ def make_game_with_aura_and_enemies(count=200):
 
 
 def test_kills_equal_drops_and_cache_consistent():
-    game = make_game_with_aura_and_enemies()
+    game = make_game_with_ring_and_enemies()
     drops = 0
     original_drop = game.loot_manager.drop_from_enemy
 
@@ -49,7 +49,7 @@ def test_kills_equal_drops_and_cache_consistent():
 
 
 def test_level_up_opens_menu_and_applies_upgrade():
-    game = make_game_with_aura_and_enemies(count=10)
+    game = make_game_with_ring_and_enemies(count=10)
     game.player.experience = game.player.experience_needed
     game.update()
 
@@ -64,7 +64,7 @@ def test_level_up_opens_menu_and_applies_upgrade():
 
 
 def test_element_menu_opens_by_l_key():
-    game = make_game_with_aura_and_enemies(count=5)
+    game = make_game_with_ring_and_enemies(count=5)
     event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_l)
     pygame.event.post(event)
     game.handle_events()

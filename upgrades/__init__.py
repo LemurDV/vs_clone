@@ -14,16 +14,16 @@ from .passives import (
     VampireUpgrade,
 )
 from .weapons import (
-    AuraUpgrade,
     LaserBeamUpgrade,
     LightningBallUpgrade,
     MagicBulletUpgrade,
+    RingOfFireUpgrade,
     ScytheUpgrade,
 )
 
 
 __all__ = [
-    "AuraUpgrade",
+    "RingOfFireUpgrade",
     "CoinUpgrade",
     "CooldownUpgrade",
     "CriticalChanceUpgrade",

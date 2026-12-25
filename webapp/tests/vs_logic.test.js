@@ -176,7 +176,7 @@ describe('Пул апгрейдов', () => {
   it('свежему игроку доступны 7 оружий и все пассивки', () => {
     const avail = availableUpgrades(freshPlayer())
     expect(avail).toHaveLength(7 + UPGRADES.filter((u) => u.kind === 'passive').length)
-    for (const key of ['knives', 'magic_bullet', 'axe', 'aura', 'laser_beam', 'lightning_ball', 'scythe', 'magnet', 'ammo']) expect(avail).toContain(key)
+    for (const key of ['knives', 'magic_bullet', 'axe', 'ring_of_fire', 'laser_beam', 'lightning_ball', 'scythe', 'magnet', 'ammo']) expect(avail).toContain(key)
   })
 
   it('макснутых карт в пуле нет; «Боезапас» ограничен 2 уровнями', () => {

@@ -1,6 +1,5 @@
 from settings import WEAPON_BLOOD_SCYTHE
 from weapons.scythe import ScytheWeapon
-from weapons.weapon import WeaponTypes
 
 
 class BloodScytheWeapon(ScytheWeapon):
@@ -10,14 +9,12 @@ class BloodScytheWeapon(ScytheWeapon):
         name_ui: str = "Кровавая коса",
         damage: int = 15,
         cooldown: int = 1_500,
-        weapon_type=WeaponTypes.MELEE,
     ):
         super().__init__(
             name=name,
             name_ui=name_ui,
             damage=damage,
             cooldown=cooldown,
-            weapon_type=weapon_type,
             causes_bleeding_chance=1.0,
         )
 

@@ -1,7 +1,7 @@
 # Имена оружий - единый источник имён для оружий, апгрейдов и рецептов эволюции
 WEAPON_SCYTHE = "scythe"
 WEAPON_MAGIC_BULLET = "magic_bullet"
-WEAPON_AURA = "aura"
+WEAPON_RING_OF_FIRE = "ring_of_fire"
 WEAPON_LIGHTNING_BALL = "lightning_ball"
 WEAPON_LASER_BEAM = "laser_beam"
 WEAPON_BLOOD_SCYTHE = "blood_scythe"
@@ -13,7 +13,7 @@ WEAPON_KNIVES = "knives"
 WEAPON_ICONS = {
     WEAPON_SCYTHE: "assets/upgrades/scythe.png",
     WEAPON_MAGIC_BULLET: "assets/upgrades/magic_bullet.png",
-    WEAPON_AURA: "assets/upgrades/aura.png",
+    WEAPON_RING_OF_FIRE: "assets/upgrades/aura.png",
     WEAPON_LIGHTNING_BALL: "assets/upgrades/ene_ball.png",
     WEAPON_LASER_BEAM: "assets/upgrades/laser_beam_1.png",
     WEAPON_BLOOD_SCYTHE: "assets/upgrades/scythe.png",
@@ -23,8 +23,8 @@ WEAPON_ICONS = {
 }
 
 # Настройки уровней оружий
-AURA_MULTIPLIER_DAMAGE = 2
-AURA_MULTIPLIER_RADIUS = 8
+RING_OF_FIRE_MULTIPLIER_DAMAGE = 2
+RING_OF_FIRE_MULTIPLIER_RADIUS = 8
 
 MAGIC_BULLET_MULTIPLIER_DAMAGE = 2
 MAGIC_BULLET_MULTIPLIER_COOLDOWN = 30

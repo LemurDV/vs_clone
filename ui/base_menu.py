@@ -1,6 +1,7 @@
 import pygame
 
 from settings import GREEN, SCREEN_HEIGHT, SCREEN_WIDTH, WHITE, YELLOW
+from ui.weapon_type_icons import draw_weapon_type_icon
 
 
 class BaseMenu:
@@ -143,6 +144,13 @@ class BaseMenu:
             name_text, (SCREEN_WIDTH // 2 - 140 + text_offset, y_pos + 10)
         )
         screen.blit(hotkey_text, (SCREEN_WIDTH // 2 - 180, y_pos + 24))
+
+        # Микро-иконка категории оружия (снаряды/ауры/ближний бой/лучи)
+        weapon_type = getattr(option, "weapon_type", None)
+        if weapon_type is not None:
+            draw_weapon_type_icon(
+                screen, weapon_type, option_rect.right - 28, y_pos + 8
+            )
 
         # Описание: перенос на строки, если не влезает в карточку
         desc_x = SCREEN_WIDTH // 2 - 140 + text_offset

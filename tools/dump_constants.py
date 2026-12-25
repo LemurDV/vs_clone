@@ -273,7 +273,6 @@ def gems():
 
 
 def weapons():
-    from weapons.aura_weapon import AuraWeapon
     from weapons.axe_weapon import AxeWeapon
     from weapons.blood_scythe_weapon import BloodScytheWeapon
     from weapons.demonic_scythe import DemonicScytheWeapon
@@ -281,6 +280,7 @@ def weapons():
     from weapons.laser_beam_weapon import LaserBeamWeapon
     from weapons.lightning_ball_weapon import LightningBallWeapon
     from weapons.magic_bullet_weapon import MagicBulletWeapon
+    from weapons.ring_of_fire_weapon import RingOfFireWeapon
     from weapons.scythe import ScytheWeapon
     from weapons.types.lightning_ball_projectile import LightningBallProjectile
     from weapons.types.projectile import Projectile
@@ -288,7 +288,7 @@ def weapons():
     knife = KnifeWeapon()
     bullet = MagicBulletWeapon()
     axe = AxeWeapon()
-    aura = AuraWeapon()
+    ring = RingOfFireWeapon()
     laser = LaserBeamWeapon()
     ball = LightningBallWeapon()
     scythe = ScytheWeapon()
@@ -346,10 +346,10 @@ def weapons():
         "knives": ranged_spec(knife, None),
         "magic_bullet": ranged_spec(bullet, projectile.radius),
         "axe": melee_spec(axe, inner=True),
-        "aura": {
-            "maxLevel": aura.max_level,
-            "upgradable": upgradable(aura),
-            "level1": {"damage": aura.damage, "cooldown": aura.cooldown, "radius": aura.radius},
+        "ring_of_fire": {
+            "maxLevel": ring.max_level,
+            "upgradable": upgradable(ring),
+            "level1": {"damage": ring.damage, "cooldown": ring.cooldown, "radius": ring.radius},
         },
         "laser_beam": {
             "maxLevel": laser.max_level,

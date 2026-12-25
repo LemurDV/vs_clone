@@ -33,7 +33,7 @@ def test_start_menu_locks_unowned_weapons(tmp_path):
 
     # После покупки оружие разблокируется
     meta.bank_gold(1000)
-    meta.buy_weapon("aura")
+    meta.buy_weapon("ring_of_fire")
     menu._build_buttons()
     assert not menu.buttons[5].disabled  # аура
 
@@ -173,11 +173,11 @@ def test_weapon_menu_buy_disabled_without_gold(tmp_path):
     menu = WeaponMenu(meta)
     menu.draw(pygame.display.get_surface())
 
-    # aura не куплена и золота не хватает
-    assert not meta.is_weapon_owned("aura")
+    # кольцо не куплено и золота не хватает
+    assert not meta.is_weapon_owned("ring_of_fire")
     assert menu.buttons[1].disabled
-    menu._buy(get_starter_weapon("aura"))
-    assert not meta.is_weapon_owned("aura")
+    menu._buy(get_starter_weapon("ring_of_fire"))
+    assert not meta.is_weapon_owned("ring_of_fire")
 
 
 def test_weapon_menu_buys_weapon(tmp_path):
@@ -186,8 +186,8 @@ def test_weapon_menu_buys_weapon(tmp_path):
     menu = WeaponMenu(meta)
     menu.draw(pygame.display.get_surface())
 
-    menu._buy(get_starter_weapon("aura"))
-    assert meta.is_weapon_owned("aura")
+    menu._buy(get_starter_weapon("ring_of_fire"))
+    assert meta.is_weapon_owned("ring_of_fire")
     assert meta.gold == 850
     # После покупки кнопка стала кнопкой выбора
     assert not menu.buttons[1].disabled

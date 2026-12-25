@@ -189,7 +189,7 @@ describe('Элементы: шансы и эффекты', () => {
   it('огонь на попадании: бросок шанса, враг получает BURN', () => {
     const run = createRun(seqRand([]))
     run.player.elements = { fire: 1 }
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     run.rand = seqRand([0.99, 0.99, 0.99, 0.05])   // крит, разброс ×2, шанс 0.05 < 0.2
     stepRun(run, 1)
@@ -200,7 +200,7 @@ describe('Элементы: шансы и эффекты', () => {
   it('мимо шанса — эффекта нет', () => {
     const run = createRun(seqRand([]))
     run.player.elements = { fire: 1 }
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     run.rand = seqRand([0.99, 0.9])   // крит, шанс 0.9 ≥ 0.2
     stepRun(run, 1)
@@ -210,7 +210,7 @@ describe('Элементы: шансы и эффекты', () => {
   it('самозаряд-защита: у врага уже есть BURN — огонь не бросает кубик и не стакает', () => {
     const run = createRun(seqRand([]))
     run.player.elements = { fire: 2 }
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     e.effects = { BURN: createStatus('BURN', 3, 0) }
     const rolls = []
@@ -224,7 +224,7 @@ describe('Элементы: шансы и эффекты', () => {
   it('кровь лечит на каждом попадании, даже пока враг кровоточит', () => {
     const run = createRun(seqRand([]))
     run.player.elements = { blood: 2 }
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     run.player.hp = 50
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     e.effects = { BLEED: createStatus('BLEED', 2, 0) }
@@ -240,7 +240,7 @@ describe('Элементы: шансы и эффекты', () => {
   it('кровь: кубик брошен, враг получает BLEED с уроном ×0.25×L', () => {
     const run = createRun(seqRand([]))
     run.player.elements = { blood: 1 }
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     run.rand = seqRand([0.99, 0.99, 0.99, 0.1])   // крит, разброс ×2, шанс 0.1 < 0.15
     stepRun(run, 1)
@@ -251,7 +251,7 @@ describe('Элементы: шансы и эффекты', () => {
   it('вода: всплеск бьёт соседей вокруг цели, сама цель не задета, дальние не тронуты', () => {
     const run = createRun(seqRand([]))
     run.player.elements = { water: 5 }
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     const near = enemyAt(run, run.player.x + 90, run.player.y)   // в 50px от цели
     const far = enemyAt(run, run.player.x + 340, run.player.y)
@@ -266,7 +266,7 @@ describe('Элементы: шансы и эффекты', () => {
   it('вода: мимо шанса — всплеска нет', () => {
     const run = createRun(seqRand([]))
     run.player.elements = { water: 1 }   // шанс 10%
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     const near = enemyAt(run, run.player.x + 90, run.player.y)
     run.rand = seqRand([0.99, 0.99, 0.99, 0.9])   // крит, разброс ×2, шанс 0.9 ≥ 0.1
@@ -284,7 +284,7 @@ describe('Элементы: шансы и эффекты', () => {
     expect(run.player.critDamage).toBeCloseTo(critDamage + 0.15, 10)
 
     // Пер-hit эффекта у ветра больше нет: попадание ауры ничего не отбрасывает
-    const w = give(run, 'aura')
+    const w = give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     const xBefore = e.x
     stepRun(run, 1)
@@ -488,7 +488,7 @@ describe('Персонажи', () => {
 describe('Плавающие цифры: урон, крит, золото', () => {
   it('удар оружием выбивает цифру урона над врагом', () => {
     const run = createRun(seqRand([]))
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     run.rand = seqRand([0.99])   // не крит
     stepRun(run, 1)
@@ -501,7 +501,7 @@ describe('Плавающие цифры: урон, крит, золото', () =
   it('крит: «N!» с цветом CRIT и флагом big (крупный шрифт в сцене)', () => {
     const run = createRun(seqRand([]))
     run.player.critChance = 1
-    give(run, 'aura')
+    give(run, 'ring_of_fire')
     const e = enemyAt(run, run.player.x + 40, run.player.y)
     run.rand = seqRand([0.0])   // крит
     stepRun(run, 1)
@@ -883,23 +883,23 @@ describe('Предметы в сейве', () => {
 describe('Стартовое оружие', () => {
   it('семь позиций с ценами, пуля по умолчанию своя', () => {
     expect(STARTER_WEAPONS.map((w) => w.id)).toEqual([
-      'magic_bullet', 'aura', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam',
+      'magic_bullet', 'ring_of_fire', 'axe', 'scythe', 'knives', 'lightning_ball', 'laser_beam',
     ])
     expect(STARTER_WEAPONS.find((w) => w.id === 'magic_bullet').cost).toBe(0)
     expect(STARTER_WEAPONS.find((w) => w.id === 'laser_beam').cost).toBe(400)
   })
 
   it('миграция: magic_bullet всегда в списке, чужие ид отрезаны', () => {
-    const b = migrateBlob({ owned_weapons: ['aura', 'sword_of_doom'] })
-    expect(b.owned_weapons).toEqual(['aura', 'magic_bullet'])
+    const b = migrateBlob({ owned_weapons: ['ring_of_fire', 'sword_of_doom'] })
+    expect(b.owned_weapons).toEqual(['magic_bullet', 'ring_of_fire'])
   })
 
   it('покупка: один раз, за золото', () => {
     const b = migrateBlob({ gold: 200, owned_weapons: ['magic_bullet'] })
     expect(buyWeaponOp(b, 'magic_bullet')).toBe(false)   // уже своя
-    expect(buyWeaponOp(b, 'aura')).toBe(true)
+    expect(buyWeaponOp(b, 'ring_of_fire')).toBe(true)
     expect(b.gold).toBe(50)
-    expect(b.owned_weapons).toContain('aura')
+    expect(b.owned_weapons).toContain('ring_of_fire')
     expect(buyWeaponOp(b, 'axe')).toBe(false)            // 50 < 200
   })
 
@@ -907,7 +907,7 @@ describe('Стартовое оружие', () => {
     const run = createRun(seqRand([]), { owned: ['magic_bullet', 'scythe'] })
     const avail = availableUpgrades(run.player)
     expect(avail).toContain('scythe')
-    expect(avail).not.toContain('aura')
+    expect(avail).not.toContain('ring_of_fire')
     expect(avail).toContain('magic_bullet')
     expect(avail).not.toContain('blood_scythe')   // эволюции картами не выдаются
   })

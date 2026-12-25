@@ -2,10 +2,10 @@ from dataclasses import dataclass
 from typing import Dict, List, Type
 
 from settings import (
-    WEAPON_AURA,
     WEAPON_BLOOD_SCYTHE,
     WEAPON_DEMONIC_SCYTHE,
     WEAPON_MAGIC_BULLET,
+    WEAPON_RING_OF_FIRE,
     WEAPON_SCYTHE,
 )
 from weapons import BloodScytheWeapon, DemonicScytheWeapon
@@ -33,8 +33,8 @@ class WeaponEvolutionManager:
             (WEAPON_SCYTHE, WEAPON_DEMONIC_SCYTHE, ["fire", "blood"], 1),
             # (WEAPON_MAGIC_BULLET, "fire_bullet", ["fire"], 2),
             # (WEAPON_MAGIC_BULLET, "inferno_bullet", ["fire", "wind"], 4),
-            # (WEAPON_AURA, "blood_aura", ["blood"], 2),
-            # (WEAPON_AURA, "toxic_aura", ["toxic"], 2),
+            # (WEAPON_RING_OF_FIRE, "blood_aura", ["blood"], 2),
+            # (WEAPON_RING_OF_FIRE, "toxic_aura", ["toxic"], 2),
         ]
 
         for base, result, elements, level in recipes:

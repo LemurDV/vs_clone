@@ -9,7 +9,12 @@ from meta.items import (
     roll_single_affix,
     seed_uid_counter,
 )
-from meta.weapons import DEFAULT_WEAPON_ID, STARTER_WEAPONS, get_starter_weapon
+from meta.weapons import (
+    DEFAULT_WEAPON_ID,
+    STARTER_WEAPONS,
+    WEAPON_ID_MIGRATIONS,
+    get_starter_weapon,
+)
 from settings import (
     FIRE_MAX_LEVEL,
     GEM_FIRE,
@@ -70,7 +75,8 @@ class MetaSave:
 
     def _load_owned_weapons(self, owned):
         weapon_ids = {weapon.id for weapon in STARTER_WEAPONS}
-        self.owned_weapons = {w for w in owned if w in weapon_ids}
+        migrated = (WEAPON_ID_MIGRATIONS.get(w, w) for w in owned)
+        self.owned_weapons = {w for w in migrated if w in weapon_ids}
         # Стартовое оружие по умолчанию доступно всегда
         self.owned_weapons.add(DEFAULT_WEAPON_ID)
 

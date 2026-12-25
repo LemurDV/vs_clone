@@ -7,20 +7,27 @@ from entities import Enemy
 
 
 class WeaponTypes(Enum):
-    AURA = "aura"
-    BEAM = "beam"
+    # Снаряды: пули, ножи, шары
     PROJECTILE = "projectile"
+    # Непрерывные эффекты вокруг игрока: кольцо пламени, лазерные лучи
+    AURA = "aura"
+    # Ближний бой: топор, косы
     MELEE = "melee"
+    # Резерв: направленные лучи (молнии-лучи и т.п.)
+    BEAM = "beam"
 
 
 class Weapon(ABC):
+    # Категория оружия (WeaponTypes) - задаётся в подклассах
+    WEAPON_TYPE: WeaponTypes = WeaponTypes.PROJECTILE
+
     def __init__(
         self,
         name: str,
         name_ui: str,
         damage: int,
         cooldown: int,
-        weapon_type: WeaponTypes,
+        weapon_type: WeaponTypes | None = None,
         causes_bleeding_chance: float = 0.0,
         causes_burn_chance: float = 0.0,
         causes_poison_chance: float = 0.0,
@@ -40,7 +47,11 @@ class Weapon(ABC):
         self.owner = None
         self.level = 1
         self.max_level = max_level
-        self.weapon_type: WeaponTypes = weapon_type
+        self.weapon_type: WeaponTypes = (
+            weapon_type
+            if weapon_type is not None
+            else type(self).WEAPON_TYPE
+        )
         self.hit_enemies = []
         self._hit_set = set()
         # Множитель размера коллизионной модели (пассивка размера)
