@@ -1,0 +1,23 @@
+game.py
+  s_561171b922b2ee::t_2e94528b7d1657 11,23,32,180-192,249-251
+settings/__init__.py
+  s_561171b922b2ee::t_44d99fa0033444 165-176
+tests/test_buff_manager.py
+  s_561171b922b2ee::t_93b35fda05f117 1-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "32aa6bce392ebc15314556252642990ec9b289fc",
+  "prompts": {},
+  "sessions": {
+    "s_561171b922b2ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d44692144ffecsM8Cf8wV43JAH",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
