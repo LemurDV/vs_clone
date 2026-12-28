@@ -13,18 +13,17 @@ from meta.items import roll_item
 from settings import (
     ELITE_COIN_BONUS_PER_TIER,
     ELITE_DROP_TABLE,
-    ELITE_ITEM_DROPS_BY_TIER,
-    EQUIPMENT_DROP_CHANCE_BY_TIER,
     GEM_DROP_CHANCES,
     GEM_IDS,
     GEM_NIGHTMARE_TIER,
     MIMIC_COIN_CHANCE,
     MIMIC_COIN_VALUE_MULTIPLIER,
-    NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
     POWER_ORB_DROP_CHANCE_NORMAL,
     POWER_ORB_ELITE_CHANCES,
     POWER_ORB_IDS,
     POWER_ORB_MIMIC_CHANCE,
+    elite_drops_for_tier,
+    equipment_drop_for_tier,
 )
 
 
@@ -44,17 +43,15 @@ def item_roll_for(enemy, difficulty_tier: int = 1):
 
     Обычный моб - общий шанс и веса сложности; элитка - по своему
     drop_key в таблице сложности. Неизвестная редкость элитки или ключ
-    таблицы - None: дропа нет.
+    таблицы - None: дропа нет. Тиры выше канонической таблицы
+    (уровни Кошмара) экстраполируются.
     """
     if not enemy.is_elite:
-        return (
-            EQUIPMENT_DROP_CHANCE_BY_TIER[difficulty_tier - 1],
-            NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER[difficulty_tier - 1],
-        )
+        return equipment_drop_for_tier(difficulty_tier)
     profile = ELITE_RARITIES.get(enemy.rarity)
     if profile is None:
         return None
-    return ELITE_ITEM_DROPS_BY_TIER[difficulty_tier - 1].get(profile.drop_key)
+    return elite_drops_for_tier(difficulty_tier).get(profile.drop_key)
 
 
 class LootSystem:

@@ -206,3 +206,67 @@ ELITE_ITEM_DROPS_BY_TIER = (
 # Множитель награды за забег при банкинге в мету: золото и тряпки.
 # Выше сложность - быстрее мета-прогресс
 TIER_REWARD_MULTIPLIERS = (1.0, 1.25, 1.5, 2.0)
+
+
+# --- Уровни Кошмара: экстраполяция таблиц за тир 4 ---
+# (план 2026-12-28-nightmare-levels; наклон берётся с двух последних
+# точек каждой таблицы - для четырёх тиров это наклон 3->4)
+
+
+def _extrapolate_number(values, tier: int) -> float:
+    """Линейная экстраполяция числового ряда за пределы таблицы"""
+    if tier <= len(values):
+        return values[tier - 1]
+    levels = tier - len(values)
+    slope = values[-1] - values[-2]
+    return values[-1] + slope * levels
+
+
+def _extrapolate_weights(tables: tuple[dict, ...], tier: int) -> dict:
+    """Веса редкостей для тира: экстраполяция каждого веса, кламп >= 0"""
+    if tier <= len(tables):
+        return tables[tier - 1]
+    base, prev = tables[-1], tables[-2]
+    levels = tier - len(tables)
+    return {
+        key: max(
+            0, value + (value - prev.get(key, 0)) * levels
+        )
+        for key, value in base.items()
+    }
+
+
+def equipment_drop_for_tier(tier: int) -> tuple[float, dict]:
+    """Шанс и веса редкостей дропа с обычного моба для тира"""
+    return (
+        _extrapolate_number(EQUIPMENT_DROP_CHANCE_BY_TIER, tier),
+        _extrapolate_weights(NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER, tier),
+    )
+
+
+def elite_drops_for_tier(tier: int) -> dict:
+    """Таблица дропа элиток для тира (с экстраполяцией за тир 4).
+
+    Экстраполируются шанс дропа и веса редкостей каждого drop_key;
+    веса не уходят в минус. Сумма весов дрейфует - выбор взвешенный.
+    """
+    tables = ELITE_ITEM_DROPS_BY_TIER
+    if tier <= len(tables):
+        return tables[tier - 1]
+    base, prev = tables[-1], tables[-2]
+    levels = tier - len(tables)
+    result = {}
+    for key, (chance, weights) in base.items():
+        prev_chance, prev_weights = prev[key]
+        new_chance = max(0.0, chance + (chance - prev_chance) * levels)
+        new_weights = {
+            rarity: max(0, value + (value - prev_weights.get(rarity, 0)) * levels)
+            for rarity, value in weights.items()
+        }
+        result[key] = (new_chance, new_weights)
+    return result
+
+
+def tier_reward_multiplier(tier: int) -> float:
+    """Множитель награды за забег для тира (+0.5 за уровень Кошмара)"""
+    return _extrapolate_number(TIER_REWARD_MULTIPLIERS, tier)

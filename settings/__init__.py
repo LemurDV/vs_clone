@@ -88,14 +88,19 @@ from settings.enemies import (
     ENEMY_PROJECTILE_SPEED,
     ENEMY_TYPES,
     MAX_ENEMIES_EXTRA_PER_LEVEL,
+    MAX_TIER,
     MINION_DAMAGE_RATIO,
     MINION_HEALTH_RATIO,
     MINION_SIZE_RATIO,
+    NIGHTMARE_ELITE_INTERVAL_MIN_MS,
+    NIGHTMARE_MAX_LEVEL,
+    NIGHTMARE_SPAWN_RATE_MIN_MS,
     RANGED_SHOOT_COOLDOWN,
     RANGED_SHOOT_RANGE,
     SPAWN_MAX_DISTANCE,
     SPAWN_MIN_DISTANCE,
     DifficultyTier,
+    difficulty_tier_data,
 )
 from settings.items import (
     AFFIX_POOLS,
@@ -111,6 +116,9 @@ from settings.items import (
     STAT_ORDER,
     TIER_REWARD_MULTIPLIERS,
     ItemRarity,
+    elite_drops_for_tier,
+    equipment_drop_for_tier,
+    tier_reward_multiplier,
 )
 from settings.legendary_powers import (
     BLOOD_DRINKER_HEAL,

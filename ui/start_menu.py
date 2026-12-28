@@ -1,18 +1,18 @@
 from assets.cache import get_image
 from meta.characters import CHARACTERS
 from meta.weapons import get_starter_weapon
-from settings import ITEM_RARITIES, SCREEN_WIDTH
+from settings import (
+    ITEM_RARITIES,
+    MAX_TIER,
+    SCREEN_WIDTH,
+    difficulty_tier_data,
+)
 from ui.button_menu import ButtonMenu
 from ui.inventory_menu import InventoryMenu
 
 
-# Варианты сложности: стартовый тир врагов в забеге
-DIFFICULTY_OPTIONS = [
-    ("Лёгкая", 1),
-    ("Средняя", 2),
-    ("Сложная", 3),
-    ("Кошмар", 4),
-]
+# Диапазон сложностей: тиры 1..MAX_TIER; 5+ - уровни Кошмара
+# («Кошмар N» = тир 4 + N, план 2026-12-28-nightmare-levels)
 
 # Сетка меню: компактные ячейки с воздухом между рядами
 CELL_WIDTH = 176
@@ -193,15 +193,11 @@ class StartMenu(ButtonMenu):
             )
 
     def _difficulty_name(self):
-        for name, tier in DIFFICULTY_OPTIONS:
-            if tier == self.selected_difficulty:
-                return name
-        return DIFFICULTY_OPTIONS[0][0]
+        return difficulty_tier_data(self.selected_difficulty).name
 
     def _step_difficulty(self, step):
-        tiers = [tier for _, tier in DIFFICULTY_OPTIONS]
-        index = tiers.index(self.selected_difficulty)
-        self.selected_difficulty = tiers[(index + step) % len(tiers)]
+        index = self.selected_difficulty - 1
+        self.selected_difficulty = (index + step) % MAX_TIER + 1
         self._build_buttons()
 
     def _select_character(self, character):
@@ -249,6 +245,21 @@ class StartMenu(ButtonMenu):
             (
                 SCREEN_WIDTH // 2 - description.get_width() // 2,
                 CHARACTER_GRID_Y + CELL_HEIGHT + 8,
+            ),
+        )
+        # Ручки выбранной сложности под каруселью: что значит «Кошмар N»
+        tier_data = difficulty_tier_data(self.selected_difficulty)
+        hint = self.small_font.render(
+            f"Враги: HP x{tier_data.health_start:g}, "
+            f"урон x{tier_data.damage_start:g}",
+            True,
+            (200, 200, 200),
+        )
+        screen.blit(
+            hint,
+            (
+                SCREEN_WIDTH // 2 - hint.get_width() // 2,
+                DIFFICULTY_Y + 46,
             ),
         )
 

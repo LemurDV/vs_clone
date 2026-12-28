@@ -82,7 +82,11 @@ def test_start_menu_has_four_difficulties(tmp_path):
     menu._step_difficulty(1)
     menu._start_run()
     assert menu.result[2] == 4
-    # Дальше карусель зацикливается на лёгкой
+    # После Кошмара идут уровни Кошмара, в конце карусель зацикливается
+    menu._step_difficulty(1)
+    assert menu.selected_difficulty == 5
+    assert menu._difficulty_name() == "Кошмар 1"
+    menu.selected_difficulty = 14
     menu._step_difficulty(1)
     assert menu.selected_difficulty == 1
 
