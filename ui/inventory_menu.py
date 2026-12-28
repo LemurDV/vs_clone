@@ -3,7 +3,7 @@ import pygame
 from assets.cache import get_image
 from meta.characters import CHARACTERS
 from meta.equipment import ARMOR_MATERIALS, EQUIPMENT_SLOTS
-from meta.items import item_display_name, sorted_affixes
+from meta.items import item_base_name
 from settings import (
     AFFIX_STAT_NAMES,
     FIRE_MAX_LEVEL,
@@ -21,10 +21,12 @@ from ui.button import Button
 from ui.button_menu import ButtonMenu
 from ui.reroll_menu import RerollMenu
 from ui.salvage_menu import SalvageMenu
+from ui.tooltip import draw_item_tooltip
 
 
 # Раскладка слотов-манекена как в экипировке: три ровные колонны,
-# у каждого слота свой размер как на манекене
+# у каждого слота свой размер как на манекене. Кубики компактные:
+# полный список статов предмета уезжает в тултип по наведению
 SLOT_LAYOUT = [
     ("shoulders", 205, 186, 96, 64),
     ("helmet", 352, 186, 96, 72),
@@ -41,14 +43,14 @@ ALL_SLOTS = {slot.id: slot for slot in EQUIPMENT_SLOTS}
 # Кубик сокета самоцвета - под слотом оружия
 SOCKET_RECT = (205, 496, 96, 56)
 
+# Процентные статы аффиксов; откат оружия снижается - с минусом
+PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown", "exp_gain", "coin_luck"}
+
 # Ряд выбора камня и кнопка «Сменить»: под сокетом, чтобы не перекрывать
 # слот оружия - клик в зоне перекрытия уходил в оружие под кнопкой
 GEM_CHOICE_CELL_WIDTH = 104
 GEM_CHOICE_CELL_HEIGHT = 40
 GEM_CHOICE_Y = SOCKET_RECT[1] + SOCKET_RECT[3] + 2
-
-# Процентные статы аффиксов; откат оружия снижается - с минусом
-PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown", "exp_gain", "coin_luck"}
 
 # Пул инвентаря справа от манекена: ряды предметов (ниже ячеек героев,
 # чтобы клики по верхнему ряду не переключали героя)
@@ -344,47 +346,86 @@ class InventoryMenu(ButtonMenu):
                     "легендарных свойства"
                 )
 
-    def _affix_line(self, affix) -> str:
-        """Строка аффикса: короткое имя стата, затем значение"""
-        short = AFFIX_STAT_NAMES[affix.stat_id][1]
-        if affix.stat_id not in PERCENT_STATS:
-            return f"{short} +{affix.value:g}"
-        if affix.stat_id == "cooldown":
-            # Откат применяется отрицательно - показываем снижение
-            return f"{short} -{affix.value * 100:g}%"
-        return f"{short} +{affix.value * 100:g}%"
-
-    def _legendary_line(self, item) -> str | None:
-        """Строка легендарного эффекта предмета (None - не легендарка)"""
-        if not item.legendary_power:
-            return None
-        return f"★ {LEGENDARY_POWERS[item.legendary_power].name}"
-
     def _slot_content(self, slot_id: str) -> tuple[list[str], object | None]:
-        """Строки кубика слота и редкость надетого предмета (None - пусто)"""
+        """Строки кубика слота и редкость надетого предмета (None - пусто).
+
+        Кубик компактный: только имя слота, весь стат-лист - в тултипе
+        по наведению. Редкость видна по цвету рамки кубика.
+        """
         slot = ALL_SLOTS[slot_id]
         item = self.meta_save.equipped_item(
             self.selected_character.id, slot_id
         )
         if item is None:
             return [slot.short_name, "Пусто"], None
-        rarity = RARITY_BY_ID[item.rarity]
-        lines = [slot.short_name, item_display_name(item)]
-        lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
-        legendary_line = self._legendary_line(item)
-        if legendary_line:
-            lines.append(legendary_line)
-        return lines, rarity
+        return [slot.short_name], RARITY_BY_ID[item.rarity]
 
     def _item_lines(self, item) -> tuple[list[str], object]:
-        """Строки ряда пула: имя с редкостью и аффиксы предмета"""
+        """Строки ряда пула: имя с редкостью и имя легендарного эффекта"""
         rarity = RARITY_BY_ID[item.rarity]
-        lines = [f"{item_display_name(item)} [{rarity.name}]"]
-        lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
-        legendary_line = self._legendary_line(item)
-        if legendary_line:
-            lines.append(legendary_line)
+        lines = [f"{item_base_name(item)} [{rarity.name}]"]
+        if item.legendary_power:
+            lines.append(LEGENDARY_POWERS[item.legendary_power].name)
         return lines, rarity
+
+    def _limit_warning(self, item) -> str | None:
+        """Предупреждение тултипа: легендарка сверх лимита не наденется"""
+        if not item.legendary_power:
+            return None
+        character_id = self.selected_character.id
+        slots = self.meta_save.item_equipped.get(character_id, {})
+        count = sum(1 for other in slots.values() if other.legendary_power)
+        previous = slots.get(item.slot_id)
+        if previous is not None and previous.legendary_power:
+            # Свап легендарки в её собственном слоте лимит не превышает
+            count -= 1
+        if count >= MAX_LEGENDARY_POWERS:
+            return f"Максимум {MAX_LEGENDARY_POWERS} легендарных свойства"
+        return None
+
+    def _hovered_item(self, mouse_pos):
+        """Предмет под курсором для тултипа.
+
+        Возвращает (item, действие, предупреждение, предмет для
+        сравнения). Сравнение - надетый предмет того же слота героя
+        (D3-дельты статов); у надетого предмета сравнивать не с чем.
+        """
+        for slot_id, button in self._slot_buttons.items():
+            if button.rect.collidepoint(mouse_pos):
+                item = self.meta_save.equipped_item(
+                    self.selected_character.id, slot_id
+                )
+                if item is not None:
+                    return item, "ЛКМ - снять", None, None
+        for uid, button in self._pool_buttons.items():
+            if button.rect.collidepoint(mouse_pos):
+                item = next(
+                    (
+                        item
+                        for item in self.meta_save.inventory
+                        if item.uid == uid
+                    ),
+                    None,
+                )
+                if item is not None:
+                    compare_item = self.meta_save.equipped_item(
+                        self.selected_character.id, item.slot_id
+                    )
+                    return (
+                        item,
+                        "ЛКМ - надеть",
+                        self._limit_warning(item),
+                        compare_item,
+                    )
+        return None, None, None, None
+
+    def _draw_tooltip(self, screen):
+        mouse_pos = pygame.mouse.get_pos()
+        item, action, warning, compare_item = self._hovered_item(mouse_pos)
+        if item is not None:
+            draw_item_tooltip(
+                screen, item, mouse_pos, self.tiny_font, action, warning, compare_item
+            )
 
     def _bonus_totals(self) -> dict[str, float]:
         """Сумма аффиксов надетых предметов героя по каждому стату"""
@@ -427,6 +468,8 @@ class InventoryMenu(ButtonMenu):
         self._draw_socket_content(screen)
         self._draw_bonus_panel(screen)
         self._draw_hint(screen)
+        # Тултип последним слоем - поверх всего
+        self._draw_tooltip(screen)
 
     def _draw_hint(self, screen):
         """Подсказка отказа (лимит легендарок) над пулом инвентаря"""

@@ -1,15 +1,16 @@
 import pygame
 
 from meta.equipment import ARMOR_MATERIALS
-from meta.items import item_display_name, sorted_affixes
+from meta.items import item_base_name
 from settings import (
-    AFFIX_STAT_NAMES,
     ITEM_RARITIES,
+    LEGENDARY_POWERS,
     SALVAGE_REWARDS,
     SCREEN_WIDTH,
 )
 from ui.button import Button
 from ui.button_menu import ButtonMenu
+from ui.tooltip import draw_item_tooltip
 
 
 # Ряды предметов пула: тот же правый столбец, что в инвентаре
@@ -18,9 +19,6 @@ ROW_HEIGHT = 72
 ROW_STEP = 76
 FIRST_Y = 120
 MAX_ROWS = 5
-
-# Процентные статы аффиксов; откат оружия снижается - с минусом
-PERCENT_STATS = {"crit_chance", "crit_damage", "attack_size", "cooldown", "exp_gain", "coin_luck"}
 
 RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
 
@@ -127,22 +125,35 @@ class SalvageMenu(ButtonMenu):
             self.meta_save.save()
         self._build_buttons()
 
-    def _affix_line(self, affix) -> str:
-        """Строка аффикса: короткое имя стата, затем значение"""
-        short = AFFIX_STAT_NAMES[affix.stat_id][1]
-        if affix.stat_id not in PERCENT_STATS:
-            return f"{short} +{affix.value:g}"
-        if affix.stat_id == "cooldown":
-            # Откат применяется отрицательно - показываем снижение
-            return f"{short} -{affix.value * 100:g}%"
-        return f"{short} +{affix.value * 100:g}%"
-
     def _item_lines(self, item) -> list[str]:
-        """Строки ряда: имя предмета с редкостью и его аффиксы"""
+        """Строки ряда: имя предмета с редкостью и имя легендарного эффекта"""
         rarity = RARITY_BY_ID[item.rarity]
-        lines = [f"{item_display_name(item)} [{rarity.name}]"]
-        lines.extend(self._affix_line(affix) for affix in sorted_affixes(item))
+        lines = [f"{item_base_name(item)} [{rarity.name}]"]
+        if item.legendary_power:
+            lines.append(LEGENDARY_POWERS[item.legendary_power].name)
         return lines
+
+    def _hovered_item(self, mouse_pos):
+        """Предмет пула под курсором для тултипа"""
+        for uid, button in self._row_buttons.items():
+            if button.rect.collidepoint(mouse_pos):
+                item = next(
+                    (
+                        item
+                        for item in self.meta_save.inventory
+                        if item.uid == uid
+                    ),
+                    None,
+                )
+                if item is not None:
+                    return item, "ЛКМ - разобрать"
+        return None, None
+
+    def _draw_tooltip(self, screen):
+        mouse_pos = pygame.mouse.get_pos()
+        item, action = self._hovered_item(mouse_pos)
+        if item is not None:
+            draw_item_tooltip(screen, item, mouse_pos, self.tiny_font, action)
 
     def _draw_pool(self, screen):
         for item in self.meta_save.inventory[:MAX_ROWS]:
@@ -159,3 +170,5 @@ class SalvageMenu(ButtonMenu):
         for button in self.buttons:
             button.draw(screen, self.font, self.small_font)
         self._draw_pool(screen)
+        # Тултип последним слоем - поверх всего
+        self._draw_tooltip(screen)

@@ -14,6 +14,8 @@ class LegendaryPower:
     name: str
     description: str
     slot_id: str
+    # Микро-описание для UI кубиков предмета (однострочное)
+    short: str = ""
 
 
 # Реестр легендарных эффектов: при расширении новые эффекты
@@ -24,12 +26,14 @@ LEGENDARY_POWERS = {
         name="Охотник на гигантов",
         description="x2 урона по элиткам и боссам, x0.7 по обычным мобам",
         slot_id="weapon",
+        short="элитки x2, мобы x0.7",
     ),
     "double_tick": LegendaryPower(
         id="double_tick",
         name="Двойной тик",
         description="Урон тиков яда, огня и кровотечения удваивается",
         slot_id="weapon",
+        short="тики дотов x2",
     ),
     "snowball": LegendaryPower(
         id="snowball",
@@ -39,6 +43,7 @@ LEGENDARY_POWERS = {
             "сбрасывается при получении урона"
         ),
         slot_id="helmet",
+        short="+0.5% урона за килл",
     ),
     "phoenix": LegendaryPower(
         id="phoenix",
@@ -48,12 +53,28 @@ LEGENDARY_POWERS = {
             "исцеляет до половины HP и даёт 3 сек неуязвимости"
         ),
         slot_id="body",
+        short="1 ревив за ран",
+    ),
+    "gold_heal": LegendaryPower(
+        id="gold_heal",
+        name="Золотое здоровье",
+        description="Каждая подобранная монета восстанавливает 1 HP",
+        slot_id="body",
+        short="1 монета = 1 HP",
+    ),
+    "gold_magnate": LegendaryPower(
+        id="gold_magnate",
+        name="Двойная жила",
+        description="Враги бросают вдвое больше золота",
+        slot_id="body",
+        short="золото x2",
     ),
     "glass_cannon": LegendaryPower(
         id="glass_cannon",
         name="Стеклянная пушка",
         description="+50% урона, но -30% макс. HP",
         slot_id="gloves",
+        short="+50% урон, -30% HP",
     ),
 }
 
@@ -79,6 +100,9 @@ GIANT_HUNTER_MOB_MULTIPLIER = 0.7
 
 # Двойной тик
 DOT_TICK_MULTIPLIER = 2.0
+
+# Двойная жила
+GOLD_MAGNATE_MULTIPLIER = 2.0
 
 # Снежный ком: прибавка урона за килл (доля), кап множителя
 SNOWBALL_DAMAGE_PER_KILL = 0.005

@@ -25,6 +25,8 @@ from settings import (
     GEM_TOXIC,
     GEM_WATER,
     GEM_WIND,
+    LEGENDARY_POWER_IDS,
+    LEGENDARY_POWERS,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
 )
@@ -158,14 +160,18 @@ class Game:
             self.player.add_element(element_class(level=level))
 
     def spawn_debug_legendary(self):
-        """Отладка: положить легендарку «Двойной тик» в инвентарь (клавиша G)"""
+        """Отладка: положить по легендарке каждого эффекта в инвентарь (G)"""
         if not DEBUG_LEGENDARY_SPAWN:
             return
-        item = replace(
-            roll_item("weapon", "orange"), legendary_power="double_tick"
-        )
+        for power_id in sorted(LEGENDARY_POWER_IDS):
+            power = LEGENDARY_POWERS[power_id]
+            item = replace(
+                roll_item(power.slot_id, "orange"),
+                legendary_power=power_id,
+            )
+            if self.meta_save:
+                self.meta_save.inventory.append(item)
         if self.meta_save:
-            self.meta_save.inventory.append(item)
             self.meta_save.save()
 
     def request_upgrade_menu(self):

@@ -117,13 +117,52 @@ def test_bleed_behavior_unchanged_after_fix():
     assert effect.current_stack_count == 3
 
 
-def test_debug_spawn_adds_legendary_to_inventory(tmp_path):
+def test_debug_spawn_adds_all_legendaries_to_inventory(tmp_path):
     from meta.save import MetaSave
+    from settings import LEGENDARY_POWER_IDS, LEGENDARY_POWER_POOLS
 
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     game = Game(meta_save=meta)
     game.spawn_debug_legendary()
-    assert len(meta.inventory) == 1
-    item = meta.inventory[0]
-    assert item.rarity == "orange"
-    assert item.legendary_power == "double_tick"
+    assert len(meta.inventory) == len(LEGENDARY_POWER_IDS)
+    for item in meta.inventory:
+        assert item.rarity == "orange"
+        assert item.legendary_power in LEGENDARY_POWER_IDS
+        assert (
+            item.legendary_power in LEGENDARY_POWER_POOLS[item.slot_id]
+        )
+
+
+def test_gold_magnate_doubles_coin_value():
+    game = Game()
+    game.loot_manager.create_loot("coin", 0, 0, game)
+    plain = game.loot_items[-1]
+    assert plain.value in (1, 2, 3)
+
+    game.player.legendary_powers = {"gold_magnate"}
+    game.loot_manager.create_loot("coin", 0, 0, game)
+    doubled = game.loot_items[-1]
+    assert doubled.value in (2, 4, 6)
+
+
+def test_gold_heal_per_coin():
+    game = Game()
+    player = game.player
+    player.health = player.max_health - 10
+    from entities.loot.coin import Coin
+
+    # Без легендарки монета HP не лечит
+    Coin(0, 0, 5).apply(player, game)
+    assert player.health == player.max_health - 10
+
+    # С легендаркой та же монета лечит 1:1
+    player.legendary_powers = {"gold_heal"}
+    Coin(0, 0, 5).apply(player, game)
+    assert player.health == player.max_health - 5
+
+
+def test_legendary_coin_multiplier_values():
+    game = Game()
+    assert game.player.legendary_coin_multiplier() == 1.0
+    game.player.legendary_powers = {"gold_magnate"}
+    assert game.player.legendary_coin_multiplier() == 2.0

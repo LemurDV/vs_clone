@@ -110,6 +110,7 @@ class LootSystem:
                     random.randint(1, 3)
                     * game.player.coin_multiplier
                     * self.coin_value_multiplier(enemy)
+                    * game.player.legendary_coin_multiplier()
                 )
                 game.add_loot_item(
                     Coin(
@@ -193,6 +194,7 @@ class LootSystem:
                 random.randint(1, 3)
                 * game.player.coin_multiplier
                 * coin_value_multiplier
+                * game.player.legendary_coin_multiplier()
             )
             item = Coin(x, y, value)
         else:
