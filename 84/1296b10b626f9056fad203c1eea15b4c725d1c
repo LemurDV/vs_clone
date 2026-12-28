@@ -1,0 +1,19 @@
+ui/tooltip.py
+  s_db6eccb19a2e8b::t_010735c258ad97 1-198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "841296b10b626f9056fad203c1eea15b4c725d1c",
+  "prompts": {},
+  "sessions": {
+    "s_db6eccb19a2e8b": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d52fe7442ffemmllSfMtFTLHjA",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
