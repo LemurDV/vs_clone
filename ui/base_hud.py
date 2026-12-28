@@ -30,7 +30,7 @@ class BaseHud:
         """Отрисовка интерфейса"""
         self.draw_xp_bar()
         self.draw_player_stats()
-        self.draw_enemy_stats()
+        self.draw_active_buffs()
         self.draw_loot_notifications()
         self.draw_time()
         self.draw_controls()
@@ -107,25 +107,43 @@ class BaseHud:
         )
         self.screen.blit(health_text, (35, 10))
 
+        # Уровень героя приклеен справа от полоски здоровья
+        level_text = self.font.render(
+            f"Ур. {self.game.player.level}", True, WHITE
+        )
+        level_x = 35 + health_text.get_width() + 10
+        self.screen.blit(level_text, (level_x, 10))
+
         coins_text = self.font.render(f"{self.game.player.coins}", True, WHITE)
         self.screen.blit(coins_text, (10, 30))
 
-        level_text = self.font.render(
-            f"Уровень: {self.game.player.level}", True, WHITE
-        )
-        self.screen.blit(level_text, (10, 40))
+    def draw_active_buffs(self):
+        """Индикаторы активных баффов сфер силы.
 
-    def draw_enemy_stats(self):
-        """Отрисовка статистики врагов"""
-        enemies_len = len(self.game.enemy_manager.enemies)
-        difficulty_tier = self.game.enemy_manager.difficulty_tier
-        enemies_text = self.font.render(
-            f"Врагов: {enemies_len} | Убито: {self.game.enemies_killed} "
-            f"| Сложность: {difficulty_tier}",
-            True,
-            WHITE,
+        На месте строки «Врагов/Убито/Сложность»: цветной квадрат сферы,
+        название и остаток секунд; мгновенные сферы не показываются.
+        """
+        game_time = self.game.game_time
+        buffs = sorted(
+            self.game.player.buffs.active,
+            key=lambda buff: buff.remaining_ms(game_time),
         )
-        self.screen.blit(enemies_text, (10, 70))
+        if not buffs:
+            return
+
+        y = 70
+        for buff in buffs:
+            seconds = buff.remaining_ms(game_time) // 1000
+            pygame.draw.rect(
+                self.screen,
+                buff.orb.color,
+                (10, y + 3, 14, 14),
+            )
+            text = self.font.render(
+                f"{buff.orb.name} {seconds}с", True, WHITE
+            )
+            self.screen.blit(text, (30, y))
+            y += 20
 
     def draw_loot_notifications(self):
         """Лут-фид слева чуть ниже статов: иконка и название предмета.
@@ -136,7 +154,8 @@ class BaseHud:
         current_time = pygame.time.get_ticks()
         notifications = self.game.loot_notifications[-LOOT_NOTIFICATION_MAX:]
 
-        y = 95
+        # Фид начинается под колонкой индикаторов баффов (шаг 20px)
+        y = 95 + 20 * len(self.game.player.buffs.active)
         for notification in notifications:
             text = self.font.render(notification.text, True, notification.color)
             width = 4 + 20 + 6 + text.get_width() + 8

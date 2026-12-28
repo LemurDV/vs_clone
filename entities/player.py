@@ -6,6 +6,8 @@ from entities.entity import Entity
 from settings import (
     BASE_EXPERIENCE,
     BLUE,
+    BOMB_DAMAGE_PLAYER_RATIO,
+    BOMB_RADIUS,
     DOT_TICK_MULTIPLIER,
     EXPERIENCE_MULTIPLIER,
     GOLD_MAGNATE_MULTIPLIER,
@@ -16,6 +18,7 @@ from settings import (
     PLAYER_SPEED,
     RED,
 )
+from systems.buff_manager import BuffManager
 
 
 class Player(Entity):
@@ -67,6 +70,8 @@ class Player(Entity):
         self.weapons = {}
         self.upgrades = []
         self.elements = []
+        # Активные баффы сфер силы (см. plans/2026-12-28-power-orbs.md)
+        self.buffs = BuffManager()
         self.sprite = get_image(sprite_path, (40, 50))
 
         # Флаги повышения уровня: ждём выбор улучшения / есть необработанный левелап
@@ -87,6 +92,8 @@ class Player(Entity):
         """Обновление игрока"""
         # Ссылка на игру для хуков легендарных свойств (Феникс и др.)
         self.game = game
+        # Баффы сфер силы живут от game_time: пауза не тратит длительность
+        self.buffs.update(game.game_time)
         # Если ждем выбора улучшения - не обновляем движение
         if not self.waiting_for_upgrade:
             self.handle_input()
@@ -129,17 +136,19 @@ class Player(Entity):
 
     def handle_input(self):
         """Обработка ввода игрока"""
+        # Бафф скорости (сфера скорости) ускоряет передвижение
+        speed = self.speed * self.buffs.speed_multiplier()
         keys = pygame.key.get_pressed()
         dx, dy = 0, 0
 
         if keys[pygame.K_w] or keys[pygame.K_UP]:
-            dy -= self.speed
+            dy -= speed
         if keys[pygame.K_s] or keys[pygame.K_DOWN]:
-            dy += self.speed
+            dy += speed
         if keys[pygame.K_a] or keys[pygame.K_LEFT]:
-            dx -= self.speed
+            dx -= speed
         if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
-            dx += self.speed
+            dx += speed
 
         # Нормализация диагонального движения
         if dx != 0 and dy != 0:
@@ -224,6 +233,30 @@ class Player(Entity):
     def on_lethal_damage(self, game) -> bool:
         """Перехват смертельного урона; True - игрок выжил"""
         return False
+
+    # --- Мгновенные сферы силы (см. план power-orbs) ---
+
+    def magnetize_all_loot(self, game):
+        """Сфера магнетизма: весь лут на карте летит к герою"""
+        for item in game.loot_items:
+            item.magnetized = True
+
+    def explode_bomb(self, game, x: int, y: int):
+        """Сфера взрыва: большой урон всем врагам вокруг точки подбора.
+
+        Урон идёт через общий take_damage: лут, киллы и легендарные
+        хуки убийств срабатывают как обычно.
+        """
+        damage = int(BOMB_DAMAGE_PLAYER_RATIO * self.get_damage())
+        candidates = game.enemy_manager.spatial_grid.query(x, y, BOMB_RADIUS)
+        for enemy in candidates:
+            if not enemy.active:
+                continue
+            distance_squared = (
+                (enemy.rect.centerx - x) ** 2 + (enemy.rect.centery - y) ** 2
+            )
+            if distance_squared <= BOMB_RADIUS**2:
+                enemy.take_damage(damage, game)
 
     def add_experience(self, amount):
         """Добавление опыта"""

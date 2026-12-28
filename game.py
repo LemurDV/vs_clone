@@ -8,6 +8,7 @@ from elements.fire_element import FireElement
 from elements.toxic_element import ToxicElement
 from elements.water_element import WaterElement
 from elements.wind_element import WindElement
+from entities.loot.power_orb import PowerOrb
 from entities.loot_notification import LootNotification
 from entities.player import Player
 from meta.characters import CHARACTERS, Character
@@ -19,6 +20,7 @@ from meta.items import (
 from meta.weapons import get_starter_weapon
 from settings import (
     DEBUG_LEGENDARY_SPAWN,
+    DEBUG_POWER_ORB,
     FPS,
     GEM_BLOOD,
     GEM_FIRE,
@@ -27,6 +29,7 @@ from settings import (
     GEM_WIND,
     LEGENDARY_POWER_IDS,
     LEGENDARY_POWERS,
+    POWER_ORB_IDS,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
 )
@@ -174,6 +177,19 @@ class Game:
         if self.meta_save:
             self.meta_save.save()
 
+    def spawn_debug_power_orbs(self):
+        """Отладка: положить по сфере каждого типа под ноги герою (O)"""
+        if not DEBUG_POWER_ORB:
+            return
+        for index, orb_id in enumerate(sorted(POWER_ORB_IDS)):
+            self.add_loot_item(
+                PowerOrb(
+                    self.player.rect.centerx + index * 30 - 60,
+                    self.player.rect.centery + 50,
+                    orb_id,
+                )
+            )
+
     def request_upgrade_menu(self):
         self.game_paused = True
         random_upgrades = self.upgrade_manager.get_random_upgrades(
@@ -229,6 +245,9 @@ class Game:
 
                 if not self.game_paused and event.key == pygame.K_g:
                     self.spawn_debug_legendary()
+
+                if not self.game_paused and event.key == pygame.K_o:
+                    self.spawn_debug_power_orbs()
 
                 # Передаем нажатия клавиш в меню улучшений
                 if self.game_paused and self.upgrade_menu.active:

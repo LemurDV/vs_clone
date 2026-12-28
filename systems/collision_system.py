@@ -145,8 +145,9 @@ class CollisionSystem:
         if not enemy.active:
             return
 
-        # Легендарные свойства меняют базовый урон до крита
+        # Легендарные свойства и баффы сфер силы меняют базовый урон до крита
         damage *= self.player.legendary_damage_multiplier(enemy)
+        damage *= self.player.buffs.damage_multiplier()
         is_critical = random.random() < self.player.critical_chance
         if is_critical:
             damage *= self.player.critical_damage
