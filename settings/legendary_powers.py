@@ -76,6 +76,88 @@ LEGENDARY_POWERS = {
         slot_id="gloves",
         short="+50% урон, -30% HP",
     ),
+    "life_pulse": LegendaryPower(
+        id="life_pulse",
+        name="Пульс жизни",
+        description=(
+            "Каждое восстановление HP наносит урон врагам вокруг "
+            "= 200% от восстановленного"
+        ),
+        slot_id="bracers",
+        short="лечение = 200% урона",
+    ),
+    "regen_haste": LegendaryPower(
+        id="regen_haste",
+        name="Ускоренный метаболизм",
+        description="Регенерация HP срабатывает вдвое чаще",
+        slot_id="helmet",
+        short="реген x2 чаще",
+    ),
+    "heal_might": LegendaryPower(
+        id="heal_might",
+        name="Живой источник",
+        description="Всё восстановление HP увеличено на 50%",
+        slot_id="shoulders",
+        short="лечение +50%",
+    ),
+    "poison_nest": LegendaryPower(
+        id="poison_nest",
+        name="Гнездо яда",
+        description="Яд держит на 2 стака больше",
+        slot_id="gloves",
+        short="яд +2 стака",
+    ),
+    "corpse_burst": LegendaryPower(
+        id="corpse_burst",
+        name="Трупный взрыв",
+        description="Враг, убитый дотом, взрывается ядом вокруг",
+        slot_id="boots",
+        short="убитый дотом взрывается",
+    ),
+    "overflow": LegendaryPower(
+        id="overflow",
+        name="Перелив",
+        description=(
+            "Избыточное лечение (сверх полного HP) взрывается "
+            "уроном вокруг = 100% избыточного"
+        ),
+        slot_id="bracers",
+        short="перелив = урон",
+    ),
+    "muscle_mass": LegendaryPower(
+        id="muscle_mass",
+        name="Гора мышц",
+        description=(
+            "Урон пульсов +3% за каждый пункт макс. HP "
+            "сверх базовых"
+        ),
+        slot_id="legs",
+        short="урон пульсов от max HP",
+    ),
+    "acid_lungs": LegendaryPower(
+        id="acid_lungs",
+        name="Кислотные лёгкие",
+        description="Яд и кровотечение длятся вдвое дольше",
+        slot_id="shoulders",
+        short="яд/кровь x2 дольше",
+    ),
+    "toxic_shock": LegendaryPower(
+        id="toxic_shock",
+        name="Токсический шок",
+        description=(
+            "Набор последнего стака яда бьёт цель "
+            "= 12 тиков яда мгновенно"
+        ),
+        slot_id="boots",
+        short="полный стак яда разряжается",
+    ),
+    "blood_drinker": LegendaryPower(
+        id="blood_drinker",
+        name="Кровопийца",
+        description="Убитый с кровотечением лечит героя на 5 HP",
+        slot_id="weapon",
+        short="килл с кровотечением = 5 HP",
+    ),
 }
 
 LEGENDARY_POWER_IDS = set(LEGENDARY_POWERS)
@@ -89,8 +171,11 @@ for _power in LEGENDARY_POWERS.values():
 # Шанс, что оранжевый предмет качнёт легендарный аффикс
 LEGENDARY_POWER_CHANCE = 0.1
 
-# Максимум легендарных эффектов на одного героя
-MAX_LEGENDARY_POWERS = 2
+# Лимита по количеству легендарок на героя нет (как в D3): носи
+# свойства на всех предметах. Единственное правило - свойство
+# уникально: один и тот же эффект не надевается дважды (проверка
+# в MetaSave.equip_item). Сегодня гарантировано и привязкой эффектов
+# к слотам, но остаётся правилом на будущее.
 
 # --- Числа эффектов (константы для хуков в коде) ---
 
@@ -117,6 +202,44 @@ PHOENIX_HEAL_RATIO = 0.5
 # Стеклянная пушка
 GLASS_CANNON_DAMAGE_MULTIPLIER = 1.5
 GLASS_CANNON_HEALTH_RATIO = 0.7  # от max HP остаётся 70%
+
+# --- Билдовые легендарки (см. plans/2026-12-28-build-archetypes.md) ---
+
+# Пульс жизни: урон = доля восстановленного HP, радиус вокруг игрока,
+# кап частоты пульса (лечение чаще капа копится в аккумуляторе)
+HEAL_PULSE_RATIO = 2.0
+HEAL_PULSE_RADIUS = 150
+HEAL_PULSE_COOLDOWN_MS = 500
+
+# Ускоренный метаболизм: интервал регена делится на этот делитель
+REGEN_HASTE_DIVISOR = 2
+
+# Живой источник: множитель всего входящего лечения
+HEAL_MIGHT_MULTIPLIER = 1.5
+
+# Гнездо яда: дополнительные стаки яда сверх канонического капа
+POISON_NEST_EXTRA_STACKS = 2
+
+# Трупный взрыв: убитый дотом взрывается уроном по кругу
+CORPSE_BURST_DAMAGE = 40
+CORPSE_BURST_RADIUS = 100
+
+# Перелив: избыточное лечение взрывается уроном (аккумулятор от флуда)
+OVERFLOW_RATIO = 1.0
+OVERFLOW_RADIUS = 150
+OVERFLOW_COOLDOWN_MS = 500
+
+# Гора мышц: множитель пульсов за каждый пункт max HP сверх базовых
+MUSCLE_DAMAGE_PER_HP = 0.03
+
+# Кислотные лёгкие: множитель длительности яда и кровотечения
+ACID_LUNGS_DURATION_MULTIPLIER = 2.0
+
+# Токсический шок: мгновенный удар при полном стаке яда = база x N тиков
+TOXIC_SHOCK_TICKS = 12
+
+# Кровопийца: лечение за убийство врага с кровотечением
+BLOOD_DRINKER_HEAL = 5
 
 # Отладка: спавн легендарки по клавише G (только на время разработки)
 DEBUG_LEGENDARY_SPAWN = True

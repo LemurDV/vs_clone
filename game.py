@@ -88,6 +88,9 @@ class Game:
             y=SCREEN_HEIGHT // 2,
             sprite_path=self.character.sprite_path,
         )
+        # Ссылка на игру для хуков легендарных свойств: доступна сразу,
+        # не только с первого update()
+        self.player.game = self
         self.experience_orbs = []
         self.enemy_projectiles = []
 
@@ -215,11 +218,12 @@ class Game:
             icon = pygame.transform.scale(icon, (20, 20))
         self.loot_notifications.append(LootNotification(icon, text, color))
 
-    def enemy_died(self, enemy):
+    def enemy_died(self, enemy, source="direct"):
         self.loot_manager.drop_from_enemy(enemy, self)
         self.enemies_killed += 1
-        # Событие убийства для легендарных свойств (Снежный ком и др.)
-        self.player.on_enemy_killed()
+        # Событие убийства для легендарных свойств (Снежный ком, Трупный
+        # взрыв и др.): source - чем добит враг
+        self.player.on_enemy_killed(enemy, source)
 
     def run(self):
         while self.running and self.player.active:

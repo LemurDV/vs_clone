@@ -12,7 +12,6 @@ from settings.items import ITEM_RARITY_IDS
 from settings.legendary_powers import (
     LEGENDARY_POWER_IDS,
     LEGENDARY_POWER_POOLS,
-    MAX_LEGENDARY_POWERS,
 )
 
 
@@ -55,8 +54,9 @@ def test_roll_legendary_chance(monkeypatch):
     for _ in range(20):
         item = roll_item("weapon", "orange")
         assert item.legendary_power in LEGENDARY_POWER_POOLS["weapon"]
-    # Слот без легендарок остаётся без них даже при шансе 1
-    assert roll_item("boots", "orange").legendary_power is None
+    # Все 8 слотов имеют легендарки: ролл всегда из пула своего слота
+    item = roll_item("shoulders", "orange")
+    assert item.legendary_power in LEGENDARY_POWER_POOLS["shoulders"]
 
 
 def test_roundtrip_with_legendary(monkeypatch):
@@ -94,34 +94,84 @@ def test_all_rarities_known_for_rolls():
     assert "orange" in ITEM_RARITY_IDS
 
 
-def test_equip_limit_two(tmp_path):
+def test_duplicate_power_rejected(tmp_path):
+    """D3-правило: лимита по количеству нет, но свойство уникально"""
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     character_id = CHARACTERS[0].id
 
-    first = _legendary_item("weapon", "double_tick", uid=1)
-    second = _legendary_item("helmet", "snowball", uid=2)
-    third = _legendary_item("body", "phoenix", uid=3)
-    meta.bank_items([first, second, third])
-
+    # Свойство в чужом слоте: дубль отклоняется
+    bracers = _legendary_item("bracers", "life_pulse", uid=1)
+    body = _legendary_item("body", "life_pulse", uid=2)
+    meta.bank_items([bracers, body])
     assert meta.equip_item(character_id, 1)
-    assert meta.equip_item(character_id, 2)
-    assert meta.legendary_count(character_id) == 2
-    # Третья легендарка сверх лимита - отказ
-    assert not meta.equip_item(character_id, 3)
-    assert meta.legendary_count(character_id) == 2
+    assert not meta.equip_item(character_id, 2)
+    assert meta.equipped_item(character_id, "body") is None
 
-    # Свап легендарки на легендарку в её собственном слоте разрешён
-    replacement = _legendary_item("weapon", "giant_hunter", uid=4)
+    # Свап легендарки в её собственном слоте разрешён
+    replacement = _legendary_item("bracers", "overflow", uid=3)
     meta.bank_items([replacement])
-    assert meta.equip_item(character_id, 4)
-    assert meta.legendary_count(character_id) == 2
-    equipped = meta.equipped_item(character_id, "weapon")
-    assert equipped.legendary_power == "giant_hunter"
-
-    # После снятия легендарки можно надеть другую
-    meta.unequip_item(character_id, "helmet")
     assert meta.equip_item(character_id, 3)
-    assert meta.legendary_count(character_id) == 2
+    assert meta.equipped_item(character_id, "bracers").legendary_power == (
+        "overflow"
+    )
+
+    # Свойство в своём слоте (свап той же легендарки) - тоже ок
+    same = _legendary_item("bracers", "overflow", uid=4)
+    meta.bank_items([same])
+    assert meta.equip_item(character_id, 4)
+
+
+def test_equip_all_eight_powers(tmp_path):
+    """Регресс на «лимита нет»: свойства на всех 8 слотах надеваются"""
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    character_id = CHARACTERS[0].id
+
+    powers = (
+        ("weapon", "double_tick"),
+        ("helmet", "snowball"),
+        ("body", "phoenix"),
+        ("gloves", "glass_cannon"),
+        ("bracers", "life_pulse"),
+        ("legs", "heal_might"),
+        ("boots", "corpse_burst"),
+        ("shoulders", "acid_lungs"),
+    )
+    items = [
+        _legendary_item(slot_id, power_id, uid=i + 1)
+        for i, (slot_id, power_id) in enumerate(powers)
+    ]
+    meta.bank_items(items)
+    for i, (slot_id, _power_id) in enumerate(powers):
+        assert meta.equip_item(character_id, i + 1)
+        equipped = meta.equipped_item(character_id, slot_id)
+        assert equipped.legendary_power == powers[i][1]
+    assert meta.legendary_count(character_id) == 8
+
+
+def test_hp_build_core_five_pieces(tmp_path):
+    """Ядро ХП-жирка: 5 свойств в 5 разных слотах надеваются вместе"""
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    character_id = CHARACTERS[0].id
+
+    core = (
+        ("bracers", "life_pulse"),
+        ("helmet", "regen_haste"),
+        ("body", "gold_heal"),
+        ("legs", "muscle_mass"),
+        ("shoulders", "heal_might"),
+    )
+    meta.bank_items(
+        [
+            _legendary_item(slot_id, power_id, uid=i + 1)
+            for i, (slot_id, power_id) in enumerate(core)
+        ]
+    )
+    for i, (slot_id, power_id) in enumerate(core):
+        assert meta.equip_item(character_id, i + 1)
+        assert meta.equipped_item(character_id, slot_id).legendary_power == (
+            power_id
+        )
+    assert meta.legendary_count(character_id) == 5
 
 
 def test_equip_limit_not_triggered_by_normal_items(tmp_path):

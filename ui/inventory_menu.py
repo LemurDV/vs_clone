@@ -12,7 +12,6 @@ from settings import (
     GEM_UI_NAMES,
     ITEM_RARITIES,
     LEGENDARY_POWERS,
-    MAX_LEGENDARY_POWERS,
     SCREEN_WIDTH,
     STAT_ORDER,
     gem_upgrade_cost,
@@ -88,7 +87,7 @@ class InventoryMenu(ButtonMenu):
         self.app_running = True
         # Выбор типа камня для пустого сокета (несколько типов камней)
         self.choosing_gem = False
-        # Подсказка отказа надевания (лимит легендарок)
+        # Подсказка отказа надевания (дубль легендарного свойства)
         self.hint: str | None = None
         # Шрифты кубиков: имя покрупнее, служебные строки мелкие
         self.slot_font = pygame.font.Font(None, 22)
@@ -325,7 +324,7 @@ class InventoryMenu(ButtonMenu):
         """Клик по предмету пула: надеть его в свой слот на героя.
 
         Предмет не подходит (занят в другом месте и т.п.) - без действий.
-        Третья легендарка на героя не надевается - показываем подсказку.
+        Свойство уже надето на другой предмет - показываем подсказку.
         """
         equipped = self.meta_save.equip_item(self.selected_character.id, uid)
         if equipped:
@@ -340,11 +339,8 @@ class InventoryMenu(ButtonMenu):
                 ),
                 None,
             )
-            if item is not None and item.legendary_power:
-                self.hint = (
-                    f"Максимум {MAX_LEGENDARY_POWERS} "
-                    "легендарных свойства"
-                )
+            if item is not None and self._duplicate_warning(item):
+                self.hint = self._duplicate_warning(item)
 
     def _slot_content(self, slot_id: str) -> tuple[list[str], object | None]:
         """Строки кубика слота и редкость надетого предмета (None - пусто).
@@ -368,19 +364,20 @@ class InventoryMenu(ButtonMenu):
             lines.append(LEGENDARY_POWERS[item.legendary_power].name)
         return lines, rarity
 
-    def _limit_warning(self, item) -> str | None:
-        """Предупреждение тултипа: легендарка сверх лимита не наденется"""
+    def _duplicate_warning(self, item) -> str | None:
+        """Предупреждение тултипа: свойство уже надето на другой предмет"""
         if not item.legendary_power:
             return None
         character_id = self.selected_character.id
         slots = self.meta_save.item_equipped.get(character_id, {})
-        count = sum(1 for other in slots.values() if other.legendary_power)
-        previous = slots.get(item.slot_id)
-        if previous is not None and previous.legendary_power:
-            # Свап легендарки в её собственном слоте лимит не превышает
-            count -= 1
-        if count >= MAX_LEGENDARY_POWERS:
-            return f"Максимум {MAX_LEGENDARY_POWERS} легендарных свойства"
+        duplicate = any(
+            other.legendary_power == item.legendary_power
+            for other in slots.values()
+            if other.slot_id != item.slot_id
+        )
+        if duplicate:
+            power = LEGENDARY_POWERS[item.legendary_power]
+            return f"Свойство уже надето: {power.name}"
         return None
 
     def _hovered_item(self, mouse_pos):
@@ -414,7 +411,7 @@ class InventoryMenu(ButtonMenu):
                     return (
                         item,
                         "ЛКМ - надеть",
-                        self._limit_warning(item),
+                        self._duplicate_warning(item),
                         compare_item,
                     )
         return None, None, None, None
@@ -472,7 +469,7 @@ class InventoryMenu(ButtonMenu):
         self._draw_tooltip(screen)
 
     def _draw_hint(self, screen):
-        """Подсказка отказа (лимит легендарок) над пулом инвентаря"""
+        """Подсказка отказа (дубль легендарного свойства) над пулом инвентаря"""
         if not self.hint:
             return
         surface = self.tiny_font.render(self.hint, True, (255, 120, 120))

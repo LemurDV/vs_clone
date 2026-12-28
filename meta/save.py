@@ -20,7 +20,6 @@ from settings import (
     GEM_FIRE,
     GEM_IDS,
     ITEM_RARITY_IDS,
-    MAX_LEGENDARY_POWERS,
     REROLL_COST,
     SALVAGE_REWARDS,
     gem_upgrade_cost,
@@ -235,8 +234,10 @@ class MetaSave:
         """Надеть предмет из пула в его собственный слот.
 
         Прежний предмет слота возвращается в пул инвентаря.
-        Третья легендарка на героя не надевается: свап легендарки
-        в её собственном слоте разрешён (старая уходит из слота).
+        Лимита по количеству легендарок нет (как в D3), но свойство
+        уникально: вторая легендарка с тем же эффектом не надевается.
+        Свап легендарки в её собственном слоте разрешён (старая уходит
+        из слота и в проверке дубля не участвует).
         """
         index = next(
             (
@@ -253,12 +254,12 @@ class MetaSave:
         item = self.inventory[index]
         if item.legendary_power:
             slots = self.item_equipped.get(character_id, {})
-            legendary_count = self.legendary_count(character_id)
-            previous = slots.get(item.slot_id)
-            if previous is not None and previous.legendary_power:
-                # Свап легендарки на легендарку: слот освобождается
-                legendary_count -= 1
-            if legendary_count >= MAX_LEGENDARY_POWERS:
+            duplicate = any(
+                other.legendary_power == item.legendary_power
+                for other in slots.values()
+                if other.slot_id != item.slot_id
+            )
+            if duplicate:
                 return False
         item = self.inventory.pop(index)
         previous = self.equipped_item(character_id, item.slot_id)

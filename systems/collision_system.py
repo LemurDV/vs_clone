@@ -6,6 +6,7 @@ from elements.toxic_element import ToxicElement
 from elements.water_element import WaterElement
 from entities import Enemy
 from settings import (
+    RED,
     WATER_SPLASH_RADIUS,
     WATER_SPLASH_RATIO,
 )
@@ -83,7 +84,7 @@ class CollisionSystem:
             effect = self.effect_manager.create_burn_effect(
                 source_weapon=weapon, base_damage=base_damage
             )
-            enemy.apply_effect(effect)
+            enemy.apply_effect(effect, self.player)
 
     def _apply_toxic_element(self, enemy: Enemy, weapon, element):
         if EffectType.POISON in enemy.active_effects:
@@ -96,7 +97,7 @@ class CollisionSystem:
             effect = self.effect_manager.create_poison_effect(
                 source_weapon=weapon, damage_per_tick=damage_per_tick
             )
-            enemy.apply_effect(effect)
+            enemy.apply_effect(effect, self.player)
 
     def _apply_blood_element(self, enemy: Enemy, weapon, element):
         if EffectType.BLEED not in enemy.active_effects:
@@ -107,7 +108,7 @@ class CollisionSystem:
                 effect = self.effect_manager.create_bleed_effect(
                     source_weapon=weapon, damage_per_tick=damage_per_tick
                 )
-                enemy.apply_effect(effect)
+                enemy.apply_effect(effect, self.player)
 
         # Лечение за каждое попадание: доля урона удара, минимум 1 HP
         heal = max(1, int(weapon.get_damage() * element.heal_ratio))
@@ -162,24 +163,34 @@ class CollisionSystem:
 
         enemy.take_damage(int(damage), self.game, is_critical)
 
+    def deal_pulse_damage(self, x, y, radius, damage, color=RED):
+        """AoE-пульс билд-механик (Пульс жизни, Трупный взрыв и др.)
+
+        Урон идёт напрямую в take_damage: не критует, не проходит через
+        легендарный множитель урона и баффы (изоляция билдов), а
+        источник "pulse" не триггерит взрывы (нет каскадов).
+        """
+        for enemy in self._enemies_near(x, y, radius):
+            enemy.take_damage(damage, self.game, color=color, source="pulse")
+
     def apply_weapon_effects(self, enemy: Enemy, weapon):
         if weapon.causes_bleeding_chance:
             if random.random() < weapon.causes_bleeding_chance:
                 effect = self.effect_manager.create_bleed_effect(
                     source_weapon=weapon,
                 )
-                enemy.apply_effect(effect)
+                enemy.apply_effect(effect, self.player)
 
         if weapon.causes_burn_chance:
             if random.random() < weapon.causes_burn_chance:
                 effect = self.effect_manager.create_burn_effect(
                     source_weapon=weapon,
                 )
-                enemy.apply_effect(effect)
+                enemy.apply_effect(effect, self.player)
 
         if weapon.causes_poison_chance:
             if random.random() < weapon.causes_poison_chance:
                 effect = self.effect_manager.create_poison_effect(
                     source_weapon=weapon,
                 )
-                enemy.apply_effect(effect)
+                enemy.apply_effect(effect, self.player)

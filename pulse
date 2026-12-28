@@ -1,0 +1,4 @@
+HP-fat: heal=14.9/s - 7.5 dps/target
+ pack5=37 pack10=75 pack15=112; mob 1140 HP dies in 153s
+Poison: dot=126 + scythe=7.9 = 133.9 dps/target
+ pack5=669; mob dies by dot in 9.0s; corpse_burst +40/kill; shock=108/proc

@@ -40,45 +40,51 @@ def test_inventory_plain_item_cube(tmp_path):
     assert lines == ["Обувь [Синий]"]
 
 
-def test_inventory_limit_hint(tmp_path):
+def test_inventory_duplicate_hint(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     character_id = CHARACTERS[0].id
+    # Свойство уже надето в другом слоте - отказ и подсказка
     meta.bank_items(
         [
-            legendary_item(1, "weapon", "double_tick"),
-            legendary_item(2, "body", "phoenix"),
+            legendary_item(1, "bracers", "life_pulse"),
+            legendary_item(2, "body", "life_pulse"),
             legendary_item(3, "helmet", "snowball"),
+            legendary_item(4, "gloves", "glass_cannon"),
         ]
     )
     menu = InventoryMenu(meta)
     menu._click_item(1)
-    menu._click_item(2)
-    assert menu.hint is None
-    # Третья легендарка - отказ и подсказка
     menu._click_item(3)
-    assert menu.hint == "Максимум 2 легендарных свойства"
-    assert meta.legendary_count(character_id) == 2
+    menu._click_item(4)
+    assert menu.hint is None
+    menu._click_item(2)
+    assert menu.hint == "Свойство уже надето: Пульс жизни"
+    assert meta.equipped_item(character_id, "body") is None
+    # Свойств на разных предметах можно надеть сколько угодно
+    assert meta.legendary_count(character_id) == 3
 
 
-def test_inventory_limit_warning_in_tooltip(tmp_path):
+def test_inventory_duplicate_warning_in_tooltip(tmp_path):
     meta = MetaSave(str(tmp_path / "meta_save.json"))
     character_id = CHARACTERS[0].id
     meta.bank_items(
         [
-            legendary_item(1, "weapon", "double_tick"),
-            legendary_item(2, "body", "phoenix"),
+            legendary_item(1, "bracers", "life_pulse"),
+            legendary_item(2, "body", "life_pulse"),
             legendary_item(3, "helmet", "snowball"),
         ]
     )
     menu = InventoryMenu(meta)
     menu._click_item(1)
-    menu._click_item(2)
-    # Третья легендарка в тултипе помечена предупреждением
-    third = next(item for item in meta.inventory if item.uid == 3)
-    assert menu._limit_warning(third)
-    # А свап легендарки в её собственном слоте - нет
-    first = meta.equipped_item(character_id, "weapon")
-    assert menu._limit_warning(first) is None
+    menu._click_item(3)
+    # Дубль свойства в тултипе помечен предупреждением
+    duplicate = next(item for item in meta.inventory if item.uid == 2)
+    assert menu._duplicate_warning(duplicate) == (
+        "Свойство уже надето: Пульс жизни"
+    )
+    # А легендарка без дубля - нет
+    first = meta.equipped_item(character_id, "bracers")
+    assert menu._duplicate_warning(first) is None
 
 
 def test_tooltip_lines_full_description(tmp_path):

@@ -174,14 +174,37 @@ class Enemy(Entity):
             return effect.speed_factor
         return 1.0
 
-    def apply_effect(self, effect: StatusEffect) -> None:
+    def apply_effect(self, effect: StatusEffect, player=None) -> None:
         effect.start_time = pygame.time.get_ticks()
+
+        # Легендарки расширяют кап стаков (Гнездо яда и др.): кап
+        # синхронизируется с каноническим значением каждого нанесения
+        extra_stacks = (
+            player.legendary_extra_stacks(effect.effect_type)
+            if player is not None
+            else 0
+        )
+        if extra_stacks:
+            effect.max_stack_count += extra_stacks
+            effect.max_damage_per_tick = (
+                effect.base_damage_per_tick * effect.max_stack_count
+            )
+
+        # Легендарки удлиняют статусы (Кислотные лёгкие и др.)
+        duration_mult = (
+            player.legendary_duration_multiplier(effect.effect_type)
+            if player is not None
+            else 1.0
+        )
+        effect.duration = int(effect.duration * duration_mult)
 
         existing_effect: StatusEffect = self.active_effects.get(
             effect.effect_type
         )
 
         if existing_effect:
+            existing_effect.max_stack_count = effect.max_stack_count
+            existing_effect.max_damage_per_tick = effect.max_damage_per_tick
             if (
                 existing_effect.current_stack_count
                 == existing_effect.max_stack_count
@@ -195,6 +218,13 @@ class Enemy(Entity):
                     * existing_effect.current_stack_count,
                     effect.max_damage_per_tick,
                 )
+                # Полный стак - событие для билдовых легендарок (шок)
+                if (
+                    existing_effect.current_stack_count
+                    == existing_effect.max_stack_count
+                    and player is not None
+                ):
+                    player.on_stacks_filled(self, existing_effect)
             existing_effect.duration = effect.duration
         else:
             self.active_effects.update({effect.effect_type: effect})
@@ -223,6 +253,7 @@ class Enemy(Entity):
                     amount=tick_damage,
                     game=game,
                     color=effect.color,
+                    source="dot",
                 )
 
     def draw(self, screen, camera):
@@ -288,8 +319,14 @@ class Enemy(Entity):
             player.take_damage(self.damage)
             self.last_attack_time = current_time
 
-    def take_damage(self, amount, game, is_critical=False, color=RED):
-        """Получение урона"""
+    def take_damage(
+        self, amount, game, is_critical=False, color=RED, source="direct"
+    ):
+        """Получение урона; source - источник ("dot"/"pulse"/"direct")
+
+        Источник нужен билдовым легендаркам (Трупный взрыв: взрывается
+        только смерть от дота; иерархия без каскадов).
+        """
         self.health -= amount
 
         game.particle_system.add_damage_text(
@@ -307,7 +344,7 @@ class Enemy(Entity):
             for affix in self.affixes:
                 affix.on_death(self, game)
             if game:
-                game.enemy_died(self)
+                game.enemy_died(self, source)
             self.destroy()
             return True
         return False
