@@ -1,0 +1,19 @@
+pulse
+  s_95ea96ca576ab3::t_c8e8bec200ce80 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "245fd1f20cee78ff4d1f52d4aedddbd52987bcd8",
+  "prompts": {},
+  "sessions": {
+    "s_95ea96ca576ab3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d44522345ffepvHTy4H026NEax",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
