@@ -177,7 +177,7 @@ class Enemy(Entity):
     def apply_effect(self, effect: StatusEffect, player=None) -> None:
         effect.start_time = pygame.time.get_ticks()
 
-        # Легендарки расширяют кап стаков (Гнездо яда и др.): кап
+        # Легендарки расширяют кап стаков (Гнездо и др.): кап
         # синхронизируется с каноническим значением каждого нанесения
         extra_stacks = (
             player.legendary_extra_stacks(effect.effect_type)
@@ -190,7 +190,7 @@ class Enemy(Entity):
                 effect.base_damage_per_tick * effect.max_stack_count
             )
 
-        # Легендарки удлиняют статусы (Кислотные лёгкие и др.)
+        # Легендарки удлиняют статусы (Гнилые лёгкие и др.)
         duration_mult = (
             player.legendary_duration_multiplier(effect.effect_type)
             if player is not None

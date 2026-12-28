@@ -134,7 +134,7 @@ def test_equip_all_eight_powers(tmp_path):
         ("bracers", "life_pulse"),
         ("legs", "heal_might"),
         ("boots", "corpse_burst"),
-        ("shoulders", "acid_lungs"),
+        ("shoulders", "rotten_lungs"),
     )
     items = [
         _legendary_item(slot_id, power_id, uid=i + 1)
@@ -159,6 +159,32 @@ def test_hp_build_core_five_pieces(tmp_path):
         ("body", "gold_heal"),
         ("legs", "muscle_mass"),
         ("shoulders", "heal_might"),
+    )
+    meta.bank_items(
+        [
+            _legendary_item(slot_id, power_id, uid=i + 1)
+            for i, (slot_id, power_id) in enumerate(core)
+        ]
+    )
+    for i, (slot_id, power_id) in enumerate(core):
+        assert meta.equip_item(character_id, i + 1)
+        assert meta.equipped_item(character_id, slot_id).legendary_power == (
+            power_id
+        )
+    assert meta.legendary_count(character_id) == 5
+
+
+def test_dot_build_core_five_pieces(tmp_path):
+    """Ядро дот-стакера: 5 свойств в 5 разных слотах надеваются вместе"""
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    character_id = CHARACTERS[0].id
+
+    core = (
+        ("weapon", "double_tick"),
+        ("gloves", "dot_nest"),
+        ("shoulders", "rotten_lungs"),
+        ("helmet", "toxic_shock"),
+        ("boots", "corpse_burst"),
     )
     meta.bank_items(
         [

@@ -4,7 +4,6 @@ import pygame
 from assets.cache import get_image
 from entities.entity import Entity
 from settings import (
-    ACID_LUNGS_DURATION_MULTIPLIER,
     BASE_EXPERIENCE,
     BLOOD_DRINKER_HEAL,
     BLUE,
@@ -12,6 +11,7 @@ from settings import (
     BOMB_RADIUS,
     CORPSE_BURST_DAMAGE,
     CORPSE_BURST_RADIUS,
+    DOT_NEST_EXTRA_STACKS,
     DOT_TICK_MULTIPLIER,
     EXPERIENCE_MULTIPLIER,
     GOLD_MAGNATE_MULTIPLIER,
@@ -29,10 +29,10 @@ from settings import (
     PLAYER_HEALTH,
     PLAYER_SPEED,
     POISON,
-    POISON_NEST_EXTRA_STACKS,
     RED,
     REGEN_HASTE_DIVISOR,
     REGEN_INTERVAL_MS,
+    ROTTEN_LUNGS_DURATION_MULTIPLIER,
     TOXIC_SHOCK_TICKS,
 )
 from systems.buff_manager import BuffManager
@@ -252,19 +252,19 @@ class Player(Entity):
     def legendary_extra_stacks(self, effect_type: EffectType) -> int:
         """Дополнительные стаки статуса от легендарных свойств"""
         if (
-            effect_type == EffectType.POISON
-            and "poison_nest" in self.legendary_powers
+            effect_type in (EffectType.POISON, EffectType.BLEED, EffectType.BURN)
+            and "dot_nest" in self.legendary_powers
         ):
-            return POISON_NEST_EXTRA_STACKS
+            return DOT_NEST_EXTRA_STACKS
         return 0
 
     def legendary_duration_multiplier(self, effect_type: EffectType) -> float:
         """Множитель длительности статусов от легендарных свойств"""
         if (
-            effect_type in (EffectType.POISON, EffectType.BLEED)
-            and "acid_lungs" in self.legendary_powers
+            effect_type in (EffectType.POISON, EffectType.BLEED, EffectType.BURN)
+            and "rotten_lungs" in self.legendary_powers
         ):
-            return ACID_LUNGS_DURATION_MULTIPLIER
+            return ROTTEN_LUNGS_DURATION_MULTIPLIER
         return 1.0
 
     def legendary_pulse_damage_multiplier(self) -> float:

@@ -100,12 +100,12 @@ LEGENDARY_POWERS = {
         slot_id="shoulders",
         short="лечение +50%",
     ),
-    "poison_nest": LegendaryPower(
-        id="poison_nest",
-        name="Гнездо яда",
-        description="Яд держит на 2 стака больше",
+    "dot_nest": LegendaryPower(
+        id="dot_nest",
+        name="Гнездо",
+        description="Яд, кровотечение и горение держат на 2 стака больше",
         slot_id="gloves",
-        short="яд +2 стака",
+        short="доты +2 стака",
     ),
     "corpse_burst": LegendaryPower(
         id="corpse_burst",
@@ -134,21 +134,21 @@ LEGENDARY_POWERS = {
         slot_id="legs",
         short="урон пульсов от max HP",
     ),
-    "acid_lungs": LegendaryPower(
-        id="acid_lungs",
-        name="Кислотные лёгкие",
-        description="Яд и кровотечение длятся вдвое дольше",
+    "rotten_lungs": LegendaryPower(
+        id="rotten_lungs",
+        name="Гнилые лёгкие",
+        description="Яд, кровотечение и огонь длятся вдвое дольше",
         slot_id="shoulders",
-        short="яд/кровь x2 дольше",
+        short="доты x2 дольше",
     ),
     "toxic_shock": LegendaryPower(
         id="toxic_shock",
         name="Токсический шок",
         description=(
             "Набор последнего стака яда бьёт цель "
-            "= 12 тиков яда мгновенно"
+            "= 16 тиков яда мгновенно"
         ),
-        slot_id="boots",
+        slot_id="helmet",
         short="полный стак яда разряжается",
     ),
     "blood_drinker": LegendaryPower(
@@ -217,8 +217,8 @@ REGEN_HASTE_DIVISOR = 2
 # Живой источник: множитель всего входящего лечения
 HEAL_MIGHT_MULTIPLIER = 1.5
 
-# Гнездо яда: дополнительные стаки яда сверх канонического капа
-POISON_NEST_EXTRA_STACKS = 2
+# Гнездо: дополнительные стаки всех дотов сверх канонического капа
+DOT_NEST_EXTRA_STACKS = 2
 
 # Трупный взрыв: убитый дотом взрывается уроном по кругу
 CORPSE_BURST_DAMAGE = 40
@@ -232,11 +232,11 @@ OVERFLOW_COOLDOWN_MS = 500
 # Гора мышц: множитель пульсов за каждый пункт max HP сверх базовых
 MUSCLE_DAMAGE_PER_HP = 0.03
 
-# Кислотные лёгкие: множитель длительности яда и кровотечения
-ACID_LUNGS_DURATION_MULTIPLIER = 2.0
+# Гнилые лёгкие: множитель длительности яда, кровотечения и горения
+ROTTEN_LUNGS_DURATION_MULTIPLIER = 2.0
 
 # Токсический шок: мгновенный удар при полном стаке яда = база x N тиков
-TOXIC_SHOCK_TICKS = 12
+TOXIC_SHOCK_TICKS = 16
 
 # Кровопийца: лечение за убийство врага с кровотечением
 BLOOD_DRINKER_HEAL = 5

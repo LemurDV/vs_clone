@@ -249,9 +249,9 @@ def test_life_pulse_accumulates_within_cooldown():
     assert enemy.health == before - 24
 
 
-def test_poison_nest_expands_cap_to_seven():
+def test_dot_nest_expands_cap_to_seven():
     game = Game()
-    game.player.legendary_powers = {"poison_nest"}
+    game.player.legendary_powers = {"dot_nest"}
     enemy = BatEnemy(x=0, y=0)
     for _ in range(7):
         enemy.apply_effect(
@@ -270,6 +270,36 @@ def test_poison_nest_expands_cap_to_seven():
         game.player,
     )
     assert effect.current_stack_count == 7
+
+
+def test_dot_nest_expands_burn_and_bleed_caps():
+    """Гнездо действует на все доты: горение 4→6, кровотечение 3→5"""
+    game = Game()
+    game.player.legendary_powers = {"dot_nest"}
+    enemy = BatEnemy(x=0, y=0)
+
+    for _ in range(6):
+        enemy.apply_effect(
+            EffectManager.create_burn_effect(None, base_damage=2),
+            game.player,
+        )
+    burn = enemy.active_effects[EffectType.BURN]
+    assert burn.current_stack_count == 6
+    # Кап тика пересчитан: база 2 x 6 стаков
+    assert burn.damage_per_tick == 12
+    assert burn.max_damage_per_tick == 12
+
+    enemy2 = BatEnemy(x=0, y=0)
+    for _ in range(5):
+        enemy2.apply_effect(
+            EffectManager.create_bleed_effect(weapon_stub(bleed_damage=5)),
+            game.player,
+        )
+    bleed = enemy2.active_effects[EffectType.BLEED]
+    assert bleed.current_stack_count == 5
+    # База bleed_damage x 2 = 10, кап = 10 x 5
+    assert bleed.damage_per_tick == 50
+    assert bleed.max_damage_per_tick == 50
 
 
 def test_poison_cap_unchanged_without_player():
@@ -423,9 +453,9 @@ def test_muscle_mass_scales_pulse_damage():
     assert enemy.health == before - 100
 
 
-def test_acid_lungs_doubles_dot_durations():
+def test_rotten_lungs_doubles_dot_durations():
     game = Game()
-    game.player.legendary_powers = {"acid_lungs"}
+    game.player.legendary_powers = {"rotten_lungs"}
     enemy = BatEnemy(x=0, y=0)
 
     poison = EffectManager.create_poison_effect(weapon_stub())
@@ -436,10 +466,10 @@ def test_acid_lungs_doubles_dot_durations():
     enemy.apply_effect(bleed, game.player)
     assert enemy.active_effects[EffectType.BLEED].duration == 28_000
 
-    # Горение и замедление Кислотные лёгкие не трогают
+    # Горение теперь тоже удлиняется, замедление - нет
     burn = EffectManager.create_burn_effect(None, base_damage=2)
     enemy.apply_effect(burn, game.player)
-    assert enemy.active_effects[EffectType.BURN].duration == 8_000
+    assert enemy.active_effects[EffectType.BURN].duration == 16_000
 
     slow = EffectManager.create_slow_effect(0.6, 1000)
     enemy.apply_effect(slow, game.player)
@@ -457,20 +487,20 @@ def test_toxic_shock_discharges_on_full_stack():
             EffectManager.create_poison_effect(weapon_stub(poison_damage=5)),
             game.player,
         )
-    # Пятый стак - разряд: база 5 x 12 тиков = 60 мгновенного урона
-    assert enemy.health == before - 60
+    # Пятый стак - разряд: база 5 x 16 тиков = 80 мгновенного урона
+    assert enemy.health == before - 80
 
     # Аппликация на полном стаке не разряжает повторно
     enemy.apply_effect(
         EffectManager.create_poison_effect(weapon_stub(poison_damage=5)),
         game.player,
     )
-    assert enemy.health == before - 60
+    assert enemy.health == before - 80
 
 
-def test_toxic_shock_with_poison_nest_fills_at_seven():
+def test_toxic_shock_with_dot_nest_fills_at_seven():
     game = Game()
-    game.player.legendary_powers = {"toxic_shock", "poison_nest"}
+    game.player.legendary_powers = {"toxic_shock", "dot_nest"}
     enemy = make_enemy(game)
 
     before = enemy.health
@@ -479,8 +509,8 @@ def test_toxic_shock_with_poison_nest_fills_at_seven():
             EffectManager.create_poison_effect(weapon_stub(poison_damage=5)),
             game.player,
         )
-    # Разряд на 7-м стаке (кап Гнезда яда): 5 x 12 = 60
-    assert enemy.health == before - 60
+    # Разряд на 7-м стаке (кап Гнезда): 5 x 16 = 80
+    assert enemy.health == before - 80
 
 
 def test_blood_drinker_heals_on_bleed_kill():
