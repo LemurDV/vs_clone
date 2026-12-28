@@ -8,7 +8,7 @@ from settings import (
     REROLL_COST,
     SCREEN_WIDTH,
 )
-from ui.button_menu import ButtonMenu
+from ui.button_menu import ButtonMenu, ScrollablePool
 from ui.tooltip import affix_line, draw_item_tooltip
 
 
@@ -20,6 +20,9 @@ ROW_STEP = 66
 BACK_Y = 506
 MAX_ROWS = 5
 
+# Кнопки «▲/▼» скролла пула: справа от рядов предметов
+SCROLL_X = SCREEN_WIDTH // 2 + ROW_WIDTH // 2 + 6
+
 # Ряд выбранного предмета: строка имени + кнопка реролла на каждый аффикс
 AFFIX_FIRST_Y = 140
 NAME_HEIGHT = 18
@@ -29,7 +32,7 @@ AFFIX_STEP = 44
 RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
 
 
-class RerollMenu(ButtonMenu):
+class RerollMenu(ScrollablePool, ButtonMenu):
     """Реролл аффиксов предметов пула за тряпки, как в Diablo III.
 
     Шаг 1 - выбор предмета из пула. Шаг 2 - выбор аффикса: первый
@@ -44,6 +47,7 @@ class RerollMenu(ButtonMenu):
         self.meta_save = meta_save
         self.tiny_font = pygame.font.Font(None, 14)
         self.selected_uid: int | None = None
+        self.pool_offset = 0
         self._item_names: list[tuple[object, int]] = []
         self._pool_buttons: dict[int, Button] = {}
         self._build_buttons()
@@ -73,7 +77,7 @@ class RerollMenu(ButtonMenu):
     def _build_pool(self):
         """Шаг 1: ряды предметов, клик выбирает предмет для реролла"""
         y = FIRST_Y
-        for item in self.meta_save.inventory[:MAX_ROWS]:
+        for item in self._pool_window():
             if y + ROW_HEIGHT > BACK_Y:
                 break
             self._item_names.append((item, y))
@@ -89,6 +93,9 @@ class RerollMenu(ButtonMenu):
             self.buttons.append(button)
             self._pool_buttons[item.uid] = button
             y += ROW_STEP
+
+        # Кнопки «▲/▼» скролла пула (только при переполнении окна)
+        self.buttons.extend(self._pool_scroll_buttons(SCROLL_X, FIRST_Y, ROW_STEP))
 
     def _build_affixes(self):
         """Шаг 2: кнопки аффиксов выбранного предмета"""
@@ -163,6 +170,20 @@ class RerollMenu(ButtonMenu):
         ]
         return " | ".join(parts)
 
+    def pool_items(self) -> list:
+        """Полный список предметов пула для скролла"""
+        return self.meta_save.inventory
+
+    def _pool_visible(self) -> bool:
+        # На шаге выбора аффикса пула на экране нет - колесо не листает
+        return self.selected_uid is None
+
+    def handle_event(self, event):
+        # Колесо мыши листает пул предметов
+        if self.handle_pool_wheel(event):
+            return
+        super().handle_event(event)
+
     def _click_reroll(self, uid: int, stat_id: str):
         """Перероллить аффикс: тряпки списываются, стат выпадает заново"""
         if self.meta_save.reroll_affix(uid, stat_id):
@@ -191,6 +212,7 @@ class RerollMenu(ButtonMenu):
                     line,
                     (SCREEN_WIDTH // 2 - line.get_width() // 2, y + 18),
                 )
+        self._draw_pool_indicator(screen, SCROLL_X, FIRST_Y, ROW_STEP)
 
     def _hovered_item(self, mouse_pos):
         """Предмет пула под курсором для тултипа"""

@@ -17,7 +17,7 @@ from settings import (
     gem_upgrade_cost,
 )
 from ui.button import Button
-from ui.button_menu import ButtonMenu
+from ui.button_menu import ButtonMenu, ScrollablePool
 from ui.reroll_menu import RerollMenu
 from ui.salvage_menu import SalvageMenu
 from ui.tooltip import draw_item_tooltip
@@ -60,6 +60,10 @@ POOL_ROW_STEP = 73
 POOL_FIRST_Y = 182
 POOL_MAX_ROWS = 5
 
+# Кнопки «▲/▼» скролла пула: в зазоре между манекеном и пулом
+POOL_SCROLL_X = 597
+POOL_SCROLL_WIDTH = 22
+
 # Панель суммарных бонусов экипировки слева от манекена
 BONUS_X = 10
 BONUS_Y = 190
@@ -69,7 +73,7 @@ BONUS_LINE_STEP = 2
 RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
 
 
-class InventoryMenu(ButtonMenu):
+class InventoryMenu(ScrollablePool, ButtonMenu):
     """Инвентарь героя: манекен с надетыми предметами и общий пул.
 
     Каждый слот манекена показывает надетый предмет с аффиксами
@@ -89,6 +93,8 @@ class InventoryMenu(ButtonMenu):
         self.choosing_gem = False
         # Подсказка отказа надевания (дубль легендарного свойства)
         self.hint: str | None = None
+        # Смещение окна скролла пула (ScrollablePool)
+        self.pool_offset = 0
         # Шрифты кубиков: имя покрупнее, служебные строки мелкие
         self.slot_font = pygame.font.Font(None, 22)
         self.tiny_font = pygame.font.Font(None, 14)
@@ -176,7 +182,7 @@ class InventoryMenu(ButtonMenu):
                 )
 
         # Ряды пула инвентаря: клик по предмету надевает его на героя
-        for row, item in enumerate(self.meta_save.inventory[:POOL_MAX_ROWS]):
+        for row, item in enumerate(self._pool_window()):
             button = self.make_button(
                 POOL_X,
                 POOL_FIRST_Y + row * POOL_ROW_STEP,
@@ -187,6 +193,13 @@ class InventoryMenu(ButtonMenu):
             )
             self.buttons.append(button)
             self._pool_buttons[item.uid] = button
+
+        # Кнопки «▲/▼» скролла пула (только при переполнении окна)
+        self.buttons.extend(
+            self._pool_scroll_buttons(
+                POOL_SCROLL_X, POOL_FIRST_Y, POOL_ROW_STEP
+            )
+        )
 
         # Кнопки реролла, разбора и выхода: три части в ряд под пулом
         third_width = (POOL_ROW_WIDTH - 16) // 3
@@ -217,6 +230,16 @@ class InventoryMenu(ButtonMenu):
             for gem_id in sorted(GEM_IDS)
             if self.meta_save.gems.get(gem_id, 0) > 0
         ]
+
+    def pool_items(self) -> list:
+        """Полный список предметов пула для скролла"""
+        return self.meta_save.inventory
+
+    def handle_event(self, event):
+        # Колесо мыши листает пул предметов
+        if self.handle_pool_wheel(event):
+            return
+        super().handle_event(event)
 
     def _materials_label(self) -> str:
         parts = [
@@ -550,7 +573,7 @@ class InventoryMenu(ButtonMenu):
                 line_y += surface.get_height() + 2
 
     def _draw_pool(self, screen):
-        for item in self.meta_save.inventory[:POOL_MAX_ROWS]:
+        for item in self._pool_window():
             rect = self._pool_buttons[item.uid].rect
             lines, rarity = self._item_lines(item)
             line_y = rect.y + 3
@@ -558,3 +581,4 @@ class InventoryMenu(ButtonMenu):
                 surface = self.tiny_font.render(line, True, rarity.color)
                 screen.blit(surface, (rect.x + 6, line_y))
                 line_y += surface.get_height() + 1
+        self._draw_pool_indicator(screen, POOL_SCROLL_X, POOL_FIRST_Y, POOL_ROW_STEP)

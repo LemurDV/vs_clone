@@ -9,7 +9,7 @@ from settings import (
     SCREEN_WIDTH,
 )
 from ui.button import Button
-from ui.button_menu import ButtonMenu
+from ui.button_menu import ButtonMenu, ScrollablePool
 from ui.tooltip import draw_item_tooltip
 
 
@@ -21,6 +21,9 @@ FIRST_Y = 120
 MAX_ROWS = 5
 
 RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
+
+# Кнопки «▲/▼» скролла пула: слева от рядов предметов
+SCROLL_X = SCREEN_WIDTH // 2 - ROW_WIDTH // 2 - 34
 
 # Подпись редкости во множественном числе для кнопок массового разбора
 PLURAL_RARITY_NAMES = {
@@ -36,18 +39,20 @@ BULK_HEIGHT = 36
 BULK_STEP = 42
 
 
-class SalvageMenu(ButtonMenu):
+class SalvageMenu(ScrollablePool, ButtonMenu):
     """Разбор предметов пула на тряпки.
 
     Клик по предмету разбирает его сразу: на кнопке ряда вынесена
     награда (например «Разобрать (+2 синих)»). Надетые предметы здесь
-    не видны - сначала снимите их в инвентаре.
+    не видны - сначала снимите их в инвентаре. Пул листается колесом
+    мыши и кнопками «▲/▼».
     """
 
     def __init__(self, meta_save):
         super().__init__("РАЗБОР ПРЕДМЕТОВ")
         self.meta_save = meta_save
         self.tiny_font = pygame.font.Font(None, 14)
+        self.pool_offset = 0
         self._row_buttons: dict[int, Button] = {}
         self._build_buttons()
 
@@ -56,7 +61,7 @@ class SalvageMenu(ButtonMenu):
         self.buttons = []
         self._row_buttons = {}
 
-        for row, item in enumerate(self.meta_save.inventory[:MAX_ROWS]):
+        for row, item in enumerate(self._pool_window()):
             material_id, count = SALVAGE_REWARDS[item.rarity]
             material = ARMOR_MATERIALS[material_id]
             button = self.make_button(
@@ -69,6 +74,11 @@ class SalvageMenu(ButtonMenu):
             )
             self.buttons.append(button)
             self._row_buttons[item.uid] = button
+
+        # Кнопки «▲/▼» скролла пула (только при переполнении окна)
+        self.buttons.extend(
+            self._pool_scroll_buttons(SCROLL_X, FIRST_Y, ROW_STEP)
+        )
 
         # Столбец массового разбора: одна кнопка на редкость пула
         pool_rarities = {item.rarity for item in self.meta_save.inventory}
@@ -108,6 +118,16 @@ class SalvageMenu(ButtonMenu):
             for material in ARMOR_MATERIALS.values()
         ]
         return " | ".join(parts)
+
+    def pool_items(self) -> list:
+        """Полный список предметов пула для скролла"""
+        return self.meta_save.inventory
+
+    def handle_event(self, event):
+        # Колесо мыши листает пул предметов
+        if self.handle_pool_wheel(event):
+            return
+        super().handle_event(event)
 
     def _click_salvage(self, uid: int):
         """Разобрать предмет: тряпки начисляются, предмет исчезает"""
@@ -156,7 +176,7 @@ class SalvageMenu(ButtonMenu):
             draw_item_tooltip(screen, item, mouse_pos, self.tiny_font, action)
 
     def _draw_pool(self, screen):
-        for item in self.meta_save.inventory[:MAX_ROWS]:
+        for item in self._pool_window():
             rect = self._row_buttons[item.uid].rect
             rarity = RARITY_BY_ID[item.rarity]
             line_y = rect.y + 3
@@ -164,6 +184,7 @@ class SalvageMenu(ButtonMenu):
                 surface = self.tiny_font.render(line, True, rarity.color)
                 screen.blit(surface, (rect.x + 6, line_y))
                 line_y += surface.get_height() + 1
+        self._draw_pool_indicator(screen, SCROLL_X, FIRST_Y, ROW_STEP)
 
     def draw(self, screen):
         self._draw_background(screen)
