@@ -1,0 +1,25 @@
+settings/__init__.py
+  s_77db019355fd51::t_8a5311b6cba8e4 91,95-97,103,119-121
+systems/loot_system.py
+  s_77db019355fd51::t_070aea9bdd3e6c 25-26,46-47,50,54
+tests/test_nightmare_levels.py
+  s_77db019355fd51::t_f4b8bfdd53d285 1-168
+ui/start_menu.py
+  s_77db019355fd51::t_bf417d0c597c71 4-9,14-15,196,199-200,250-264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2418e3baec0c8c16d31e3ed1528c565fae1010ef",
+  "prompts": {},
+  "sessions": {
+    "s_77db019355fd51": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d437c7983ffeTEao2o1GiqKaYd",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
