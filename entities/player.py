@@ -8,6 +8,7 @@ from settings import (
     BLUE,
     DOT_TICK_MULTIPLIER,
     EXPERIENCE_MULTIPLIER,
+    GOLD_MAGNATE_MULTIPLIER,
     GREEN,
     LEVEL_UP_HEAL_PERCENT,
     MAGNET_RADIUS,
@@ -202,11 +203,23 @@ class Player(Entity):
             return DOT_TICK_MULTIPLIER
         return 1.0
 
+    def legendary_coin_multiplier(self) -> float:
+        """Множитель стоимости выпадающих монет от легендарных свойств"""
+        if "gold_magnate" in self.legendary_powers:
+            return GOLD_MAGNATE_MULTIPLIER
+        return 1.0
+
     def on_enemy_killed(self):
         """Событие убийства врага для легендарных свойств"""
 
     def on_damage_taken(self):
         """Событие получения урона для легендарных свойств"""
+
+    def on_coin_picked(self, value: int):
+        """Событие подбора монеты для легендарных свойств"""
+        if "gold_heal" in self.legendary_powers:
+            # Золотое здоровье: 1 монета = 1 HP
+            self.heal(value)
 
     def on_lethal_damage(self, game) -> bool:
         """Перехват смертельного урона; True - игрок выжил"""

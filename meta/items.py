@@ -202,12 +202,20 @@ def item_from_dict(data: dict) -> Item:
     )
 
 
-def item_display_name(item: Item) -> str:
-    """Имя предмета для UI: имя слота без редкости (редкость показывается цветом)"""
+def item_base_name(item: Item) -> str:
+    """Имя предмета без суффикса легендарки (для компактных кубиков)"""
     for slot in EQUIPMENT_SLOTS:
         if slot.id == item.slot_id:
             return slot.name
     return item.slot_id
+
+
+def item_display_name(item: Item) -> str:
+    """Имя предмета для UI: имя слота; легендарка добавляет [эффект]"""
+    name = item_base_name(item)
+    if item.legendary_power:
+        name += f" [{LEGENDARY_POWERS[item.legendary_power].name}]"
+    return name
 
 
 def apply_legendary_powers(meta_save, game):

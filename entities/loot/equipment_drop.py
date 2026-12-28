@@ -54,7 +54,9 @@ class EquipmentDrop(LootItem):
         name = f"{item_display_name(self.item)} [{rarity.name}]"
         if self.item.legendary_power:
             power = LEGENDARY_POWERS[self.item.legendary_power]
-            name += f" ★ {power.name}"
+            # Имя эффекта уже в названии предмета [Двойной тик] -
+            # добавляем микро-описание
+            name += f" — {power.short}"
         game.add_loot_notification(
             icon=_item_icon(rarity.color),
             text=name,

@@ -12,6 +12,8 @@ class Coin(LootItem):
 
     def apply(self, player, game):
         player.add_coin(self.value)
+        # Событие подбора монеты для легендарных свойств (Золотое здоровье)
+        player.on_coin_picked(self.value)
         game.particle_system.add_gold_text(
             x=player.x,
             y=player.y - 40,
