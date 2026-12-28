@@ -1,0 +1,24 @@
+AGENTS.md
+  h_2a6cdef8f36f37 134-137
+tests/test_inventory_menu.py
+  h_2a6cdef8f36f37 177-302
+ui/button_menu.py
+  h_2a6cdef8f36f37 7-101
+ui/inventory_menu.py
+  h_2a6cdef8f36f37 20,63-66,76,96-97,185,197-203,234-243,576,584
+ui/reroll_menu.py
+  h_2a6cdef8f36f37 11,23-25,35,50,80,97-99,173-186,215
+ui/salvage_menu.py
+  h_2a6cdef8f36f37 12,25-27,42,47-48,55,64,78-82,122-131,179,187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1dac7b056c36b3906f56be5a8bbb03b1cd1e2d6a",
+  "prompts": {},
+  "humans": {
+    "h_2a6cdef8f36f37": {
+      "author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
