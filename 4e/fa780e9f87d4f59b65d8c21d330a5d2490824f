@@ -1,0 +1,20 @@
+AGENTS.md
+  h_2a6cdef8f36f37 135-137
+plans/2026-12-28-dot-unification.md
+  h_2a6cdef8f36f37 99-104
+settings/elements.py
+  h_2a6cdef8f36f37 39-42
+tests/test_elements.py
+  h_2a6cdef8f36f37 122,150,189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4efa780e9f87d4f59b65d8c21d330a5d2490824f",
+  "prompts": {},
+  "humans": {
+    "h_2a6cdef8f36f37": {
+      "author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
