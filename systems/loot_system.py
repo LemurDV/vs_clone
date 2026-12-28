@@ -7,6 +7,7 @@ from entities.loot.experience_orb import ExperienceOrb
 from entities.loot.gem_drop import GemDrop
 from entities.loot.health_potion import HealthPotion
 from entities.loot.material_drop import MaterialDrop
+from entities.loot.power_orb import PowerOrb
 from meta.equipment import EQUIPMENT_SLOT_IDS, RARITY_MATERIALS
 from meta.items import roll_item
 from settings import (
@@ -20,6 +21,10 @@ from settings import (
     MIMIC_COIN_CHANCE,
     MIMIC_COIN_VALUE_MULTIPLIER,
     NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
+    POWER_ORB_DROP_CHANCE_NORMAL,
+    POWER_ORB_ELITE_CHANCES,
+    POWER_ORB_IDS,
+    POWER_ORB_MIMIC_CHANCE,
 )
 
 
@@ -91,6 +96,12 @@ class LootSystem:
         self.try_drop_item(
             enemy, game, enemy.rect.centerx, enemy.rect.centery
         )
+        self.try_drop_power_orb(
+            self.power_orb_chance(enemy),
+            game,
+            enemy.rect.centerx,
+            enemy.rect.centery,
+        )
 
     def drop_from_elite(self, enemy, game):
         """Дроп с элиты по таблице редкости; золото растёт с тиром"""
@@ -141,6 +152,12 @@ class LootSystem:
 
         self.try_drop_gem(game, enemy, x, y)
         self.try_drop_item(enemy, game, x, y)
+        self.try_drop_power_orb(
+            self.power_orb_chance(enemy),
+            game,
+            x,
+            y,
+        )
 
         # Задел под будущий лут: ключи таблицы расширяются без правки логики
 
@@ -172,6 +189,29 @@ class LootSystem:
 
         if random.random() < chance:
             game.add_loot_item(GemDrop(x, y, random.choice(sorted(GEM_IDS))))
+
+    def try_drop_power_orb(self, chance: float, game, x: int, y: int):
+        """Сфера силы: доп. бросок поверх основного лута.
+
+        Тип сферы - равномерный выбор из реестра.
+        """
+        if chance <= 0.0 or random.random() >= chance:
+            return
+        # random.choice не используем: тесты сфер подменяют его целиком
+        orb_ids = sorted(POWER_ORB_IDS)
+        orb_id = orb_ids[random.randrange(len(orb_ids))]
+        game.add_loot_item(PowerOrb(x, y, orb_id))
+
+    def power_orb_chance(self, enemy) -> float:
+        """Шанс сферы силы: у мимика повышенный, у элиток - по редкости"""
+        if enemy.type_key == "mimic_chest":
+            return POWER_ORB_MIMIC_CHANCE
+        if enemy.is_elite:
+            profile = ELITE_RARITIES.get(enemy.rarity)
+            if profile is None:
+                return 0.0
+            return POWER_ORB_ELITE_CHANCES.get(profile.drop_key, 0.0)
+        return POWER_ORB_DROP_CHANCE_NORMAL
 
     def coin_chance(self, enemy) -> float:
         """Шанс монеты с обычного моба: у мимика-сундука повышенный"""

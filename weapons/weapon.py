@@ -114,12 +114,15 @@ class Weapon(ABC):
         """Проверка возможности атаки.
 
         Кулдаун умножается на cooldown_multiplier владельца (шлем
-        снижает откат) - единая точка для всех оружий.
+        снижает откат) и на множитель баффов сфер силы (ярость) -
+        единая точка для всех оружий.
         """
         current_time = pygame.time.get_ticks()
         multiplier = (
             self.owner.cooldown_multiplier if self.owner else 1.0
         )
+        if self.owner is not None:
+            multiplier *= self.owner.buffs.cooldown_multiplier()
         return current_time - self.last_attack_time > (
             self.cooldown * multiplier
         )

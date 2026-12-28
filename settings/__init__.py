@@ -162,6 +162,18 @@ from settings.player import (
     VAMPIRE_MULTIPLIER,
     WEAPON_SIZE_MULTIPLIER,
 )
+from settings.power_orbs import (
+    BOMB_DAMAGE_PLAYER_RATIO,
+    BOMB_RADIUS,
+    DEBUG_POWER_ORB,
+    POWER_BUFF_DURATION_MS,
+    POWER_ORB_DROP_CHANCE_NORMAL,
+    POWER_ORB_ELITE_CHANCES,
+    POWER_ORB_IDS,
+    POWER_ORB_MIMIC_CHANCE,
+    POWER_ORB_TYPES,
+    PowerOrb,
+)
 from settings.weapons import (
     AXE_INNER_RANGE,
     AXE_MULTIPLIER_COOLDOWN,

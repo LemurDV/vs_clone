@@ -10,6 +10,8 @@ class LootItem(ABC):
         self.active = True
         self.magnet_radius = 80  # Радиус притяжения к игроку
         self.speed = 5
+        # Сфера магнетизма: лут летит к игроку с любой дистанции
+        self.magnetized = False
 
     @abstractmethod
     def apply(self, player, game):
@@ -39,7 +41,8 @@ class LootItem(ABC):
         if player and player.active:
             distance = self.distance_to(player)
 
-            if distance < player.magnet_radius:
+            # Магнетизм стягивает лут с любой дистанции
+            if self.magnetized or distance < player.magnet_radius:
                 # Движение к игроку
                 dx = player.rect.centerx - self.rect.centerx
                 dy = player.rect.centery - self.rect.centery

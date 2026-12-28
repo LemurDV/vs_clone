@@ -14,6 +14,7 @@ from weapons import (
     KnifeWeapon,
     LaserBeamWeapon,
     MagicBulletWeapon,
+    RailgunWeapon,
     ScytheWeapon,
 )
 
@@ -63,7 +64,7 @@ def test_every_character_starts_with_own_weapon(tmp_path):
         "rogue": KnifeWeapon,
         "necromancer": ScytheWeapon,
         "cryomancer": FrostAuraWeapon,
-        "artificer": LaserBeamWeapon,
+        "artificer": RailgunWeapon,
     }
     for character in CHARACTERS:
         game = Game(character=character)
