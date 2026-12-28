@@ -1,0 +1,38 @@
+AGENTS.md
+  h_2a6cdef8f36f37 113-120,122-127
+entities/enemy.py
+  h_2a6cdef8f36f37 180,193
+entities/player.py
+  h_2a6cdef8f36f37 14,35,255-256,258,264-265,267
+plans/2026-12-28-build-archetypes-2.md
+  h_2a6cdef8f36f37 3-6,113-212
+plans/2026-12-28-build-archetypes.md
+  h_2a6cdef8f36f37 3-7
+plans/2026-12-28-dot-unification.md
+  h_2a6cdef8f36f37 1-98
+settings/__init__.py
+  h_2a6cdef8f36f37 120,144
+settings/elements.py
+  h_2a6cdef8f36f37 23-25,39
+settings/legendary_powers.py
+  h_2a6cdef8f36f37 103-106,108,137-140,142,149,151,220-221,235-236,239
+systems/effect_manager.py
+  h_2a6cdef8f36f37 80-81
+tests/test_elements.py
+  h_2a6cdef8f36f37 48,95,122,150,189
+tests/test_legendary_effects.py
+  h_2a6cdef8f36f37 252,254,275-304,456,458,469,472,490-491,498,501,503,512-513
+tests/test_legendary_powers.py
+  h_2a6cdef8f36f37 137,177-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c25c730ff78246491cda06347442cfde3badc8f6",
+  "prompts": {},
+  "humans": {
+    "h_2a6cdef8f36f37": {
+      "author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
