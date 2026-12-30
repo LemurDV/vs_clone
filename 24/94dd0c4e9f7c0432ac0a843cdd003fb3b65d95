@@ -1,0 +1,21 @@
+settings/__init__.py
+  s_8b8580314685a5::t_e8624ebdf8e291 125-168
+tests/test_juice.py
+  s_8b8580314685a5::t_20b2f2ca45a43a 1-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2494dd0c4e9f7c0432ac0a843cdd003fb3b65d95",
+  "prompts": {},
+  "sessions": {
+    "s_8b8580314685a5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d3a443a8cffeq3VYpChRYaPMgk",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
