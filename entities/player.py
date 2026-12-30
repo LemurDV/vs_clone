@@ -7,6 +7,10 @@ from settings import (
     BASE_EXPERIENCE,
     BLOOD_DRINKER_HEAL,
     BLUE,
+    BOMB_BURST_COUNT,
+    BOMB_BURST_LIFETIME_MS,
+    BOMB_BURST_SIZE,
+    BOMB_BURST_SPEED_MAX,
     BOMB_DAMAGE_PLAYER_RATIO,
     BOMB_RADIUS,
     CORPSE_BURST_DAMAGE,
@@ -20,9 +24,11 @@ from settings import (
     HEAL_PULSE_COOLDOWN_MS,
     HEAL_PULSE_RADIUS,
     HEAL_PULSE_RATIO,
+    HITSTOP_BOMB_MS,
     LEVEL_UP_HEAL_PERCENT,
     MAGNET_RADIUS,
     MUSCLE_DAMAGE_PER_HP,
+    ORANGE,
     OVERFLOW_COOLDOWN_MS,
     OVERFLOW_RADIUS,
     OVERFLOW_RATIO,
@@ -33,6 +39,10 @@ from settings import (
     REGEN_HASTE_DIVISOR,
     REGEN_INTERVAL_MS,
     ROTTEN_LUNGS_DURATION_MULTIPLIER,
+    SHAKE_BOMB_DURATION_MS,
+    SHAKE_BOMB_INTENSITY,
+    SHAKE_PLAYER_DAMAGE_DURATION_MS,
+    SHAKE_PLAYER_DAMAGE_INTENSITY,
     TOXIC_SHOCK_TICKS,
 )
 from systems.buff_manager import BuffManager
@@ -217,6 +227,13 @@ class Player(Entity):
         """Получение урона"""
         self.on_damage_taken()
         self.health -= amount
+        # Джус: короткая тряска при получении урона
+        game = self.game
+        if game is not None:
+            game.camera.shake(
+                SHAKE_PLAYER_DAMAGE_INTENSITY,
+                SHAKE_PLAYER_DAMAGE_DURATION_MS,
+            )
         if self.health <= 0:
             # Легендарка может перехватить смерть (Феникс)
             if self.on_lethal_damage(self.game):
@@ -384,6 +401,18 @@ class Player(Entity):
         хуки убийств срабатывают как обычно.
         """
         damage = int(BOMB_DAMAGE_PLAYER_RATIO * self.get_damage())
+        # Джус: тряска, хитстоп и огненный бёрст на взрыве сферы
+        game.camera.shake(SHAKE_BOMB_INTENSITY, SHAKE_BOMB_DURATION_MS)
+        game.request_hitstop(HITSTOP_BOMB_MS)
+        game.particle_system.spawn_burst(
+            x,
+            y,
+            ORANGE,
+            count=BOMB_BURST_COUNT,
+            speed_max=BOMB_BURST_SPEED_MAX,
+            lifetime_ms=BOMB_BURST_LIFETIME_MS,
+            size=BOMB_BURST_SIZE,
+        )
         candidates = game.enemy_manager.spatial_grid.query(x, y, BOMB_RADIUS)
         for enemy in candidates:
             if not enemy.active:

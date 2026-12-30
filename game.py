@@ -21,17 +21,27 @@ from meta.weapons import get_starter_weapon
 from settings import (
     DEBUG_LEGENDARY_SPAWN,
     DEBUG_POWER_ORB,
+    ELITE_DEATH_BURST_COUNT,
+    ELITE_DEATH_BURST_SIZE,
     FPS,
     GEM_BLOOD,
     GEM_FIRE,
     GEM_TOXIC,
     GEM_WATER,
     GEM_WIND,
+    HITSTOP_ELITE_DEATH_MS,
+    JUICE_ENABLED,
+    KILL_STREAK_FIRST,
+    KILL_STREAK_STEP,
+    KILL_STREAK_WINDOW_MS,
     LEGENDARY_POWER_IDS,
     LEGENDARY_POWERS,
     POWER_ORB_IDS,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
+    SHAKE_ELITE_DEATH_DURATION_MS,
+    SHAKE_ELITE_DEATH_INTENSITY,
+    YELLOW,
 )
 from systems.camera import Camera
 from systems.collision_system import CollisionSystem
@@ -108,6 +118,11 @@ class Game:
         # Статистика
         self.enemies_killed = 0
         self.coins_collected = 0
+
+        # Джус: хитстоп (микро-заморозка) и киллстрик
+        self.hitstop_until = 0
+        self.kill_streak_count = 0
+        self.last_kill_time = 0
 
         # Флаг для паузы при выборе улучшений
         self.game_paused = False
@@ -224,6 +239,50 @@ class Game:
         # Событие убийства для легендарных свойств (Снежный ком, Трупный
         # взрыв и др.): source - чем добит враг
         self.player.on_enemy_killed(enemy, source)
+        self.play_death_effects(enemy)
+
+    def play_death_effects(self, enemy):
+        """Джус смерти: брызги, у элиты - тряска и хитстоп, серии убийств"""
+        x, y = enemy.rect.center
+        if enemy.is_elite:
+            self.particle_system.spawn_burst(
+                x,
+                y,
+                enemy.color,
+                count=ELITE_DEATH_BURST_COUNT,
+                size=ELITE_DEATH_BURST_SIZE,
+            )
+            self.camera.shake(
+                SHAKE_ELITE_DEATH_INTENSITY, SHAKE_ELITE_DEATH_DURATION_MS
+            )
+            self.request_hitstop(HITSTOP_ELITE_DEATH_MS)
+        else:
+            self.particle_system.spawn_burst(x, y, enemy.color)
+        self.track_kill_streak(x, y)
+
+    def request_hitstop(self, duration_ms):
+        """Микро-заморозка игры: логика встаёт, картинка живёт"""
+        if not JUICE_ENABLED:
+            return
+        now = pygame.time.get_ticks()
+        self.hitstop_until = max(self.hitstop_until, now + duration_ms)
+
+    def track_kill_streak(self, x, y):
+        """Серия убийств: плашка у героя на круглых числах серии"""
+        now = pygame.time.get_ticks()
+        if now - self.last_kill_time <= KILL_STREAK_WINDOW_MS:
+            self.kill_streak_count += 1
+        else:
+            self.kill_streak_count = 1
+        self.last_kill_time = now
+
+        streak = self.kill_streak_count
+        first = KILL_STREAK_FIRST
+        step = KILL_STREAK_STEP
+        if streak == first or (streak > first and streak % step == 0):
+            self.particle_system.add_streak_text(
+                x, y - 30, streak
+            )
 
     def run(self):
         while self.running and self.player.active:
@@ -284,14 +343,24 @@ class Game:
         if self.game_paused:
             return
 
+        # Хитстоп: короткая заморозка всей логики (смерть элиты, бомба)
+        if pygame.time.get_ticks() < self.hitstop_until:
+            return
+
         # Обновление игрока
         if self.player.active:
             self.player.update(self)
             self.camera.follow(self.player.rect)
             if self.player.pending_level_up:
                 self.player.pending_level_up = False
+                self.particle_system.spawn_ring(
+                    self.player.x, self.player.y, YELLOW
+                )
                 self.request_upgrade_menu()
             self.collision_system.update()
+
+        # Тряска камеры пересчитывается раз за кадр
+        self.camera.update()
 
         for enemy in self.enemy_manager.enemies[:]:
             if enemy.active:
