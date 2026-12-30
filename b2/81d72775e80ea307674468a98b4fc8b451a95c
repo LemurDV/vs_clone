@@ -1,0 +1,25 @@
+settings/__init__.py
+  s_8b8580314685a5::t_c649316054ed24 160,169,248-279
+settings/enemies.py
+  s_8b8580314685a5::t_0b6e91cdc57aad 3-12,172-185
+systems/run_events.py
+  s_8b8580314685a5::t_37710d804b8609 1-111
+tests/test_run_dynamics.py
+  s_8b8580314685a5::t_76c146c888d30f 1-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b281d72775e80ea307674468a98b4fc8b451a95c",
+  "prompts": {},
+  "sessions": {
+    "s_8b8580314685a5": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d3a443a8cffeq3VYpChRYaPMgk",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
