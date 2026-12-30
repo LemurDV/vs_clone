@@ -174,6 +174,132 @@ def test_inventory_menu_unequip_click_on_empty_slot_is_noop(tmp_path):
     assert meta.inventory == []
 
 
+def test_inventory_menu_pool_scrolls_when_overflowing(tmp_path):
+    meta = make_meta(tmp_path)
+    items = [roll_item("gloves", "white", uid=i) for i in range(1, 8)]
+    meta.bank_items(items)
+    menu = InventoryMenu(meta)
+
+    # Окно показывает первые 5, кнопки скролла на месте
+    assert [item.uid for item in menu._pool_window()] == [1, 2, 3, 4, 5]
+    labels = [button.label for button in menu.buttons]
+    assert "▲" in labels and "▼" in labels
+    assert menu._pool_indicator() == "1-5 из 7"
+
+    # Кнопка «▼» листает окно вперёд
+    down = next(b for b in menu.buttons if b.label == "▼")
+    down.on_click()
+    assert menu.pool_offset == 1
+    assert [item.uid for item in menu._pool_window()] == [2, 3, 4, 5, 6]
+
+    # Кламп снизу: окно не выезжает за конец списка
+    down.on_click()
+    assert menu.pool_offset == 2
+    assert [item.uid for item in menu._pool_window()] == [3, 4, 5, 6, 7]
+    down.on_click()
+    assert menu.pool_offset == 2
+
+    # Кнопка «▲» и кламп сверху
+    up = next(b for b in menu.buttons if b.label == "▲")
+    up.on_click()
+    assert menu.pool_offset == 1
+    up.on_click()
+    up.on_click()
+    assert menu.pool_offset == 0
+
+
+def test_inventory_menu_pool_wheel_scrolls(tmp_path):
+    meta = make_meta(tmp_path)
+    items = [roll_item("gloves", "white", uid=i) for i in range(1, 8)]
+    meta.bank_items(items)
+    menu = InventoryMenu(meta)
+
+    # Колесо вниз листает вперёд, колесо вверх - назад (с клампом)
+    menu.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, y=-1))
+    assert menu.pool_offset == 1
+    menu.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, y=1))
+    assert menu.pool_offset == 0
+    menu.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, y=1))
+    assert menu.pool_offset == 0
+
+
+def test_inventory_menu_small_pool_has_no_scroll(tmp_path):
+    meta = make_meta(tmp_path)
+    meta.bank_items([roll_item("gloves", "white", uid=1)])
+    menu = InventoryMenu(meta)
+
+    labels = [button.label for button in menu.buttons]
+    assert "▲" not in labels and "▼" not in labels
+    assert menu._pool_indicator() is None
+    # Колесо на неполном пуле ничего не ломает
+    menu.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, y=-1))
+    assert menu.pool_offset == 0
+
+
+def test_inventory_menu_pool_offset_clamps_after_equip(tmp_path):
+    meta = make_meta(tmp_path)
+    items = [roll_item("gloves", "white", uid=i) for i in range(1, 8)]
+    meta.bank_items(items)
+    menu = InventoryMenu(meta)
+    menu.pool_offset = 2
+
+    # Надели последний предмет: окно сжалось, смещение откатилось
+    menu._click_item(7)
+    assert menu.pool_offset == 1
+    assert [item.uid for item in menu._pool_window()] == [2, 3, 4, 5, 6]
+
+
+def test_reroll_menu_pool_scrolls_when_overflowing(tmp_path):
+    meta = make_meta(tmp_path)
+    items = [roll_item("gloves", "white", uid=i) for i in range(1, 8)]
+    meta.bank_items(items)
+    menu = RerollMenu(meta)
+
+    assert [item.uid for item in menu._pool_window()] == [1, 2, 3, 4, 5]
+    labels = [button.label for button in menu.buttons]
+    assert "▲" in labels and "▼" in labels
+
+    down = next(b for b in menu.buttons if b.label == "▼")
+    down.on_click()
+    assert [item.uid for item in menu._pool_window()] == [2, 3, 4, 5, 6]
+
+    # На шаге аффиксов колёсико пул не листает (пула на экране нет)
+    menu._select_item(1)
+    offset_before = menu.pool_offset
+    menu.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, y=-1))
+    assert menu.pool_offset == offset_before
+
+
+def test_salvage_menu_pool_scrolls_when_overflowing(tmp_path):
+    meta = make_meta(tmp_path)
+    items = [roll_item("gloves", "white", uid=i) for i in range(1, 8)]
+    meta.bank_items(items)
+    menu = SalvageMenu(meta)
+
+    assert [item.uid for item in menu._pool_window()] == [1, 2, 3, 4, 5]
+    labels = [button.label for button in menu.buttons]
+    assert "▲" in labels and "▼" in labels
+
+    down = next(b for b in menu.buttons if b.label == "▼")
+    down.on_click()
+    assert [item.uid for item in menu._pool_window()] == [2, 3, 4, 5, 6]
+    assert menu._pool_indicator() == "2-6 из 7"
+
+
+def test_scrollable_menus_buttons_do_not_overlap(tmp_path):
+    """Кнопки «▲/▼» не перекрывают ряды пула и прочие кнопки меню"""
+    meta = make_meta(tmp_path)
+    meta.bank_items(
+        [roll_item("gloves", "white", uid=i) for i in range(1, 8)]
+    )
+
+    for menu in (InventoryMenu(meta), SalvageMenu(meta), RerollMenu(meta)):
+        rects = [button.rect for button in menu.buttons]
+        for index, rect in enumerate(rects):
+            for other in rects[index + 1:]:
+                assert not rect.colliderect(other), (rect, other)
+
+
 def test_inventory_menu_has_salvage_button(tmp_path):
     meta = make_meta(tmp_path)
     menu = InventoryMenu(meta)
@@ -320,8 +446,9 @@ def test_salvage_menu_builds_and_draws_empty(tmp_path):
     meta = make_meta(tmp_path)
     menu = SalvageMenu(meta)
 
-    # Пустой пул: "Назад" и 4 неактивные кнопки "Разобрать все..."
-    assert len(menu.buttons) == 5
+    # Пустой пул: "Назад", 4 неактивные кнопки "Разобрать все..."
+    # и "Синтез тряпок"
+    assert len(menu.buttons) == 6
     menu.draw(pygame.display.get_surface())
 
 
@@ -369,8 +496,8 @@ def test_salvage_menu_back_button_and_rebuild(tmp_path):
     menu = SalvageMenu(meta)
     menu._click_salvage(item.uid)
 
-    # После разбора кнопка ряда исчезла, "Назад" остался
-    assert len(menu.buttons) == 5
+    # После разбора кнопка ряда исчезла, "Назад" и "Синтез тряпок" остались
+    assert len(menu.buttons) == 6
     assert "Назад" in [button.label for button in menu.buttons]
 
 

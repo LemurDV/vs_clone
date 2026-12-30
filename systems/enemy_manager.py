@@ -27,7 +27,6 @@ from settings import (
     DIFFICULTY_INCREASE_AMOUNT,
     DIFFICULTY_INCREASE_INTERVAL,
     DIFFICULTY_SPEED_PER_MINUTE,
-    DIFFICULTY_TIERS,
     ELITE_DESPAWN_DISTANCE,
     ELITE_PACK_MAX,
     ELITE_PACK_MIN,
@@ -36,6 +35,7 @@ from settings import (
     MAX_ENEMIES_EXTRA_PER_LEVEL,
     SPAWN_MAX_DISTANCE,
     SPAWN_MIN_DISTANCE,
+    difficulty_tier_data,
 )
 from systems.spatial_grid import SpatialGrid
 
@@ -66,7 +66,7 @@ class EnemyManager:
         self.elapsed_minutes = 0
         # Стартовый тир выбранной сложности: фиксирован на весь забег
         self.difficulty_tier = start_tier
-        self.tier_data = DIFFICULTY_TIERS[start_tier]
+        self.tier_data = difficulty_tier_data(start_tier)
         self.last_elite_spawn_time = pygame.time.get_ticks()
 
         # Настройки прогрессии сложности

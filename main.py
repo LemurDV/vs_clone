@@ -2,7 +2,11 @@ import pygame
 
 from game import Game
 from meta.save import MetaSave
-from settings import SCREEN_HEIGHT, SCREEN_WIDTH, TIER_REWARD_MULTIPLIERS
+from settings import (
+    SCREEN_HEIGHT,
+    SCREEN_WIDTH,
+    tier_reward_multiplier,
+)
 from ui.game_over_menu import GameOverMenu
 from ui.start_menu import StartMenu
 
@@ -10,7 +14,7 @@ from ui.start_menu import StartMenu
 def bank_run_results(meta: MetaSave, game: Game, difficulty_tier: int) -> None:
     """Золото и тряпки забега уходят в банк мета-прогрессии
     с множителем выбранной сложности; самоцветы и предметы - как есть"""
-    reward = TIER_REWARD_MULTIPLIERS[difficulty_tier - 1]
+    reward = tier_reward_multiplier(difficulty_tier)
     meta.bank_gold(int(game.player.coins * reward))
     meta.bank_materials(
         {

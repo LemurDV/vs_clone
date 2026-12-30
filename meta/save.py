@@ -20,7 +20,8 @@ from settings import (
     GEM_FIRE,
     GEM_IDS,
     ITEM_RARITY_IDS,
-    MAX_LEGENDARY_POWERS,
+    MATERIAL_SYNTHESIS_CHAIN,
+    MATERIAL_SYNTHESIS_RATE,
     REROLL_COST,
     SALVAGE_REWARDS,
     gem_upgrade_cost,
@@ -235,8 +236,10 @@ class MetaSave:
         """Надеть предмет из пула в его собственный слот.
 
         Прежний предмет слота возвращается в пул инвентаря.
-        Третья легендарка на героя не надевается: свап легендарки
-        в её собственном слоте разрешён (старая уходит из слота).
+        Лимита по количеству легендарок нет (как в D3), но свойство
+        уникально: вторая легендарка с тем же эффектом не надевается.
+        Свап легендарки в её собственном слоте разрешён (старая уходит
+        из слота и в проверке дубля не участвует).
         """
         index = next(
             (
@@ -253,12 +256,12 @@ class MetaSave:
         item = self.inventory[index]
         if item.legendary_power:
             slots = self.item_equipped.get(character_id, {})
-            legendary_count = self.legendary_count(character_id)
-            previous = slots.get(item.slot_id)
-            if previous is not None and previous.legendary_power:
-                # Свап легендарки на легендарку: слот освобождается
-                legendary_count -= 1
-            if legendary_count >= MAX_LEGENDARY_POWERS:
+            duplicate = any(
+                other.legendary_power == item.legendary_power
+                for other in slots.values()
+                if other.slot_id != item.slot_id
+            )
+            if duplicate:
                 return False
         item = self.inventory.pop(index)
         previous = self.equipped_item(character_id, item.slot_id)
@@ -353,6 +356,26 @@ class MetaSave:
             # Легендарный эффект запечатан навсегда: реролл его не трогает
             legendary_power=old.legendary_power,
         )
+        return True
+
+    def synthesize_material(self, material_id: str, times: int = 1) -> bool:
+        """Сплавить тряпки низкого качества в тряпки выше (D3-куб).
+
+        times обменов за один вызов (кнопка «Всё» передаёт максимум):
+        MATERIAL_SYNTHESIS_RATE нижних тряпок → 1 верхняя за обмен
+        (см. MATERIAL_SYNTHESIS_CHAIN). Тряпки верхнего качества
+        (легендарные) - вершина цепочки, ни во что не сплавляются.
+        """
+        if times < 1:
+            return False
+        target_id = MATERIAL_SYNTHESIS_CHAIN.get(material_id)
+        if target_id is None:
+            return False
+        cost = MATERIAL_SYNTHESIS_RATE * times
+        if self.materials.get(material_id, 0) < cost:
+            return False
+        self.materials[material_id] -= cost
+        self.materials[target_id] = self.materials.get(target_id, 0) + times
         return True
 
     def unequip_item(self, character_id: str, slot_id: str) -> bool:

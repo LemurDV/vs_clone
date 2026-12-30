@@ -285,6 +285,62 @@ DIFFICULTY_TIERS = {
 
 ELITE_COIN_BONUS_PER_TIER = 0.25  # +25% золота с элит за тир сложности
 
+# Уровни Кошмара: тиры 5-14 экстраполируются за пределы таблицы
+# (план 2026-12-28-nightmare-levels; интерполяция рифтов - та же схема)
+NIGHTMARE_MAX_LEVEL = 10
+MAX_TIER = 4 + NIGHTMARE_MAX_LEVEL
+# Клампы экстраполяции: интервалы не уходят в минус к высоким тирам
+NIGHTMARE_SPAWN_RATE_MIN_MS = 100
+NIGHTMARE_ELITE_INTERVAL_MIN_MS = 5000
+
+
+def difficulty_tier_data(tier: int) -> DifficultyTier:
+    """Данные сложности для любого тира 1..MAX_TIER.
+
+    Тиры 1-4 - каноническая таблица; 5+ (Кошмар 1-10) - линейная
+    экстраполяция по наклону тиров 3->4. Интервалы клампятся снизу,
+    веса редкостей элиток не уходят в минус (сумма дрейфует -
+    random.choices нормализует сам).
+    """
+    if tier <= 4:
+        return DIFFICULTY_TIERS[tier]
+
+    base = DIFFICULTY_TIERS[4]
+    prev = DIFFICULTY_TIERS[3]
+    levels = tier - 4  # номер уровня Кошмара
+
+    def extrapolate(attr: str, clamp: float | None = None):
+        slope = getattr(base, attr) - getattr(prev, attr)
+        value = getattr(base, attr) + slope * levels
+        return max(clamp, value) if clamp is not None else value
+
+    weight_slopes = tuple(
+        b - p
+        for b, p in zip(
+            base.elite_rarity_weights, prev.elite_rarity_weights
+        )
+    )
+    weights = tuple(
+        max(0, w + slope * levels)
+        for w, slope in zip(base.elite_rarity_weights, weight_slopes)
+    )
+    return DifficultyTier(
+        name=f"Кошмар {levels}",
+        health_start=extrapolate("health_start"),
+        health_per_minute=extrapolate("health_per_minute"),
+        damage_start=extrapolate("damage_start"),
+        damage_per_minute=extrapolate("damage_per_minute"),
+        spawn_rate_ms=int(
+            extrapolate("spawn_rate_ms", NIGHTMARE_SPAWN_RATE_MIN_MS)
+        ),
+        max_enemies_base=int(extrapolate("max_enemies_base")),
+        elite_interval_ms=int(
+            extrapolate("elite_interval_ms", NIGHTMARE_ELITE_INTERVAL_MIN_MS)
+        ),
+        elite_max_on_map=int(extrapolate("elite_max_on_map")),
+        elite_rarity_weights=weights,
+    )
+
 # Отладочная стрелка к ближайшей элите (только на время разработки)
 DEBUG_ELITE_ARROW = True
 DEBUG_ELITE_ARROW_RADIUS = 120  # px от центра экрана до кончика стрелки

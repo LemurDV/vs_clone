@@ -5,20 +5,38 @@ from assets.cache import get_image
 from entities.entity import Entity
 from settings import (
     BASE_EXPERIENCE,
+    BLOOD_DRINKER_HEAL,
     BLUE,
     BOMB_DAMAGE_PLAYER_RATIO,
     BOMB_RADIUS,
+    CORPSE_BURST_DAMAGE,
+    CORPSE_BURST_RADIUS,
+    DOT_NEST_EXTRA_STACKS,
     DOT_TICK_MULTIPLIER,
     EXPERIENCE_MULTIPLIER,
     GOLD_MAGNATE_MULTIPLIER,
     GREEN,
+    HEAL_MIGHT_MULTIPLIER,
+    HEAL_PULSE_COOLDOWN_MS,
+    HEAL_PULSE_RADIUS,
+    HEAL_PULSE_RATIO,
     LEVEL_UP_HEAL_PERCENT,
     MAGNET_RADIUS,
+    MUSCLE_DAMAGE_PER_HP,
+    OVERFLOW_COOLDOWN_MS,
+    OVERFLOW_RADIUS,
+    OVERFLOW_RATIO,
     PLAYER_HEALTH,
     PLAYER_SPEED,
+    POISON,
     RED,
+    REGEN_HASTE_DIVISOR,
+    REGEN_INTERVAL_MS,
+    ROTTEN_LUNGS_DURATION_MULTIPLIER,
+    TOXIC_SHOCK_TICKS,
 )
 from systems.buff_manager import BuffManager
+from systems.effect_manager import EffectType
 
 
 class Player(Entity):
@@ -87,6 +105,13 @@ class Player(Entity):
         self.snowball_stacks = 0
         # Феникс: ревив за ран уже потрачен
         self.phoenix_used = False
+        # Пульс жизни: копилка лечения между пульсами (кап частоты).
+        # Метки = -COOLDOWN: первое лечение пульсит сразу, без ожидания
+        self.pulse_pending_heal = 0
+        self.last_pulse_time = -HEAL_PULSE_COOLDOWN_MS
+        # Перелив: копилка избыточного лечения (кап частоты, свой аккумулятор)
+        self.overflow_pending_heal = 0
+        self.last_overflow_time = -OVERFLOW_COOLDOWN_MS
 
     def update(self, game):
         """Обновление игрока"""
@@ -218,8 +243,45 @@ class Player(Entity):
             return GOLD_MAGNATE_MULTIPLIER
         return 1.0
 
-    def on_enemy_killed(self):
+    def legendary_heal_multiplier(self) -> float:
+        """Множитель входящего лечения от легендарных свойств"""
+        if "heal_might" in self.legendary_powers:
+            return HEAL_MIGHT_MULTIPLIER
+        return 1.0
+
+    def legendary_extra_stacks(self, effect_type: EffectType) -> int:
+        """Дополнительные стаки статуса от легендарных свойств"""
+        if (
+            effect_type in (EffectType.POISON, EffectType.BLEED, EffectType.BURN)
+            and "dot_nest" in self.legendary_powers
+        ):
+            return DOT_NEST_EXTRA_STACKS
+        return 0
+
+    def legendary_duration_multiplier(self, effect_type: EffectType) -> float:
+        """Множитель длительности статусов от легендарных свойств"""
+        if (
+            effect_type in (EffectType.POISON, EffectType.BLEED, EffectType.BURN)
+            and "rotten_lungs" in self.legendary_powers
+        ):
+            return ROTTEN_LUNGS_DURATION_MULTIPLIER
+        return 1.0
+
+    def legendary_pulse_damage_multiplier(self) -> float:
+        """Множитель урона билд-пульсов (пульс жизни, перелив)"""
+        if "muscle_mass" in self.legendary_powers:
+            bonus_hp = max(0, self.max_health - PLAYER_HEALTH)
+            return 1.0 + bonus_hp * MUSCLE_DAMAGE_PER_HP
+        return 1.0
+
+    def on_enemy_killed(self, enemy=None, source: str = "direct"):
         """Событие убийства врага для легендарных свойств"""
+        if source == "dot" and "corpse_burst" in self.legendary_powers:
+            self.corpse_burst(enemy)
+        if "blood_drinker" in self.legendary_powers and enemy is not None:
+            # Кровопийца: враг умер с активным кровотечением - лечение
+            if EffectType.BLEED in enemy.active_effects:
+                self.heal(BLOOD_DRINKER_HEAL)
 
     def on_damage_taken(self):
         """Событие получения урона для легендарных свойств"""
@@ -229,6 +291,80 @@ class Player(Entity):
         if "gold_heal" in self.legendary_powers:
             # Золотое здоровье: 1 монета = 1 HP
             self.heal(value)
+
+    def on_heal(self, amount: int):
+        """Событие фактического восстановления HP для легендарных свойств"""
+        if "life_pulse" not in self.legendary_powers:
+            return
+        game = self.game
+        if game is None:
+            return
+        now = pygame.time.get_ticks()
+        # Аккумулятор: лечение чаще капа копится и пульсит накопленным
+        self.pulse_pending_heal += amount
+        if now - self.last_pulse_time < HEAL_PULSE_COOLDOWN_MS:
+            return
+        damage = int(
+            self.pulse_pending_heal
+            * HEAL_PULSE_RATIO
+            * self.legendary_pulse_damage_multiplier()
+        )
+        self.pulse_pending_heal = 0
+        self.last_pulse_time = now
+        if damage <= 0:
+            return
+        pulse_x, pulse_y = self.rect.center
+        game.collision_system.deal_pulse_damage(
+            pulse_x, pulse_y, HEAL_PULSE_RADIUS, damage
+        )
+
+    def on_heal_overflow(self, amount: int):
+        """Событие избыточного лечения (сверх полного HP) - Перелив"""
+        if "overflow" not in self.legendary_powers:
+            return
+        game = self.game
+        if game is None:
+            return
+        now = pygame.time.get_ticks()
+        # Свой аккумулятор: переливы чаще капа копятся и взрываются
+        self.overflow_pending_heal += amount
+        if now - self.last_overflow_time < OVERFLOW_COOLDOWN_MS:
+            return
+        damage = int(
+            self.overflow_pending_heal
+            * OVERFLOW_RATIO
+            * self.legendary_pulse_damage_multiplier()
+        )
+        self.overflow_pending_heal = 0
+        self.last_overflow_time = now
+        if damage <= 0:
+            return
+        pulse_x, pulse_y = self.rect.center
+        game.collision_system.deal_pulse_damage(
+            pulse_x, pulse_y, OVERFLOW_RADIUS, damage
+        )
+
+    def on_stacks_filled(self, enemy, effect):
+        """Событие заполнения последнего стака статуса - Токсический шок"""
+        if "toxic_shock" not in self.legendary_powers:
+            return
+        if effect.effect_type != EffectType.POISON:
+            return
+        game = self.game
+        if game is None:
+            return
+        damage = int(effect.base_damage_per_tick * TOXIC_SHOCK_TICKS)
+        enemy.take_damage(damage, game, color=POISON, source="shock")
+
+    def corpse_burst(self, enemy):
+        """Трупный взрыв: убитый дотом враг взрывается ядом вокруг"""
+        game = self.game
+        if game is None or enemy is None:
+            return
+        x, y = enemy.rect.center
+        game.collision_system.deal_pulse_damage(
+            x, y, CORPSE_BURST_RADIUS, CORPSE_BURST_DAMAGE, POISON
+        )
 
     def on_lethal_damage(self, game) -> bool:
         """Перехват смертельного урона; True - игрок выжил"""
@@ -275,7 +411,19 @@ class Player(Entity):
         self.coin_multiplier *= multiplier
 
     def heal(self, amount: int):
-        self.health = min(self.max_health, self.health + amount)
+        """Лечение: множители легендарок, кламп к max HP и хуки
+        фактического восстановления (Пульс жизни) и избытка (Перелив)"""
+        amount = int(amount * self.legendary_heal_multiplier())
+        actual = min(amount, self.max_health - self.health)
+        if actual <= 0:
+            # Лечение целиком ушло в перелив
+            self.on_heal_overflow(amount)
+            return
+        self.health += actual
+        self.on_heal(actual)
+        if actual < amount:
+            # Хвост сверх клампа - тоже перелив
+            self.on_heal_overflow(amount - actual)
 
     def check_level_up(self):
         """Проверка повышения уровня"""
@@ -296,17 +444,18 @@ class Player(Entity):
             self.experience_needed * self.experience_multiplier
         )
         # С уровнем HP не растёт, лечение - часть от максимального запаса
-        self.health = min(
-            self.max_health,
-            self.health + int(self.max_health * LEVEL_UP_HEAL_PERCENT),
-        )
+        self.heal(int(self.max_health * LEVEL_UP_HEAL_PERCENT))
         self.waiting_for_upgrade = True
         self.pending_level_up = True
         logger.info(f"Уровень повышен! Текущий уровень: {self.level}")
 
     def hp_regenerate(self, particle_system):
+        interval = REGEN_INTERVAL_MS
+        if "regen_haste" in self.legendary_powers:
+            # Ускоренный метаболизм: реген тикает вдвое чаще
+            interval //= REGEN_HASTE_DIVISOR
         current_time = pygame.time.get_ticks()
-        if current_time - self.last_regent_time > 5_000:
+        if current_time - self.last_regent_time > interval:
             self.last_regent_time = pygame.time.get_ticks()
             self.heal(self.hp_regen)
             particle_system.add_heal_text(

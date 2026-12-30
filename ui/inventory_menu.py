@@ -12,13 +12,12 @@ from settings import (
     GEM_UI_NAMES,
     ITEM_RARITIES,
     LEGENDARY_POWERS,
-    MAX_LEGENDARY_POWERS,
     SCREEN_WIDTH,
     STAT_ORDER,
     gem_upgrade_cost,
 )
 from ui.button import Button
-from ui.button_menu import ButtonMenu
+from ui.button_menu import ButtonMenu, ScrollablePool
 from ui.reroll_menu import RerollMenu
 from ui.salvage_menu import SalvageMenu
 from ui.tooltip import draw_item_tooltip
@@ -61,6 +60,10 @@ POOL_ROW_STEP = 73
 POOL_FIRST_Y = 182
 POOL_MAX_ROWS = 5
 
+# Кнопки «▲/▼» скролла пула: в зазоре между манекеном и пулом
+POOL_SCROLL_X = 597
+POOL_SCROLL_WIDTH = 22
+
 # Панель суммарных бонусов экипировки слева от манекена
 BONUS_X = 10
 BONUS_Y = 190
@@ -70,7 +73,7 @@ BONUS_LINE_STEP = 2
 RARITY_BY_ID = {rarity.id: rarity for rarity in ITEM_RARITIES}
 
 
-class InventoryMenu(ButtonMenu):
+class InventoryMenu(ScrollablePool, ButtonMenu):
     """Инвентарь героя: манекен с надетыми предметами и общий пул.
 
     Каждый слот манекена показывает надетый предмет с аффиксами
@@ -88,8 +91,10 @@ class InventoryMenu(ButtonMenu):
         self.app_running = True
         # Выбор типа камня для пустого сокета (несколько типов камней)
         self.choosing_gem = False
-        # Подсказка отказа надевания (лимит легендарок)
+        # Подсказка отказа надевания (дубль легендарного свойства)
         self.hint: str | None = None
+        # Смещение окна скролла пула (ScrollablePool)
+        self.pool_offset = 0
         # Шрифты кубиков: имя покрупнее, служебные строки мелкие
         self.slot_font = pygame.font.Font(None, 22)
         self.tiny_font = pygame.font.Font(None, 14)
@@ -177,7 +182,7 @@ class InventoryMenu(ButtonMenu):
                 )
 
         # Ряды пула инвентаря: клик по предмету надевает его на героя
-        for row, item in enumerate(self.meta_save.inventory[:POOL_MAX_ROWS]):
+        for row, item in enumerate(self._pool_window()):
             button = self.make_button(
                 POOL_X,
                 POOL_FIRST_Y + row * POOL_ROW_STEP,
@@ -188,6 +193,13 @@ class InventoryMenu(ButtonMenu):
             )
             self.buttons.append(button)
             self._pool_buttons[item.uid] = button
+
+        # Кнопки «▲/▼» скролла пула (только при переполнении окна)
+        self.buttons.extend(
+            self._pool_scroll_buttons(
+                POOL_SCROLL_X, POOL_FIRST_Y, POOL_ROW_STEP
+            )
+        )
 
         # Кнопки реролла, разбора и выхода: три части в ряд под пулом
         third_width = (POOL_ROW_WIDTH - 16) // 3
@@ -218,6 +230,16 @@ class InventoryMenu(ButtonMenu):
             for gem_id in sorted(GEM_IDS)
             if self.meta_save.gems.get(gem_id, 0) > 0
         ]
+
+    def pool_items(self) -> list:
+        """Полный список предметов пула для скролла"""
+        return self.meta_save.inventory
+
+    def handle_event(self, event):
+        # Колесо мыши листает пул предметов
+        if self.handle_pool_wheel(event):
+            return
+        super().handle_event(event)
 
     def _materials_label(self) -> str:
         parts = [
@@ -325,7 +347,7 @@ class InventoryMenu(ButtonMenu):
         """Клик по предмету пула: надеть его в свой слот на героя.
 
         Предмет не подходит (занят в другом месте и т.п.) - без действий.
-        Третья легендарка на героя не надевается - показываем подсказку.
+        Свойство уже надето на другой предмет - показываем подсказку.
         """
         equipped = self.meta_save.equip_item(self.selected_character.id, uid)
         if equipped:
@@ -340,11 +362,8 @@ class InventoryMenu(ButtonMenu):
                 ),
                 None,
             )
-            if item is not None and item.legendary_power:
-                self.hint = (
-                    f"Максимум {MAX_LEGENDARY_POWERS} "
-                    "легендарных свойства"
-                )
+            if item is not None and self._duplicate_warning(item):
+                self.hint = self._duplicate_warning(item)
 
     def _slot_content(self, slot_id: str) -> tuple[list[str], object | None]:
         """Строки кубика слота и редкость надетого предмета (None - пусто).
@@ -368,19 +387,20 @@ class InventoryMenu(ButtonMenu):
             lines.append(LEGENDARY_POWERS[item.legendary_power].name)
         return lines, rarity
 
-    def _limit_warning(self, item) -> str | None:
-        """Предупреждение тултипа: легендарка сверх лимита не наденется"""
+    def _duplicate_warning(self, item) -> str | None:
+        """Предупреждение тултипа: свойство уже надето на другой предмет"""
         if not item.legendary_power:
             return None
         character_id = self.selected_character.id
         slots = self.meta_save.item_equipped.get(character_id, {})
-        count = sum(1 for other in slots.values() if other.legendary_power)
-        previous = slots.get(item.slot_id)
-        if previous is not None and previous.legendary_power:
-            # Свап легендарки в её собственном слоте лимит не превышает
-            count -= 1
-        if count >= MAX_LEGENDARY_POWERS:
-            return f"Максимум {MAX_LEGENDARY_POWERS} легендарных свойства"
+        duplicate = any(
+            other.legendary_power == item.legendary_power
+            for other in slots.values()
+            if other.slot_id != item.slot_id
+        )
+        if duplicate:
+            power = LEGENDARY_POWERS[item.legendary_power]
+            return f"Свойство уже надето: {power.name}"
         return None
 
     def _hovered_item(self, mouse_pos):
@@ -414,7 +434,7 @@ class InventoryMenu(ButtonMenu):
                     return (
                         item,
                         "ЛКМ - надеть",
-                        self._limit_warning(item),
+                        self._duplicate_warning(item),
                         compare_item,
                     )
         return None, None, None, None
@@ -472,7 +492,7 @@ class InventoryMenu(ButtonMenu):
         self._draw_tooltip(screen)
 
     def _draw_hint(self, screen):
-        """Подсказка отказа (лимит легендарок) над пулом инвентаря"""
+        """Подсказка отказа (дубль легендарного свойства) над пулом инвентаря"""
         if not self.hint:
             return
         surface = self.tiny_font.render(self.hint, True, (255, 120, 120))
@@ -553,7 +573,7 @@ class InventoryMenu(ButtonMenu):
                 line_y += surface.get_height() + 2
 
     def _draw_pool(self, screen):
-        for item in self.meta_save.inventory[:POOL_MAX_ROWS]:
+        for item in self._pool_window():
             rect = self._pool_buttons[item.uid].rect
             lines, rarity = self._item_lines(item)
             line_y = rect.y + 3
@@ -561,3 +581,4 @@ class InventoryMenu(ButtonMenu):
                 surface = self.tiny_font.render(line, True, rarity.color)
                 screen.blit(surface, (rect.x + 6, line_y))
                 line_y += surface.get_height() + 1
+        self._draw_pool_indicator(screen, POOL_SCROLL_X, POOL_FIRST_Y, POOL_ROW_STEP)

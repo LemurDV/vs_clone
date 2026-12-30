@@ -45,7 +45,7 @@ def hit_enemy(game, enemy, weapon):
 def test_toxic_chance_and_ratio_are_scaled_by_level():
     for level in range(1, TOXIC_MAX_LEVEL + 1):
         assert toxic_poison_chance(level) == level * 0.15
-        assert toxic_poison_damage_ratio(level) == level * 0.2
+        assert toxic_poison_damage_ratio(level) == level * 0.15
     assert toxic_poison_chance(1) == 0.15
 
 
@@ -92,7 +92,7 @@ def test_toxic_poison_damage_scales_with_weapon_damage():
 
     effect = enemy.active_effects[EffectType.POISON]
     weapon_damage = axe.get_damage()
-    assert effect.damage_per_tick == max(1, int(weapon_damage * 0.2))
+    assert effect.damage_per_tick == max(1, int(weapon_damage * 0.15))
 
 
 def test_toxic_does_not_restack_poisoned_enemy():
@@ -119,7 +119,7 @@ def test_toxic_does_not_restack_poisoned_enemy():
 def test_blood_ratios_are_scaled_by_level():
     for level in range(1, BLOOD_MAX_LEVEL + 1):
         assert blood_bleed_chance(level) == level * 0.15
-        assert blood_bleed_damage_ratio(level) == level * 0.25
+        assert blood_bleed_damage_ratio(level) == level * 0.45
         assert blood_heal_ratio(level) == level * 0.05
     assert blood_bleed_chance(1) == 0.15
 
@@ -147,7 +147,7 @@ def test_blood_bleed_damage_scales_with_weapon_damage():
 
     effect = enemy.active_effects[EffectType.BLEED]
     weapon_damage = axe.get_damage()
-    assert effect.damage_per_tick == max(1, int(weapon_damage * 0.25))
+    assert effect.damage_per_tick == max(1, int(weapon_damage * 0.45))
 
 
 def test_blood_does_not_restack_bleeding_enemy():
@@ -186,7 +186,7 @@ def test_blood_does_not_restack_weapon_bleed():
         hit_enemy(game, enemy, scythe)
 
     # Повторные удары стекают только оружие: 3 стака по 2 = тик 6.
-    # Свой стак элемента (int(урон * 1.25)) сюда не попал
+    # Свой стак элемента (int(урон * 2.25)) сюда не попал
     assert effect.current_stack_count == 3
     assert effect.damage_per_tick == 2 * 3
 

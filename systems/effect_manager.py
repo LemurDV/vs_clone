@@ -77,7 +77,8 @@ class EffectManager:
             effect_type=EffectType.BURN,
             damage_per_tick=base_damage,
             base_damage_per_tick=base_damage,
-            max_damage_per_tick=base_damage * 8,
+            # Кап по числу стаков (легендарки расширяют кап в apply_effect)
+            max_damage_per_tick=base_damage * 4,
             max_stack_count=4,
             tick_interval=500,
             duration=8_000,
