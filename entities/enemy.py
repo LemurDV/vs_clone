@@ -8,10 +8,13 @@ from settings import (
     ELITE_SIZE_RATIO,
     ENEMY_TYPES,
     GREEN,
+    HIT_FLASH_DURATION_MS,
     MINION_DAMAGE_RATIO,
     MINION_HEALTH_RATIO,
     MINION_SIZE_RATIO,
     RED,
+    SHAKE_CRIT_DURATION_MS,
+    SHAKE_CRIT_INTENSITY,
 )
 from systems.effect_manager import EffectType, StatusEffect
 
@@ -48,6 +51,9 @@ class Enemy(Entity):
         self.escort_color = None
         # Предводитель пака: эскорт стоит до агра, агрится вместе с пачкой
         self.pack_leader = None
+        # Джус: вспышка белым при получении урона
+        self.hit_flash_until = 0
+        self._flash_sprite = None
 
     @property
     def is_elite(self):
@@ -90,6 +96,8 @@ class Enemy(Entity):
         self.rect.size = new_size
         self.rect.center = center
         self.sprite = pygame.transform.scale(self.sprite, new_size)
+        # Размер спрайта изменился - кэш вспышки больше не годится
+        self._flash_sprite = None
 
     def apply_minion(self, rarity):
         """Миньон свиты элиты: часть множителей редкости, без элитности.
@@ -262,8 +270,19 @@ class Enemy(Entity):
             self.draw_aura(screen, camera)
         if self.escort_color:
             self.draw_escort_mark(screen, camera)
-        screen.blit(self.sprite, camera.apply(self.rect))
+        if pygame.time.get_ticks() < self.hit_flash_until:
+            screen.blit(self._get_flash_sprite(), camera.apply(self.rect))
+        else:
+            screen.blit(self.sprite, camera.apply(self.rect))
         self.draw_health_bar(screen, camera)
+
+    def _get_flash_sprite(self):
+        """Белая копия спрайта для вспышки урона (кэшируется)"""
+        if self._flash_sprite is None:
+            flash = self.sprite.copy()
+            flash.fill((255, 255, 255), special_flags=pygame.BLEND_ADD)
+            self._flash_sprite = flash
+        return self._flash_sprite
 
     def draw_escort_mark(self, screen, camera):
         """Подкраска эскорта элиты: кольцо цвета редкости под спрайтом"""
@@ -329,6 +348,9 @@ class Enemy(Entity):
         """
         self.health -= amount
 
+        now = pygame.time.get_ticks()
+        self.hit_flash_until = now + HIT_FLASH_DURATION_MS
+
         game.particle_system.add_damage_text(
             self.rect.centerx,
             self.rect.top - 15,
@@ -336,6 +358,14 @@ class Enemy(Entity):
             color,
             is_critical,
         )
+        # Джус: искра в точке урона + микро-тряска на крите
+        game.particle_system.spawn_hit_sparks(
+            self.rect.centerx, self.rect.centery, color
+        )
+        if is_critical:
+            game.camera.shake(
+                SHAKE_CRIT_INTENSITY, SHAKE_CRIT_DURATION_MS
+            )
 
         for affix in self.affixes:
             affix.on_take_damage(self, game, amount)
