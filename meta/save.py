@@ -20,6 +20,8 @@ from settings import (
     GEM_FIRE,
     GEM_IDS,
     ITEM_RARITY_IDS,
+    MATERIAL_SYNTHESIS_CHAIN,
+    MATERIAL_SYNTHESIS_RATE,
     REROLL_COST,
     SALVAGE_REWARDS,
     gem_upgrade_cost,
@@ -354,6 +356,26 @@ class MetaSave:
             # Легендарный эффект запечатан навсегда: реролл его не трогает
             legendary_power=old.legendary_power,
         )
+        return True
+
+    def synthesize_material(self, material_id: str, times: int = 1) -> bool:
+        """Сплавить тряпки низкого качества в тряпки выше (D3-куб).
+
+        times обменов за один вызов (кнопка «Всё» передаёт максимум):
+        MATERIAL_SYNTHESIS_RATE нижних тряпок → 1 верхняя за обмен
+        (см. MATERIAL_SYNTHESIS_CHAIN). Тряпки верхнего качества
+        (легендарные) - вершина цепочки, ни во что не сплавляются.
+        """
+        if times < 1:
+            return False
+        target_id = MATERIAL_SYNTHESIS_CHAIN.get(material_id)
+        if target_id is None:
+            return False
+        cost = MATERIAL_SYNTHESIS_RATE * times
+        if self.materials.get(material_id, 0) < cost:
+            return False
+        self.materials[material_id] -= cost
+        self.materials[target_id] = self.materials.get(target_id, 0) + times
         return True
 
     def unequip_item(self, character_id: str, slot_id: str) -> bool:

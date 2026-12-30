@@ -67,10 +67,16 @@ class AutoSalvageMenu(ButtonMenu):
 
     def _build_buttons(self):
         self.buttons = []
+        # Сетка под фактическое число редкостей: SMALL_X рассчитан
+        # на два нижних действия стартового меню, при 4 кнопках
+        # последние уезжали за правый край экрана
+        count = len(ITEM_RARITIES)
+        row_width = count * SMALL_WIDTH + (count - 1) * SMALL_GAP
+        row_x = SCREEN_WIDTH // 2 - row_width // 2
         for index, rarity in enumerate(ITEM_RARITIES):
             self.buttons.append(
                 self.make_button(
-                    SMALL_X + index * (SMALL_WIDTH + SMALL_GAP),
+                    row_x + index * (SMALL_WIDTH + SMALL_GAP),
                     200,
                     SMALL_WIDTH,
                     36,

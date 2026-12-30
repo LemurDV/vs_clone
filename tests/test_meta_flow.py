@@ -29,6 +29,25 @@ def test_start_menu_builds_and_draws(tmp_path):
     menu.draw(pygame.display.get_surface())
 
 
+def test_auto_salvage_menu_buttons_fit_screen(tmp_path):
+    """Кнопки редкостей не уезжают за правый край экрана.
+
+    Регрессия: раскладка использовала сетку из двух действий
+    стартового меню, при 4 кнопках последние уходили за экран.
+    """
+    from settings import SCREEN_WIDTH
+    from ui.start_menu import AutoSalvageMenu
+
+    meta = MetaSave(str(tmp_path / "meta_save.json"))
+    menu = AutoSalvageMenu(meta)
+    menu.draw(pygame.display.get_surface())
+
+    assert len(menu.buttons) == 5  # 4 редкости + "Готово"
+    for button in menu.buttons:
+        assert button.rect.right <= SCREEN_WIDTH
+        assert button.rect.x >= 0
+
+
 def test_character_selection(tmp_path):
     menu = CharacterMenu()
     menu.draw(pygame.display.get_surface())

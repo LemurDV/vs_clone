@@ -446,8 +446,9 @@ def test_salvage_menu_builds_and_draws_empty(tmp_path):
     meta = make_meta(tmp_path)
     menu = SalvageMenu(meta)
 
-    # Пустой пул: "Назад" и 4 неактивные кнопки "Разобрать все..."
-    assert len(menu.buttons) == 5
+    # Пустой пул: "Назад", 4 неактивные кнопки "Разобрать все..."
+    # и "Синтез тряпок"
+    assert len(menu.buttons) == 6
     menu.draw(pygame.display.get_surface())
 
 
@@ -495,8 +496,8 @@ def test_salvage_menu_back_button_and_rebuild(tmp_path):
     menu = SalvageMenu(meta)
     menu._click_salvage(item.uid)
 
-    # После разбора кнопка ряда исчезла, "Назад" остался
-    assert len(menu.buttons) == 5
+    # После разбора кнопка ряда исчезла, "Назад" и "Синтез тряпок" остались
+    assert len(menu.buttons) == 6
     assert "Назад" in [button.label for button in menu.buttons]
 
 

@@ -86,6 +86,8 @@ from settings.items import (
     ELITE_ITEM_DROPS_BY_TIER,
     EQUIPMENT_DROP_CHANCE_BY_TIER,
     ITEM_RARITIES,
+    MATERIAL_SYNTHESIS_CHAIN,
+    MATERIAL_SYNTHESIS_RATE,
     NORMAL_ITEM_RARITY_WEIGHTS_BY_TIER,
     REROLL_COST,
     SALVAGE_REWARDS,
@@ -451,6 +453,13 @@ def reroll_cost():
     return {rarity: {"matId": mat, "count": count} for rarity, (mat, count) in REROLL_COST.items()}
 
 
+def material_synthesis():
+    return {
+        "rate": MATERIAL_SYNTHESIS_RATE,
+        "chain": dict(MATERIAL_SYNTHESIS_CHAIN),
+    }
+
+
 def affix_stat_names():
     return {stat: {"name": full, "short": short} for stat, (full, short) in AFFIX_STAT_NAMES.items()}
 
@@ -509,6 +518,7 @@ def build_snapshot():
         "eliteItemDropsByTier": elite_item_drops(),
         "salvageRewards": salvage_rewards(),
         "rerollCost": reroll_cost(),
+        "materialSynthesis": material_synthesis(),
         "tierRewardMultipliers": list(TIER_REWARD_MULTIPLIERS),
     }
 

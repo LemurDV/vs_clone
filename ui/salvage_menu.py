@@ -10,6 +10,7 @@ from settings import (
 )
 from ui.button import Button
 from ui.button_menu import ButtonMenu, ScrollablePool
+from ui.synthesis_menu import MaterialSynthesisMenu
 from ui.tooltip import draw_item_tooltip
 
 
@@ -98,8 +99,23 @@ class SalvageMenu(ScrollablePool, ButtonMenu):
                     f" ({count})",
                     lambda picked=rarity.id: self._salvage_all(picked),
                     disabled=rarity.id not in pool_rarities,
+                    # Мелкий шрифт: длинные подписи не влезают в 26-й
+                    small=True,
                 )
             )
+
+        # Вход в синтез тряпок: правый столбец под «Разобрать все…»
+        self.buttons.append(
+            self.make_button(
+                SCREEN_WIDTH // 2 + ROW_WIDTH // 2 + 10,
+                FIRST_Y + len(ITEM_RARITIES) * BULK_STEP + 6,
+                BULK_WIDTH,
+                BULK_HEIGHT,
+                "Синтез тряпок",
+                self._open_synthesis,
+                small=True,
+            )
+        )
 
         self.buttons.append(
             self.make_button(
@@ -144,6 +160,21 @@ class SalvageMenu(ScrollablePool, ButtonMenu):
         if salvaged:
             self.meta_save.save()
         self._build_buttons()
+
+    def _open_synthesis(self):
+        """Открыть синтез тряпок; после выхода - перестроиться"""
+        if not MaterialSynthesisMenu(self.meta_save).run():
+            # Крест окна в подменю - закрываем приложение
+            self.app_running = False
+            self.active = False
+            return
+        self._build_buttons()
+
+    def run(self) -> bool:
+        """False, если приложение закрывают крестом окна в подменю"""
+        self.app_running = True
+        super().run()
+        return self.app_running
 
     def _item_lines(self, item) -> list[str]:
         """Строки ряда: имя предмета с редкостью и имя легендарного эффекта"""
