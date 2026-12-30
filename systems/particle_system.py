@@ -5,6 +5,7 @@ from entities.damage_text import DamageText
 from entities.heal_text import HealText
 from entities.particle import Particle, random_direction
 from entities.popup_text import PopupText
+from entities.pulse_wave import PulseWave
 from settings import (
     DEATH_BURST_COUNT,
     DEATH_BURST_LIFETIME_MS,
@@ -30,6 +31,7 @@ from settings import (
     PICKUP_SPARK_SPEED_MAX,
     PICKUP_SPARK_SPEED_MIN,
     RED,
+    WAVE_MAX_COUNT,
     YELLOW,
 )
 
@@ -40,6 +42,7 @@ class ParticleSystem:
     def __init__(self):
         self.damage_texts = []
         self.particles = []
+        self.waves = []
         self.heal_texts = []
         # Стакающееся золото над головой игрока: одна строка на подборы
         self.gold_text = None
@@ -129,6 +132,14 @@ class ParticleSystem:
             lifetime_ms=PICKUP_SPARK_LIFETIME_MS,
             size=PICKUP_SPARK_SIZE,
         )
+
+    def spawn_wave(self, x, y, color, max_radius, duration_ms):
+        """Кольцо-волна от точки: читаемая визуализация AoE-пульсов"""
+        if not JUICE_ENABLED:
+            return
+        if len(self.waves) >= WAVE_MAX_COUNT:
+            return
+        self.waves.append(PulseWave(x, y, color, max_radius, duration_ms))
 
     def spawn_ring(self, x, y, color):
         """Кольцо частиц, разлетающееся от центра (левелап)"""
@@ -237,6 +248,12 @@ class ParticleSystem:
                 self.gold_text = None
                 self.gold_text_value = 0
 
+        # Обновляем кольца-волны
+        for wave in self.waves[:]:
+            wave.update()
+            if not wave.active:
+                self.waves.remove(wave)
+
         # Обновляем частицы
         for particle in self.particles[:]:
             particle.update()
@@ -245,6 +262,9 @@ class ParticleSystem:
 
     def draw(self, screen, camera):
         """Отрисовать все эффекты"""
+        for wave in self.waves:
+            wave.draw(screen, camera)
+
         for particle in self.particles:
             particle.draw(screen, camera)
 

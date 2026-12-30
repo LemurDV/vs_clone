@@ -33,6 +33,7 @@ class BaseHud:
         self.draw_active_buffs()
         self.draw_loot_notifications()
         self.draw_time()
+        self.draw_event_warning()
         self.draw_controls()
         self.draw_inventory_panel()
         self.draw_player_attributes()
@@ -180,6 +181,27 @@ class BaseHud:
             (
                 SCREEN_WIDTH // 2 - time_text.get_width() // 2,
                 SCREEN_HEIGHT - 30,
+            ),
+        )
+
+    def draw_event_warning(self):
+        """Мигающий баннер волны/события под таймером (динамика рана)"""
+        current_time = pygame.time.get_ticks()
+        text = self.game.run_events.active_warning(current_time)
+        if not text:
+            return
+
+        # Мигание: баннер виден через кадр по полсекунды
+        if (current_time // 250) % 2 == 0:
+            return
+
+        banner_font = pygame.font.Font(None, 48)
+        banner = banner_font.render(text, True, (255, 80, 80))
+        self.screen.blit(
+            banner,
+            (
+                SCREEN_WIDTH // 2 - banner.get_width() // 2,
+                SCREEN_HEIGHT - 70,
             ),
         )
 

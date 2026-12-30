@@ -5,6 +5,8 @@ from settings import (
     ENEMY_PROJECTILE_LIFETIME,
     ENEMY_PROJECTILE_MAX_DISTANCE,
     ENEMY_PROJECTILE_SPEED,
+    GOBLIN_COMFORT_DISTANCE,
+    GOBLIN_LIFETIME_MS,
     LIGHT_BLUE,
     RANGED_SHOOT_COOLDOWN,
     RANGED_SHOOT_RANGE,
@@ -158,3 +160,57 @@ class MimicChestEnemy(Enemy):
 
     def __init__(self, x, y):
         super().__init__(x, y)
+
+
+class TreasureGoblin(Enemy):
+    """Жадина-гоблин: убегает от игрока с добычей.
+
+    Появляется только событием динамики рана, в обычном пуле не живёт.
+    Через GOBLIN_LIFETIME_MS сбегает (без лута). Убить - жирный лут.
+    Спрайт-заглушка: слизень, подкрашенный золотым.
+    """
+
+    type_key = "treasure_goblin"
+
+    def __init__(self, x, y):
+        super().__init__(x, y)
+        self.born_time = pygame.time.get_ticks()
+        tinted = self.sprite.copy()
+        tinted.fill((255, 215, 0), special_flags=pygame.BLEND_MULT)
+        self.sprite = tinted
+        # Перекраска делает кэш вспышки урона неактуальным
+        self._flash_sprite = None
+
+    def update(self, game):
+        if not self.active:
+            return
+
+        self.update_statuses(game)
+
+        player = game.player
+        if not (player and player.active):
+            return
+
+        # Сбежал с добычей: без лута, удалится в основном цикле
+        if pygame.time.get_ticks() - self.born_time > GOBLIN_LIFETIME_MS:
+            self.destroy()
+            return
+
+        dx = player.rect.centerx - self.rect.centerx
+        dy = player.rect.centery - self.rect.centery
+        distance = max(0.1, (dx**2 + dy**2) ** 0.5)
+        ux, uy = dx / distance, dy / distance
+
+        if distance < GOBLIN_COMFORT_DISTANCE:
+            # Игрок близко: бегство по прямой от него
+            move_x, move_y = -ux, -uy
+        else:
+            # Достаточно далеко: уходит по дуге, оставаясь на экране
+            move_x, move_y = -uy, ux
+            if distance > GOBLIN_COMFORT_DISTANCE:
+                # Лёгкий дрейф обратно к комфортной дистанции
+                move_x += ux * 0.15
+                move_y += uy * 0.15
+
+        step = self.speed * self.speed_factor()
+        self.move(move_x * step, move_y * step)

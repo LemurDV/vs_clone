@@ -16,12 +16,17 @@ from settings import (
     GEM_DROP_CHANCES,
     GEM_IDS,
     GEM_NIGHTMARE_TIER,
+    GOBLIN_COINS_MAX,
+    GOBLIN_COINS_MIN,
+    GOBLIN_SCRAPS_MAX,
+    GOBLIN_SCRAPS_MIN,
     MIMIC_COIN_CHANCE,
     MIMIC_COIN_VALUE_MULTIPLIER,
     POWER_ORB_DROP_CHANCE_NORMAL,
     POWER_ORB_ELITE_CHANCES,
     POWER_ORB_IDS,
     POWER_ORB_MIMIC_CHANCE,
+    SALVAGE_REWARDS,
     elite_drops_for_tier,
     equipment_drop_for_tier,
 )
@@ -65,6 +70,10 @@ class LootSystem:
 
     def drop_from_enemy(self, enemy, game):
         """Создать лут с врага"""
+        if enemy.type_key == "treasure_goblin":
+            self.drop_from_goblin(enemy, game)
+            return
+
         if enemy.is_elite:
             self.drop_from_elite(enemy, game)
             return
@@ -99,6 +108,47 @@ class LootSystem:
             enemy.rect.centerx,
             enemy.rect.centery,
         )
+
+    def drop_from_goblin(self, enemy, game):
+        """Жирный лут жадины: награда за то, что успел убить до побега.
+
+        Монеты россыпью (значения как у элиток), гарантированный предмет
+        экипировки по весам редкостей тира, тряпки той же редкости,
+        зелье и большой шар опыта.
+        """
+        x, y = enemy.rect.centerx, enemy.rect.centery
+        game.add_loot_item(ExperienceOrb(x, y, enemy.experience_value))
+
+        for _ in range(random.randint(GOBLIN_COINS_MIN, GOBLIN_COINS_MAX)):
+            value = int(
+                random.randint(1, 3)
+                * game.player.coin_multiplier
+                * game.player.legendary_coin_multiplier()
+            )
+            game.add_loot_item(
+                Coin(x + random.randint(-25, 25), y + random.randint(-25, 25), value)
+            )
+
+        chance, weights = equipment_drop_for_tier(
+            game.enemy_manager.difficulty_tier
+        )
+        rarity = _weighted_rarity(weights)
+        slot_ids = sorted(EQUIPMENT_SLOT_IDS)
+        slot_id = slot_ids[random.randrange(len(slot_ids))]
+        game.add_loot_item(EquipmentDrop(x, y, roll_item(slot_id, rarity)))
+
+        # Цвет тряпок - по редкости выпавшего предмета (как при разборе)
+        material_id = SALVAGE_REWARDS[rarity][0]
+        for _ in range(random.randint(GOBLIN_SCRAPS_MIN, GOBLIN_SCRAPS_MAX)):
+            game.add_loot_item(
+                MaterialDrop(
+                    x + random.randint(-20, 20),
+                    y + random.randint(-20, 20),
+                    material_id,
+                )
+            )
+
+        game.add_loot_item(HealthPotion(x, y))
 
     def drop_from_elite(self, enemy, game):
         """Дроп с элиты по таблице редкости; золото растёт с тиром"""

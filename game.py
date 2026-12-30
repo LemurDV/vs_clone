@@ -1,4 +1,5 @@
 from dataclasses import replace
+import random
 
 import pygame
 
@@ -21,6 +22,7 @@ from meta.weapons import get_starter_weapon
 from settings import (
     DEBUG_LEGENDARY_SPAWN,
     DEBUG_POWER_ORB,
+    DEBUG_RUN_EVENTS,
     ELITE_DEATH_BURST_COUNT,
     ELITE_DEATH_BURST_SIZE,
     FPS,
@@ -48,6 +50,7 @@ from systems.collision_system import CollisionSystem
 from systems.enemy_manager import EnemyManager
 from systems.loot_system import LootSystem
 from systems.particle_system import ParticleSystem
+from systems.run_events import RunEventManager
 from ui.base_hud import BaseHud
 from ui.element_menu import ElementMenu
 from ui.upgrade_menu import UpgradeMenu
@@ -146,6 +149,8 @@ class Game:
         self.particle_system = ParticleSystem()
         self.loot_manager = LootSystem()
         self.hud = BaseHud(self)
+        # Динамика рана: волны и случайные события
+        self.run_events = RunEventManager()
 
         # Инициализация
         self.init_game()
@@ -207,6 +212,14 @@ class Game:
                     orb_id,
                 )
             )
+
+    def debug_force_run_events(self):
+        """Отладка (T): форсировать волну и случайное событие сейчас"""
+        if not DEBUG_RUN_EVENTS:
+            return
+        now = pygame.time.get_ticks()
+        self.run_events.trigger_wave(self, now)
+        self.run_events.trigger_event(self, now)
 
     def request_upgrade_menu(self):
         self.game_paused = True
@@ -312,6 +325,9 @@ class Game:
                 if not self.game_paused and event.key == pygame.K_o:
                     self.spawn_debug_power_orbs()
 
+                if not self.game_paused and event.key == pygame.K_t:
+                    self.debug_force_run_events()
+
                 # Передаем нажатия клавиш в меню улучшений
                 if self.game_paused and self.upgrade_menu.active:
                     self.upgrade_menu.handle_keydown(event.key)
@@ -409,15 +425,23 @@ class Game:
         current_time = pygame.time.get_ticks()
         if (
             current_time - self.last_spawn_time
-            > self.enemy_manager.tier_data.spawn_rate_ms
+            > self.enemy_manager.effective_spawn_rate_ms()
         ):
             self.enemy_manager.spawn_enemy(
                 current_level=self.player.level, player=self.player
             )
             self.last_spawn_time = current_time
+            # Динамика рана: с 3-й минуты спавн может приходить пачками
+            if random.random() < self.enemy_manager.spawn_pack_chance():
+                self.enemy_manager.spawn_enemy(
+                    current_level=self.player.level, player=self.player
+                )
 
         # Спавн элитных врагов
         self.enemy_manager.try_spawn_elite(self.player, current_time)
+
+        # Волны и случайные события (динамика рана)
+        self.run_events.update(self, current_time)
 
     def draw(self):
         """Отрисовка игры"""

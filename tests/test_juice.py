@@ -177,8 +177,57 @@ def test_juice_off_blocks_all_spawns(monkeypatch):
 
     system.spawn_burst(0, 0, (255, 0, 0))
     system.spawn_ring(0, 0, (255, 0, 0))
+    system.spawn_wave(0, 0, (0, 255, 0), 100, 50)
     system.add_streak_text(0, 0, 10)
     system.spawn_pickup_sparks(0, 0, (255, 0, 0))
 
     assert system.particles == []
+    assert system.waves == []
     assert system.damage_texts == []
+
+
+def test_pulse_wave_expires_after_lifetime():
+    game = Game()
+    system = game.particle_system
+
+    system.spawn_wave(0, 0, (0, 255, 0), 100, 50)
+    assert len(system.waves) == 1
+
+    wave = system.waves[0]
+    wave.creation_time = pygame.time.get_ticks() - 100
+    system.update()
+
+    assert system.waves == []
+
+
+def test_wave_count_is_capped():
+    game = Game()
+    system = game.particle_system
+
+    for _ in range(20):
+        system.spawn_wave(0, 0, (0, 255, 0), 100, 10_000)
+
+    from settings import WAVE_MAX_COUNT
+
+    assert len(system.waves) == WAVE_MAX_COUNT
+
+
+def test_life_pulse_spawns_green_wave():
+    game = Game()
+    player = game.player
+    player.legendary_powers = {"life_pulse"}
+    player.take_damage(10)
+    before = len(player.game.particle_system.waves)
+
+    player.heal(5)
+
+    assert len(game.particle_system.waves) == before + 1
+
+
+def test_wave_draw_does_not_crash():
+    game = Game()
+    game.particle_system.spawn_wave(
+        game.player.x, game.player.y, (0, 255, 0), 150, 450
+    )
+
+    game.particle_system.draw(game.screen, game.camera)

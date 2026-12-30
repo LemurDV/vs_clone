@@ -1,6 +1,15 @@
 from dataclasses import dataclass
 
-from settings.colors import BLUE, DARK_GREEN, GREEN, ORANGE, PURPLE, RED, WHITE
+from settings.colors import (
+    BLUE,
+    DARK_GREEN,
+    GREEN,
+    ORANGE,
+    PURPLE,
+    RED,
+    WHITE,
+    YELLOW,
+)
 
 
 # Враги и спавн: интервал и лимит задаёт выбранная сложность (DIFFICULTY_TIERS)
@@ -159,6 +168,20 @@ ENEMY_TYPES = {
         spawn_weight=2,  # сундук редкий и как моб, и как элитка
         title="Мимик",
         min_tier=3,
+    ),
+    # Жадина-гоблин появляется только событием динамики рана (класс
+    # TreasureGoblin не входит в ENEMY_POOL): убегает с жирным лутом
+    "treasure_goblin": EnemyType(
+        sprite="assets/enemies/slime.png",  # заглушка арта: золотой слизень
+        color=YELLOW,
+        width=24,
+        height=24,
+        health=150,
+        damage=5,
+        experience=30,
+        speed=1.4,
+        spawn_weight=0,
+        title="Жадина",
     ),
 }
 

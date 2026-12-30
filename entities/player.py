@@ -35,6 +35,7 @@ from settings import (
     PLAYER_HEALTH,
     PLAYER_SPEED,
     POISON,
+    PULSE_WAVE_DURATION_MS,
     RED,
     REGEN_HASTE_DIVISOR,
     REGEN_INTERVAL_MS,
@@ -331,6 +332,9 @@ class Player(Entity):
         if damage <= 0:
             return
         pulse_x, pulse_y = self.rect.center
+        game.particle_system.spawn_wave(
+            pulse_x, pulse_y, GREEN, HEAL_PULSE_RADIUS, PULSE_WAVE_DURATION_MS
+        )
         game.collision_system.deal_pulse_damage(
             pulse_x, pulse_y, HEAL_PULSE_RADIUS, damage
         )
@@ -357,6 +361,9 @@ class Player(Entity):
         if damage <= 0:
             return
         pulse_x, pulse_y = self.rect.center
+        game.particle_system.spawn_wave(
+            pulse_x, pulse_y, GREEN, OVERFLOW_RADIUS, PULSE_WAVE_DURATION_MS
+        )
         game.collision_system.deal_pulse_damage(
             pulse_x, pulse_y, OVERFLOW_RADIUS, damage
         )
@@ -379,6 +386,9 @@ class Player(Entity):
         if game is None or enemy is None:
             return
         x, y = enemy.rect.center
+        game.particle_system.spawn_wave(
+            x, y, POISON, CORPSE_BURST_RADIUS, PULSE_WAVE_DURATION_MS
+        )
         game.collision_system.deal_pulse_damage(
             x, y, CORPSE_BURST_RADIUS, CORPSE_BURST_DAMAGE, POISON
         )

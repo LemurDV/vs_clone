@@ -33,8 +33,16 @@ from settings import (
     ELITE_PACK_SPREAD,
     ENEMY_TYPES,
     MAX_ENEMIES_EXTRA_PER_LEVEL,
+    RING_SPAWN_DISTANCE,
+    SPAWN_ACCELERATION_FACTOR,
     SPAWN_MAX_DISTANCE,
     SPAWN_MIN_DISTANCE,
+    SPAWN_PACK_CHANCE_MAX,
+    SPAWN_PACK_CHANCE_PER_MINUTE,
+    SPAWN_PACK_MIN_MINUTE,
+    SPAWN_RATE_MIN_MS,
+    SWARM_SPAWN_DISTANCE,
+    WAVE_ARC_DEGREES,
     difficulty_tier_data,
 )
 from systems.spatial_grid import SpatialGrid
@@ -249,6 +257,73 @@ class EnemyManager:
         ]
         enemy_class = random.choices(pool, weights=weights)[0]
         return enemy_class(x, y)
+
+    # --- Динамика рана: ускорение спавна, волны, события ---
+
+    def effective_spawn_rate_ms(self) -> int:
+        """Интервал обычного спавна с учётом прожитых минут.
+
+        Каждая минута ускоряет спавн, кламп снизу защищает от
+        непрерывного потока на поздних минутах.
+        """
+        factor = SPAWN_ACCELERATION_FACTOR**self.elapsed_minutes
+        return max(SPAWN_RATE_MIN_MS, int(self.tier_data.spawn_rate_ms * factor))
+
+    def spawn_pack_chance(self) -> float:
+        """Шанс, что обычный спавн придёт пачкой из двух мобов"""
+        if self.elapsed_minutes < SPAWN_PACK_MIN_MINUTE:
+            return 0.0
+        minutes = self.elapsed_minutes - SPAWN_PACK_MIN_MINUTE
+        return min(
+            SPAWN_PACK_CHANCE_MAX,
+            minutes * SPAWN_PACK_CHANCE_PER_MINUTE,
+        )
+
+    def _spawn_type_at(self, enemy_class, x, y, hp_ratio=1.0):
+        """Создать моба конкретного класса с множителями сложности"""
+        enemy = enemy_class(x, y)
+        self.apply_difficulty_modifiers(enemy)
+        if hp_ratio != 1.0:
+            enemy.health = max(1, int(enemy.health * hp_ratio))
+            enemy.max_health = max(1, int(enemy.max_health * hp_ratio))
+        self.enemies.append(enemy)
+        return enemy
+
+    def spawn_arc(self, player, count, arc_degrees=WAVE_ARC_DEGREES):
+        """Волна: плотная дуга мобов со случайной стороны от игрока"""
+        center_angle = random.uniform(0, 2 * math.pi)
+        arc = math.radians(arc_degrees)
+        for index in range(count):
+            share = index / max(1, count - 1) if count > 1 else 0.5
+            angle = center_angle - arc / 2 + arc * share
+            angle += random.uniform(-0.03, 0.03)
+            distance = random.uniform(SPAWN_MIN_DISTANCE, SPAWN_MAX_DISTANCE)
+            x = player.rect.centerx + math.cos(angle) * distance
+            y = player.rect.centery + math.sin(angle) * distance
+            self._spawn_type_at(self.pick_enemy_type, int(x), int(y))
+
+    def spawn_ring(self, player, count, spawn_distance=RING_SPAWN_DISTANCE):
+        """Кольцо окружения: мобы равномерно по кругу вокруг игрока"""
+        offset = random.uniform(0, 2 * math.pi)
+        for index in range(count):
+            angle = offset + 2 * math.pi * index / count
+            x = player.rect.centerx + math.cos(angle) * spawn_distance
+            y = player.rect.centery + math.sin(angle) * spawn_distance
+            self._spawn_type_at(self.pick_enemy_type, int(x), int(y))
+
+    def spawn_cluster(self, player, count, spawn_distance=SWARM_SPAWN_DISTANCE,
+                      hp_ratio=1.0, enemy_class=None):
+        """Рой: куча мобов из одной точки на кольце спавна"""
+        angle = random.uniform(0, 2 * math.pi)
+        center_x = player.rect.centerx + math.cos(angle) * spawn_distance
+        center_y = player.rect.centery + math.sin(angle) * spawn_distance
+        for _ in range(count):
+            x = center_x + random.randint(-40, 40)
+            y = center_y + random.randint(-40, 40)
+            self._spawn_type_at(
+                enemy_class or self.pick_enemy_type, int(x), int(y),
+                hp_ratio=hp_ratio,
+            )
 
     def apply_difficulty_modifiers(self, enemy):
         """Применяем модификаторы сложности к врагу"""

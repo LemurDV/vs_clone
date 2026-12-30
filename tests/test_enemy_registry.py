@@ -16,8 +16,14 @@ def test_all_sprites_exist():
 
 
 def test_spawn_weights_are_positive():
+    # Вес нужен только типам обычного пула; событийные мобы (жадина)
+    # появляются не спавном, у них вес 0
     for key, enemy_type in ENEMY_TYPES.items():
-        assert enemy_type.spawn_weight > 0, key
+        assert enemy_type.spawn_weight >= 0, key
+
+    for enemy_class in ENEMY_POOL:
+        weight = ENEMY_TYPES[enemy_class.type_key].spawn_weight
+        assert weight > 0, enemy_class.type_key
 
 
 def test_pool_classes_have_registry_entries():
