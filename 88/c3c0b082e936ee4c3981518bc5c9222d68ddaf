@@ -1,0 +1,19 @@
+tools/dump_constants.py
+  s_ecc6ed7e82b379::t_8cce8172b10f9b 89-90,456-462,521
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "88c3c0b082e936ee4c3981518bc5c9222d68ddaf",
+  "prompts": {},
+  "sessions": {
+    "s_ecc6ed7e82b379": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d5ec49450ffe38Mad2uSNs0SQ6",
+        "model": "unknown"
+      },
+      "human_author": "voropaevke <voropaevke@sovcombank.ru>"
+    }
+  }
+}
